@@ -228,6 +228,95 @@ break <engine>/lib/std/move.rlml:59 in STD.MOVE (depth 1): dir = east, self = en
 
 `rlml run` kiinnittää breakpointit vasta ensimmäisestä näppäimestä. Siksi `begin`-käsittelijät ajetaan ennen sitä pysähtymättä.
 
+## Kokeile itse
+
+Nämä esimerkit käyvät työkalut läpi [minipelillä](esimerkit/mini/game.rlml). Tee pelistä ensin kopio, jotta modit ja `mod merge` eivät muuta repon esimerkkiä:
+
+```
+cargo build -p rlml
+alias rlml=$PWD/target/debug/rlml
+cp -r esimerkit/mini /tmp/mini
+rlml check /tmp/mini
+```
+
+**Inspector komentoriviltä:**
+
+```
+rlml inspect /tmp/mini
+rlml inspect /tmp/mini entities
+rlml inspect /tmp/mini --keys "l l j" entity#4 game.turn
+rlml inspect /tmp/mini --set entity#0.HP.now=1 entity#0.HP
+rlml inspect /tmp/mini --set game.turn=5
+```
+
+- Ilman polkuja komento listaa juuret. `entities` listaa rotat `#0`, `#1` ja `#3` sekä sankarin `#4`.
+- Kolmen näppäimen jälkeen `game.turn` on 3.
+- `--set` muuttaa rotan arvon `now` ykköseksi, ja `max` pysyy kolmena.
+- `game.turn` on vain luettava, joten viimeinen komento antaa virheen.
+
+**Kehitysmodi:**
+
+```
+mkdir -p /tmp/mini/dev/vaikea
+cat > /tmp/mini/dev/vaikea/mod.rlml <<'EOF'
+mod VAIKEA
+- about "Rotat ovat sitkeämpiä."
+- update existing
+EOF
+cat > /tmp/mini/dev/vaikea/rotat.rlml <<'EOF'
+patch entity RAT
+- HP now 9
+- drop hearing
+- new light radius 2
+EOF
+
+rlml check /tmp/mini
+rlml inspect /tmp/mini --mod vaikea entity#0.HP entity#0.patched
+```
+
+Modin kanssa rotalla on `HP` 9/9, ja `patched` kertoo jokaisesta paikatusta rivistä, mistä se tuli:
+
+```
+entity#0.patched
+  HP: dev/vaikea/rotat.rlml:2
+  hearing: dev/vaikea/rotat.rlml:3
+  light: dev/vaikea/rotat.rlml:4
+```
+
+**Päätteessä:**
+
+```
+rlml play /tmp/mini --dev --mod vaikea
+```
+
+1. Avaa inspector `f12`:lla ja kirjoita `:entity#0.HP.now = 1`.
+2. Kirjoita `:entity#0.HP.now = 7 > omat`. Rivin pitäisi ilmestyä tiedostoon `/tmp/mini/dev/omat/inspector.rlml`.
+3. Kytke `vaikea` pois ja takaisin päälle `f6`-listasta.
+4. Muuta `RAT`-määrittelyn `MELEE`-riviä tiedostossa `/tmp/mini/game.rlml` ja paina `f5`. Peli jatkuu samasta tilanteesta.
+
+**Breakpointit:**
+
+```
+rlml run /tmp/mini --keys "l l" --break move.rlml:59
+rlml play /tmp/mini --dev --break move.rlml:59
+```
+
+- `rlml run` tulostaa jokaisen askeleen pysähdyksen, esimerkiksi `break <engine>/lib/std/move.rlml:59 in STD.MOVE (depth 1): dir = east, …`.
+- `rlml play` näyttää pysähdysnäkymän. Kokeile askelluksen näppäimiä ja `:locals.dir`.
+
+**Vienti ja yhdistäminen:**
+
+```
+rlml mod export /tmp/mini vaikea --dry-run
+rlml mod merge /tmp/mini vaikea --dry-run
+rlml mod merge /tmp/mini vaikea
+rlml inspect /tmp/mini entity#0.HP
+```
+
+- `export --dry-run` kertoo kirjoittavansa tiedoston `mods/vaikea/rotat.rlml` ja rivin `include mods/vaikea/**`.
+- `merge --dry-run` näyttää diffin. Siinä `RAT`-määrittelyn rivi `HP now 3` muuttuu muotoon `HP now 9`, `hearing` poistuu ja `light radius 2` lisätään lohkon loppuun.
+- Kun yhdistäminen on hyväksytty, rotan `HP` on 9 ilman `--mod`-valitsinta, ja modi on siirretty kansioon `dev/.arkisto/vaikea/`.
+
 ## Karttaeditorit
 
 > Tekstieditori ja Kartografin paikallinen palvelin toimivat jo. Kartografin sivu ei vielä käytä palvelinta projektin karttoihin (vaihe 9), ja terminaaliversio ja `rlml gen` ovat tulossa. Järjestys on suunnitelmassa [RLML-kartografi.md](RLML-kartografi.md).
