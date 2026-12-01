@@ -228,13 +228,14 @@ Järjestyksen ansiosta käsittelijä voi siirtää pelaajan ja käynnistää koh
 
 ### 6.1.8 Aktiiviset kartat ja jäädytys
 
-Aika kulkee vain aktiivisella kartalla. Moninpelissä aktiivisia ovat kaikki jäsenten kartat (luku [6.1.10](#6110-istuimet-ja-ryhmä)), ja atlaksessa pelaajan lehden koko lähialue (luku [6.10](#610-atlas)). Aktiivinen kartta on pelaajan kartta, ja jos pelaaja on kokoelmassa, sen ylimmän kantajan kartta. Jos pelaajaa ei ole, aktiivinen kartta on se, jolla pelaaja viimeksi oli, ja kamera jää sinne. Ilman pelaajaa alkanut peli käyttää aloituskarttaa (`game.start`). Muut kartat ovat jäädytettyjä: niiden toimijat eivät herää, ajastimet eivät etene eikä `turn` tavoita niiden ilmentymiä.
+Aika kulkee vain aktiivisella kartalla. Moninpelissä ja pelin antamalla lähialueella aktiivisia ovat kaikkien jäsenten karttojen lähialueet (luku [6.1.10](#6110-istuimet-ja-ryhmä)), ja atlaksessa pelaajan lehden koko lähialue (luku [6.10](#610-atlas)). Aktiivinen kartta on pelaajan kartta, ja jos pelaaja on kokoelmassa, sen ylimmän kantajan kartta. Jos pelaajaa ei ole, aktiivinen kartta on se, jolla pelaaja viimeksi oli, ja kamera jää sinne. Ilman pelaajaa alkanut peli käyttää aloituskarttaa (`game.start`). Muut kartat ovat jäädytettyjä: niiden toimijat eivät herää, ajastimet eivät etene eikä `turn` tavoita niiden ilmentymiä.
 
 - **Kartan kello.** Jokaisella kartalla on oma kello, joka kulkee vain, kun kartta on aktiivinen: se on `game.time` vähennettynä ajalla, jonka kartta on ollut jäädytettynä. Kartan herätykset ovat sen kellon ajassa, joten jäädytetyn kartan herätykset odottavat sellaisinaan. Kello alkaa ensimmäisessä latauksessa arvosta game.time. Herätyksen hetki on aina sen kartan kellossa, jolla toimija on ajoitushetkellä.
 - **Sulatus.** Kun kartta tulee taas aktiiviseksi, sen kello jatkaa siitä, mihin se pysähtyi. Järjestysnumerot säilyvät, joten kartan sisäinen järjestys ei muutu. Hirviö, jolta puuttui 30 mikroaskelta vuoroon pelaajan lähtiessä, saa vuoronsa 30 mikroaskelta pelaajan paluun jälkeen.
 - **Ajastimet** laskevat vain aktiivisia kierroksia. Myrkky, jota on jäljellä 3 kierrosta, jatkaa samasta kohdasta paluun jälkeen.
 - **Siirtyjä.** `travel` muuntaa entiteetin herätyksen kohdekartan kelloon niin, että jäljellä oleva odotus säilyy. Jäädytetylle kartalle siirtyvä olento ei siis myöhästy, kun kartta sulatetaan. Siirto tehdään toiminnon lopussa (luku [6.7](#67-siirtyminen-kartalta-toiselle)), joten komennon oma herätys on silloin jo jonossa ja muuntuu samalla tavalla. Siirtymä kuluttaa aikaa vain sen komennon hinnan verran, joka kutsui `travel`-funktiota.
 - **Kokoelmissa** olevat ilmentymät eivät ole kartalla. Ne saavat `turn`- ja ajastintapahtumia vain kantajan `modifies`-kokoelman kautta, kun kantaja on aktiivisella kartalla.
+- **Joukko lasketaan mikroaskeleen lopussa.** Aktiivisten karttojen joukko lasketaan uudelleen jokaisen mikroaskeleen lopussa, oli muutoksen syy mikä tahansa: `travel`, `control` toisella kartalla olevaan entiteettiin, pelaajan kuolema tai kartan lähialueen muutos (luku [6.1.10](#6110-istuimet-ja-ryhmä)). Joukosta poistuneet kartat jäädytetään, ja siihen tulleet sulatetaan.
 - **Taustakohtaukset.** `scope: map` päättyy jo pelaajan lähtiessä ([RS 9.9](../roguescript/09-kohtaukset-ja-aikajanat.md#99-taustakohtaukset)). Yleinen taustakohtaus kulkee kierrosten mukana kartasta riippumatta.
 
 ### 6.1.9 Esimerkki
@@ -304,12 +305,20 @@ Paikallisessa moninpelissä samalla koneella pelaa 1–8 ihmistä yhteistyössä
 
 **`idle`** koskee jokaista istuimen vuoroa erikseen. Ajastin alkaa, kun moottori alkaa odottaa istuimen syötettä, ja vain vuorossa olevan istuimen painallus nollaa sen.
 
-**Aktiiviset kartat.** Aktiivisia ovat kaikki kartat, joilla on jäseniä, ja ilman jäseniä luvun [6.1.8](#618-aktiiviset-kartat-ja-jäädytys) kartta. Kartta-alue näyttää `player`-hahmon kartan. Vakiokirjasto pitää ryhmän samalla kartalla, joten useampi aktiivinen kartta on poikkeus.
+**Aktiiviset kartat.** Aktiivisia ovat kaikkien jäsenten karttojen lähialueet. Ilman jäseniä aktiivinen on luvun [6.1.8](#618-aktiiviset-kartat-ja-jäädytys) kartan lähialue. Kartta-alue näyttää `player`-hahmon kartan. Vakiokirjasto pitää ryhmän samalla kartalla, joten jäsenten useampi kartta on poikkeus.
+
+- **Lähialue.**
+  - Kartan lähialue on kartta itse ja kartat, jotka `game`-lohkon `neighbors`-kysely sille antaa ([D 3.3](../dataformaatit/03-tiedostot-ja-include.md#33-aloitus)). Atlaksen lehdellä se on lisäksi lehden naapurit (luku [6.10](#610-atlas)).
+  - Laajennus on yksi askel: naapurin naapuri ei kuulu lähialueeseen, joten ketju ei aktivoi koko maailmaa.
+  - Moottori ajaa kyselyn mikroaskeleen lopussa jokaiselle jäsenen kartalle. Kyselyn säännöt pätevät ([RS 5.1](../roguescript/05-funktiot-ja-lausekkeet.md#51-funktioiden-lajit)): se ei muuta tilaa, eikä tulosta tallenneta.
+  - Nimi, joka ei ole kartta, on käyttöhetken virhe.
+  - Lähialueen kartta, jota ei ole vielä ladattu, ladataan, ja sen `created`-tapahtumat lähetetään kuten `travel`-kutsussa.
+- **Järjestys.** Kierroksen `turn` lähetetään aktiivisten karttojen ilmentymille karttojen latausjärjestyksessä ja kartan sisällä luontijärjestyksessä. `game`-subjektin `turn` tulee viimeisenä kuten yksinpelissä.
 
 - **Kellot.** Aktiivisten karttojen kellot etenevät yhdessä, ja niiden herätykset ovat samassa jonossa. Kartan kello pysähtyy vasta, kun kartta jäädytetään.
-- **Jäädytys.** Lähtökartta jäädytetään, kun sen viimeinen jäsen lähtee (luku [6.7](#67-siirtyminen-kartalta-toiselle)). `transient`-kartta hylätään samalla hetkellä. Siirto samalle `transient`-kartalle luo sen uudelleen vain, jos kartalla ei ole muita jäseniä. Muuten siirto on tavallinen siirto kartan sisällä. Saman toiminnon monta `travel`-kutsua samaan `transient`-karttaan luovat sen kerran.
+- **Jäädytys.** Kartta jäädytetään, kun se ei enää kuulu yhdenkään jäsenen kartan lähialueeseen. Tavallisesti tämä tapahtuu, kun sen viimeinen jäsen lähtee (luku [6.7](#67-siirtyminen-kartalta-toiselle)). `transient`-kartta hylätään samassa mikroaskeleen lopussa. Siirto samalle `transient`-kartalle luo sen uudelleen vain, jos kartalla ei ole muita jäseniä. Muuten siirto on tavallinen siirto kartan sisällä. Saman toiminnon monta `travel`-kutsua samaan `transient`-karttaan luovat sen kerran.
 - **Kartta-alueen kartta.** Aktiivinen kartta tarkoittaa `game`-subjektin `turn`-tapahtumalle, paneeleille, listavalikoille ja `naming`-kyselylle kartta-alueen karttaa (luku [6.2](#62-tapahtumat)).
-- `scope: map` -taustakohtaus päättyy, kun kartan viimeinen jäsen lähtee.
+- `scope: map` -taustakohtaus päättyy, kun kartan viimeinen jäsen lähtee. Lähialue ei pidä sitä elossa, koska `scope: map` tarkoittaa jäsenten läsnäoloa.
 
 ## 6.2 Tapahtumat
 
@@ -389,7 +398,7 @@ Moottori toteuttaa datan haun `at` / `near` / `from` ja RogueScriptin ruutujoukk
 - **Puuttuva nimiö** kohdekartassa on virhe. Piirretylle kartalle lataus tarkistaa sen, kun kartta ja nimiö ovat kutsussa vakioita. Generoidulle kartalle se on käyttöhetken virhe.
 - **Tapahtumat.** Moottori siirtää entiteetin ja lähettää sitten `leave(who, p)` ja `depart(who, lähtökartta, p)` sekä `arrive(who, kohdekartta, saapumisruutu)`. Saapumisruudussa ei lähetetä tapahtumaa `enter`, joten pelaaja ei pomppaa heti takaisin. Järjestys: kohdekartta ladataan ja nimiö tarkistetaan travel-kutsun hetkellä, jolloin kohdekartan created-tapahtumat lähetetään. Siirto ja tapahtumat leave, depart ja arrive tehdään toiminnon lopussa ensimmäisenä (luku [6.1.7](#617-toiminto)), joten käsittelijät eivät näe siirtoa kesken jakelun, ja kutsun jälkeiset rivit näkevät entiteetin vielä lähtökartalla. Jos sama toiminto siirtää saman entiteetin useasti, viimeinen kutsu ratkaisee. Saman toiminnon etualan kohtaukset alkavat siirtojen jälkeen. Aktiivinen kartta vaihtuu mikroaskeleen lopussa: lähtökartta ajaa saman hetken loput herätykset ennen jäädytystä, ja kohdekartta jatkaa kellostaan.
 - **Aika.** Siirtyjän herätys muunnetaan kohdekartan kelloon, ja jäljellä oleva odotus säilyy. Kun pelaaja siirtyy, lähtökartta jäädytetään ja kohdekartta sulatetaan (luku [6.1.8](#618-aktiiviset-kartat-ja-jäädytys)). Moninpelissä lähtökartta jäädytetään vasta, kun sen viimeinen jäsen lähtee (luku [6.1.10](#6110-istuimet-ja-ryhmä)).
-- **Pysyvyys.** Kohdekartta ladataan, kun sille saavutaan ensimmäisen kerran, ja se säilyy sen jälkeen: paluu löytää kartan sellaisena kuin se jäi, ja tallennus sisältää kaikki ladatut kartat. Kullakin kartan nimellä on yksi ilmentymä. `transient`-kartta ([D 8.1](../dataformaatit/08-kartat-ja-prefabit.md#81-karttatiedosto), [RS 8.2](../roguescript/08-generointi.md#82-generoitu-kartta)) hylätään, kun pelaaja lähtee siltä, ja se ladataan tai generoidaan uudelleen seuraavalla saapumisella. Sen entiteetit poistuvat ilman tapahtumia, ja niiden kahvat kuolevat.
+- **Pysyvyys.** Kohdekartta ladataan, kun sille saavutaan ensimmäisen kerran, ja se säilyy sen jälkeen: paluu löytää kartan sellaisena kuin se jäi, ja tallennus sisältää kaikki ladatut kartat. Kullakin kartan nimellä on yksi ilmentymä. `transient`-kartta ([D 8.1](../dataformaatit/08-kartat-ja-prefabit.md#81-karttatiedosto), [RS 8.2](../roguescript/08-generointi.md#82-generoitu-kartta)) hylätään sen mikroaskeleen lopussa, jossa se poistuu aktiivisten karttojen joukosta (luku [6.1.8](#618-aktiiviset-kartat-ja-jäädytys)). Seuraavalla saapumisella se ladataan tai generoidaan uudelleen samalla nimellä. Sen entiteetit poistuvat ilman tapahtumia, myös kokoelmissa olevat, ja niiden kahvat kuolevat.
 
 **Sama kartta.** `travel` siirtyjän nykyiseen karttaan on aina sallittu, ja sen tapahtumat ovat samat kuin muussakin siirrossa: `leave`, `depart` ja `arrive`, joten automaattinen tallennus `on arrive` toteutuu.
 

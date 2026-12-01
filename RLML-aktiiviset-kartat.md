@@ -77,12 +77,26 @@ Jokainen vaihe on oma haaransa ja commitinsa.
 
 ### 0. Speksin tarkennukset
 
+Tehty 1.12.2026 haarassa `claude/aktiiviset-kartat-0` suositusten mukaan:
+- **D 3.3:** `game`-lohkon kenttä `neighbors KYSELY` (`query Q(m: name) -> list name`), esimerkkinä laiva ja satama. Ilman kyselyä tai väärällä muodolla se on latausvirhe.
+- **M 6.1.8:** joukko lasketaan uudelleen jokaisen mikroaskeleen lopussa, oli syy mikä tahansa, ja muutokset jäädytetään tai sulatetaan.
+- **M 6.1.10:**
+  - Aktiivisia ovat jäsenten karttojen lähialueet. Laajennus on yksi askel, ja kysely ajetaan mikroaskeleen lopussa ilman tallennusta.
+  - Lataamaton lähialueen kartta ladataan, ja nimi, joka ei ole kartta, on käyttöhetken virhe.
+  - `turn` lähetetään latausjärjestyksessä ja `game`-subjektille viimeisenä.
+  - Kartta jäädytetään, kun se ei kuulu yhdenkään jäsenen lähialueeseen.
+  - `scope: map` ei pysy elossa lähialueen ansiosta.
+- **M 6.7:** `transient`-kartta hylätään sen mikroaskeleen lopussa, jossa se poistuu joukosta, myös kokoelmien entiteetit, ja se ladataan uudelleen samalla nimellä. `MapId` on toteutuksen asia, eikä speksi mainitse sitä.
+- **M 11** ja muutoslokit (`moottori/muutokset.md` ja `dataformaatit/muutokset.md`).
+
+Alla on alkuperäinen tehtävälista.
+
 Avoimet kysymykset ratkaistaan ja kirjataan speksiin (M 6.1.8, M 6.1.10, M 6.7) ja muutoslokiin ennen koodia:
 - **`turn`-järjestys karttojen kesken.** Suositus: karttojen latausjärjestys (`MapId`), kartan sisällä luontijärjestys, ja `game`-subjektin `turn` viimeisenä kuten nyt.
 - **Kartan vaihtuminen muulla tavalla kuin `travel`-kutsulla:** `control` toisen kartan entiteettiin, kuolema ja `spawn` toiselle kartalle. Suositus: aktiivisten karttojen joukko lasketaan uudelleen jokaisen mikroaskeleen lopussa, oli muutoksen syy mikä tahansa.
 - **`transient`-kartan hylkäyksen hetki ja `MapId`.** Suositus: hylkäys tehdään samassa mikroaskeleen lopussa kuin jäädytys. Kartta ladataan uudelleen samaan `MapId`-paikkaan, joten tallennukset ja kahvat karttaan pysyvät yksinkertaisina.
 - **Lähialue ja `neighbors`** (uusi, D 3.3 ja M 6.1.10):
-  - `game`-lohkon kenttä `- neighbors KYSELY` nimeää kyselyn `query Q(m: name) -> list`, joka antaa kartan `m` kanssa aktiiviset kartat.
+  - `game`-lohkon kenttä `- neighbors KYSELY` nimeää kyselyn `query Q(m: name) -> list name`, joka antaa kartan `m` kanssa aktiiviset kartat.
   - Aktiivisten karttojen joukko on jäsenten karttojen ja niiden `neighbors`-tulosten yhdiste. Ilman jäseniä joukko lasketaan M 6.1.8:n kartasta samoin.
   - Laajennus on yksi askel: naapurin naapuri ei tule mukaan. Näin ketju ei aktivoi koko maailmaa.
   - Kysely ajetaan mikroaskeleen lopussa ilman tilan muutosta: kyselyn säännöt (RS 5.1) pätevät, eikä tulosta tallenneta.
@@ -131,7 +145,7 @@ Kapteeni Aaltola tekee nyt miehistön työt toisilla kartoilla kerralla (`HAUL`,
 **Lähialue.** `game`-lohko saa rivin `- neighbors SHIP_SIDE`:
 
 ```roguescript
-query SHIP_SIDE(m: name) -> list:
+query SHIP_SIDE(m: name) -> list name:
     if ON_SHIP(m) or (m == game.STORY.port and not game.STORY.sailing):
         return [DECK, HOLD, CROWS_NEST, game.STORY.port]
     return [m]

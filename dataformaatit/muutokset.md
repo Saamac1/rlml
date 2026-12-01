@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 1.12.2026 (lähialue):** `game`-lohkon kenttä `neighbors KYSELY` antaa kartat, jotka ovat aktiivisia yhdessä kartan kanssa (luku [3.3](03-tiedostot-ja-include.md#33-aloitus)). Kysely ilman kyselyä tai väärällä muodolla on latausvirhe.
+
 **Muutokset 27.11.2026 (modin yhdistäminen):** luku [3.6](03-tiedostot-ja-include.md#36-kehitysmodit-dev) kertoo, miten `rlml mod merge` kirjoittaa modin `patch`-rivit pelin määrittelyihin pistekorjauksina, vie loput include-tiedostona ja näyttää muutokset diffinä ennen kirjoitusta.
 
 **Muutokset 27.11.2026 (modin vienti):** luku [3.6](03-tiedostot-ja-include.md#36-kehitysmodit-dev) kertoo, miten `rlml mod export` vie modin peliin: kansioon `mods/NIMI/`, include-rivi päätiedoston loppuun, ratkaistujen määrittelyjen vertailu ennen kirjoitusta, arkisto `dev/.arkisto/` ja `--dry-run`.

@@ -4,6 +4,13 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 1.12.2026 (aktiiviset kartat ja lähialue):**
+- Aktiivisia ovat jäsenten karttojen lähialueet. Lähialue on kartta itse ja kartat, jotka `game`-lohkon `neighbors`-kysely antaa, ja laajennus on yksi askel (luku [6.1.10](06-ajo.md#6110-istuimet-ja-ryhmä)).
+- Joukko lasketaan uudelleen jokaisen mikroaskeleen lopussa, oli syy mikä tahansa, ja muutokset jäädytetään tai sulatetaan (luku [6.1.8](06-ajo.md#618-aktiiviset-kartat-ja-jäädytys)).
+- `turn` lähetetään karttojen latausjärjestyksessä ja `game`-subjektille viimeisenä.
+- `transient`-kartta hylätään sen mikroaskeleen lopussa, jossa se poistuu joukosta, ja kokoelmien entiteetit poistuvat sen mukana (luku [6.7](06-ajo.md#67-siirtyminen-kartalta-toiselle)).
+- `scope: map` ei pysy elossa lähialueen ansiosta.
+
 **Muutokset 27.11.2026 (breakpointit):** kehitystilan breakpointit `TIEDOSTO:RIVI`, pysähdyksen sisältö ja askellus kutsusyvyyden mukaan. Pysähdys ei muuta tilaa eikä syötelokia (luku [5.7](05-aloitus-tallennus-ja-checkpointit.md#57-uudelleenlataus-kehitystilassa)).
 
 **Muutokset 27.11.2026 (inspectorin muokkaus):** kehitystilan inspector kirjoittaa arvon polulla toimintojen välissä, tallennus merkitään muokatuksi, ja määrittelystä tulevan kentän voi kirjoittaa kehitysmodiin (luku [5.7](05-aloitus-tallennus-ja-checkpointit.md#57-uudelleenlataus-kehitystilassa)). Syötelokin rivi `inspect` ilman istuinta (luku [4.4](04-satunnaisuus-ja-toistettavuus.md#44-syöteloki)).
