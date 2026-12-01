@@ -10,6 +10,7 @@ Uusin ensin. Lisää uusi merkintä listan alkuun.
 - `turn` lähetetään karttojen latausjärjestyksessä ja `game`-subjektille viimeisenä.
 - `transient`-kartta hylätään sen mikroaskeleen lopussa, jossa se poistuu joukosta, ja kokoelmien entiteetit poistuvat sen mukana (luku [6.7](06-ajo.md#67-siirtyminen-kartalta-toiselle)).
 - `scope: map` ei pysy elossa lähialueen ansiosta.
+- Kun jäsen siirtyy, sen uuden kartan herätykset ajetaan heti, ja lähtökartan saman hetken loput herätykset odottavat, kunnes kartta on taas aktiivinen. Näin koodi on aina toiminut, ja speksi sanoi aiemmin toisin (luku [6.7](06-ajo.md#67-siirtyminen-kartalta-toiselle)).
 
 **Muutokset 27.11.2026 (breakpointit):** kehitystilan breakpointit `TIEDOSTO:RIVI`, pysähdyksen sisältö ja askellus kutsusyvyyden mukaan. Pysähdys ei muuta tilaa eikä syötelokia (luku [5.7](05-aloitus-tallennus-ja-checkpointit.md#57-uudelleenlataus-kehitystilassa)).
 

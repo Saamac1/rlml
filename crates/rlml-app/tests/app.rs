@@ -643,7 +643,7 @@ fn a_pad_joins_on_the_join_screen() {
 /// The screen cell of a map cell, from the last drawn frame.
 fn screen_of(app: &App, x: i32, y: i32) -> (usize, usize) {
     let r = app.view.map_rect.unwrap();
-    let map = app.r.w.s.active_map().unwrap();
+    let map = app.r.w.s.area_map().unwrap();
     let (cx, cy) = app.view.camera[&map];
     (r.x + (x - cx) as usize, r.y + (y - cy) as usize)
 }
@@ -1441,7 +1441,7 @@ fn the_fog_dims_remembered_cells_out_of_view() {
         let f = mini_with(move |g| g.push_str(&layers));
         let m = model(&f);
         let mut app = App::new(&m, 7, (40, 12)).unwrap();
-        let map = app.r.w.s.active_map().unwrap();
+        let map = app.r.w.s.area_map().unwrap();
         let view = app.r.w.player_view(map);
         let m_ = &app.r.w.s.maps[map];
         let cell = (0..m_.height)
@@ -2438,7 +2438,7 @@ fn a_sized_map_area_is_placed_as_a_panel() {
     );
     // a tap still finds its cell
     let p = app.r.w.s.at(app.r.w.s.player.unwrap()).unwrap();
-    let map = app.r.w.s.active_map().unwrap();
+    let map = app.r.w.s.area_map().unwrap();
     let (sx, sy) = screen_of(&app, p.x, p.y);
     assert_eq!(rlml_app::draw::cell_at(&app.view, map, sx, sy), Some(p));
 }
@@ -2576,7 +2576,7 @@ fn follow_camera_watches_a_rat_and_comes_back() {
     let m = model(&f);
     let mut app = App::new(&m, 7, (40, 12)).unwrap();
     app.draw();
-    let map = app.r.w.s.active_map().unwrap();
+    let map = app.r.w.s.area_map().unwrap();
     let home = app.view.camera[&map];
     press(&mut app, "v");
     let rat = app.r.w.s.camera.expect("WATCH set the target");

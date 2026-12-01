@@ -458,11 +458,38 @@ impl State {
     /// The next wake of actors on `map`: the smallest moment, then the
     /// smallest sequence number (M 6.1.2).
     pub fn next_wake(&self, map: MapId) -> Option<Wake> {
+        self.next_wake_in(&[map]).map(|(w, _)| w)
+    }
+
+    /// The first wake on any of `maps` and its moment in the game's time
+    /// (M 6.1.10): each map's clock differs from `game.time` by the time
+    /// it has been frozen, and the sequence numbers break ties across maps.
+    pub fn next_wake_in(&self, maps: &[MapId]) -> Option<(Wake, i64)> {
+        let now = self.game.time;
         self.wakes
             .iter()
-            .filter(|w| self.at(w.entity).is_some_and(|p| p.map == map))
-            .min_by_key(|w| (w.at, w.seq))
-            .copied()
+            .filter_map(|w| {
+                let map = self.at(w.entity)?.map;
+                maps.contains(&map)
+                    .then(|| (*w, now + (w.at - self.maps[map].clock(now))))
+            })
+            .min_by_key(|(w, at)| (*at, w.seq))
+    }
+
+    /// The maps of the living members, in load order; without members the
+    /// map area's map (M 6.1.10).
+    pub fn member_maps(&self) -> Vec<MapId> {
+        let mut maps: Vec<MapId> = self
+            .players()
+            .into_iter()
+            .filter_map(|e| self.at(e).map(|p| p.map))
+            .collect();
+        if maps.is_empty() {
+            maps.extend(self.area_map());
+        }
+        maps.sort();
+        maps.dedup();
+        maps
     }
 
     pub fn deck(&self, name: &str) -> Option<&DeckState> {
@@ -476,10 +503,10 @@ impl State {
             .map(|(_, d)| d)
     }
 
-    /// The active map: the player's, or a living member's, or where the
-    /// player last was, or the start map (M 6.1.8). Several active maps
-    /// (M 6.1.10) are not supported yet: the group shares the player's.
-    pub fn active_map(&self) -> Option<MapId> {
+    /// The map area's map: the player's, or a living member's, or where
+    /// the player last was, or the start map (M 6.1.8). The active maps
+    /// are more: every member's map and its neighbourhood (M 6.1.10).
+    pub fn area_map(&self) -> Option<MapId> {
         self.player
             .filter(|&p| self.get(p).alive)
             .and_then(|p| self.at(p))

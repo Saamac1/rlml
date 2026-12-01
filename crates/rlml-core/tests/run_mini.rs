@@ -555,7 +555,7 @@ fn stairs_travel_at_the_action_end() {
         w.s.maps[0].frozen_at.is_some(),
         "the map left behind is frozen (M 6.1.8)"
     );
-    assert_eq!(w.s.active_map(), Some(to.map));
+    assert_eq!(w.s.area_map(), Some(to.map));
 }
 
 #[test]
@@ -1629,7 +1629,7 @@ fn without_a_written_size_the_view_is_the_map() {
     let f = mini();
     let m = model(&f);
     let w = started(&m);
-    let map = w.s.active_map().unwrap();
+    let map = w.s.area_map().unwrap();
     assert_eq!(
         w.view_dims(),
         (w.s.maps[map].width, w.s.maps[map].height),

@@ -225,7 +225,7 @@ impl World<'_> {
     /// stops to wait, so memory, which routes use,
     /// does not depend on what was drawn (M 3.1, M 4.4).
     pub fn see(&mut self) {
-        let Some(map) = self.s.active_map() else {
+        let Some(map) = self.s.area_map() else {
             return;
         };
         let Some(view) = self.shared_view(map) else {

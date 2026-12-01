@@ -167,7 +167,7 @@ impl Runner<'_> {
 
     fn inspect_roots(&self) -> Node {
         let s = &self.w.s;
-        let map = s.active_map().map(|m| s.maps[m].name.clone());
+        let map = s.area_map().map(|m| s.maps[m].name.clone());
         Node::Branch(vec![
             (
                 "game".into(),

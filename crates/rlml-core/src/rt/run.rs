@@ -1,13 +1,14 @@
 //! The scheduler (M 6.1): microsteps and rounds, the wake queue and the
 //! course of a turn.
 //!
-//! Time moves only on the active map (M 6.1.8), and sparsely: the
+//! Time moves only on the active maps (M 6.1.8, M 6.1.10: the members'
+//! maps and their neighbourhoods, `active.rs`), and sparsely: the
 //! scheduler jumps to the next moment that has something, a wake or a
-//! round boundary (M 6.1.1). At a moment the phases run in a fixed order:
-//! the round (only on a boundary, not at 0), then the wakes by moment and
-//! sequence number (M 6.1.4). Members of seats wait for their seat's input
-//! or act as the group's other members (M 6.1.10). Timers, background
-//! scenes and several active maps are not supported yet.
+//! round boundary (M 6.1.1). The active maps' wakes are one queue by the
+//! game's time. At a moment the phases run in a fixed order: the round
+//! (only on a boundary, not at 0), then the wakes by moment and sequence
+//! number (M 6.1.4). Members of seats wait for their seat's input or act
+//! as the group's other members (M 6.1.10). Timers are not supported yet.
 
 use std::collections::BTreeMap;
 
@@ -96,6 +97,11 @@ pub struct Runner<'m> {
     /// The inspector has written a value this session or in the save it
     /// came from (M 5.7).
     pub edited: bool,
+    /// The game's `neighbors` query (D 3.3).
+    pub(crate) neighbors: Option<String>,
+    /// The neighbourhoods of the members' maps, computed at the last
+    /// microstep's end (M 6.1.10); not state.
+    pub(crate) near: BTreeMap<MapId, Vec<MapId>>,
 }
 
 fn engine_env(name: &str) -> Env {
@@ -113,6 +119,7 @@ impl<'m> Runner<'m> {
             ..InputLog::default()
         };
         let rules = AutosaveRules::read(w.m);
+        let neighbors = super::active::neighbors_query(w.m);
         let mut r = Runner {
             w,
             waiting: BTreeMap::new(),
@@ -139,6 +146,8 @@ impl<'m> Runner<'m> {
             bg_pause: None,
             bg_pending: vec![],
             edited: false,
+            neighbors,
+            near: BTreeMap::new(),
         };
         // calls in `begin` are its own: checkpoint 0 is taken here anyway
         r.w.saves = Default::default();
@@ -228,10 +237,10 @@ impl<'m> Runner<'m> {
             if self.scene.is_some() {
                 return Ok(Status::Scene);
             }
-            let Some(map) = self.w.s.active_map() else {
+            let maps = self.scheduled_maps();
+            if maps.is_empty() {
                 return Ok(Status::NoPlayer { rounds: 0 });
-            };
-            let now = self.clock(map);
+            }
             // phase 4: background tweens' steps are wakes too; they go first
             // at their moment (M 6.1.4)
             if let Some((at, h)) = self.next_background_step()
@@ -242,8 +251,8 @@ impl<'m> Runner<'m> {
                 continue;
             }
             // phase 4: the wakes of this moment, by sequence number
-            if let Some(wake) = self.w.s.next_wake(map)
-                && wake.at <= now
+            if let Some((wake, at)) = self.w.s.next_wake_in(&maps)
+                && at <= self.w.s.game.time
             {
                 let e = wake.entity;
                 self.drop_changed_wait(e);
@@ -290,9 +299,8 @@ impl<'m> Runner<'m> {
                 seen(&mut self.w);
                 continue;
             }
-            // nothing more at this moment: the active map changes (M 6.7)
-            if self.w.switch.is_some() {
-                self.w.apply_switch();
+            // nothing more at this moment: the active maps change (M 6.1.8)
+            if self.refresh_active()? {
                 continue;
             }
             let played = self.w.s.game.turn() - start_turn;
@@ -311,8 +319,8 @@ impl<'m> Runner<'m> {
             let next_wake = self
                 .w
                 .s
-                .next_wake(map)
-                .map(|w| self.w.s.game.time + (w.at - now));
+                .next_wake_in(&self.scheduled_maps())
+                .map(|(_, at)| at);
             let next = next_wake.map_or(boundary, |t| t.min(boundary));
             let next = self
                 .next_background_step()
@@ -384,24 +392,32 @@ impl<'m> Runner<'m> {
     /// order, then once to the general handlers with `game` as subject
     /// (M 6.1.4).
     fn round(&mut self) -> RtResult<()> {
-        let Some(map) = self.w.s.active_map() else {
+        let Some(area) = self.w.s.area_map() else {
             return Ok(());
         };
-        if self
-            .w
-            .s
-            .entities_on(map)
-            .iter()
-            .any(|&e| self.w.s.get(e).has("timer"))
-        {
-            return Err("timers are not supported yet (M 6.1.4 phase 2)".into());
+        // every active map's instances, in the maps' load order (M 6.1.10)
+        let maps = self.scheduled_maps();
+        for &map in &maps {
+            if self
+                .w
+                .s
+                .entities_on(map)
+                .iter()
+                .any(|&e| self.w.s.get(e).has("timer"))
+            {
+                return Err("timers are not supported yet (M 6.1.4 phase 2)".into());
+            }
         }
         let mut env = engine_env("turn");
-        env.map = Some(map);
-        for e in self.w.s.entities_on(map) {
-            self.w
-                .emit_to("turn", vec![Value::Entity(e)], &env, Scope::Components)?;
+        for &map in &maps {
+            env.map = Some(map);
+            for e in self.w.s.entities_on(map) {
+                self.w
+                    .emit_to("turn", vec![Value::Entity(e)], &env, Scope::Components)?;
+            }
         }
+        // `game`'s own `turn` last, on the map area's map
+        env.map = Some(area);
         self.w.emit_to("turn", vec![], &env, Scope::General)?;
         self.end_action()?;
         // phase 3: the background scenes' rows of this round (M 6.1.4)

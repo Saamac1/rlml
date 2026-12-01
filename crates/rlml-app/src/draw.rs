@@ -866,7 +866,7 @@ impl View {
         cursor: &[String],
     ) {
         self.map_rect = Some(r);
-        let Some(map) = world.s.active_map() else {
+        let Some(map) = world.s.area_map() else {
             return;
         };
         let cells = world.render_cells(map);

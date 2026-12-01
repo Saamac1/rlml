@@ -27,7 +27,7 @@ Yksinpeli ja nykyiset pelit käyttäytyvät rivilleen kuten ennen. Kapteeni Aalt
   - Lähtökartta jäädytetään, kun sen viimeinen jäsen lähtee, ja `transient`-kartta hylätään samalla hetkellä.
   - `game`-subjektin `turn`, paneelit, listavalikot ja `naming` käyttävät kartta-alueen karttaa.
 - **M 6.7 (siirtyminen kartalta toiselle):**
-  - Aktiivinen kartta vaihtuu mikroaskeleen lopussa: lähtökartta ajaa saman hetken loput herätykset ennen jäädytystä.
+  - Kun jäsen siirtyy, sen uuden kartan herätykset ajetaan heti, ja lähtökartan saman hetken loput herätykset odottavat (korjattu vaiheessa 1 vastaamaan koodia).
   - `transient`-kartta hylätään, kun pelaaja lähtee, ja ladataan uudelleen seuraavalla saapumisella. Sen entiteetit poistuvat ilman tapahtumia, ja niiden kahvat kuolevat.
   - `travel` samaan `transient`-karttaan luo sen uudelleen, jos kartalla ei ole muita jäseniä.
 - **RLML-moninpeli 6.1:** jäsenet, jotka eivät ole kartta-alueen kartalla, päivittävät oman karttansa muistia omalla näkökentällään.
@@ -105,6 +105,38 @@ Avoimet kysymykset ratkaistaan ja kirjataan speksiin (M 6.1.8, M 6.1.10, M 6.7) 
   - `scope: map` -taustakohtaus päättyy edelleen vasta, kun kartan viimeinen jäsen lähtee. Lähialue ei pidä sitä elossa. Suositus: näin, koska `scope: map` tarkoittaa jäsenten läsnäoloa.
 
 ### 1. Aktiivisten karttojen joukko ja yhteinen jono
+
+Tehty 1.12.2026 haarassa `claude/aktiiviset-kartat-1`.
+
+**Lataus.** `neighbors` on `game`-lohkon kenttä. Kysely tarkistetaan muodosta `query Q(m: name) -> list name`, ja väärä muoto on latausvirhe.
+
+**Tila.**
+- `State::active_map()` on nyt `area_map()`.
+- `member_maps()` antaa elävien jäsenten kartat, ja ilman jäseniä kartta-alueen kartan.
+- `next_wake_in(&[MapId])` antaa ensimmäisen herätyksen yhteisessä ajassa: `game.time + (wake.at − kartan kello)`. Tasatilanne ratkeaa järjestysnumerolla.
+
+**Ajoitin** (`rt/active.rs`).
+- **Joukko:** `scheduled_maps()` on jäsenten kartat ja niiden edellisessä mikroaskeleen lopussa lasketut lähialueet.
+- **Mikroaskeleen loppu:** `refresh_active()` ajaa `neighbors`-kyselyn jokaiselle jäsenen kartalle ja lataa lataamattomat kartat `created`-tapahtumineen. Sitten se jäädyttää joukosta poistuneet kartat ja sulattaa tulleet.
+- **Kenttä `switch`** jää tallennusmuotoon, mutta sitä ei enää käytetä.
+- **Kierros:** `turn` lähetetään kaikkien aktiivisten karttojen ilmentymille latausjärjestyksessä, ja `game`-subjektille viimeisenä kartta-alueen kartalla.
+
+**Jäsenen siirto mikroaskeleen aikana.** Kun jäsen siirtyy kesken mikroaskeleen, sen uusi kartta tulee joukkoon heti, kuten ennenkin. Lähialueet ja jäädytys seuraavat mikroaskeleen lopussa. Lähtökartta ei siis aja saman hetken loppuja herätyksiä. Näin toimi myös vanha koodi, ja M 6.7 korjattiin sanomaan samoin.
+
+**Löytynyt aukko.** `spawn(x, map: KARTTA, at: NIMIÖ)` (M 6.7) ei toiminut ajossa, koska `map`-argumentti jäi huomiotta. Nyt kohdekartta ladataan tarvittaessa, ja syntynyt toimija herää kohdekartan kellossa.
+
+**Käytös ei muuttunut.** Transkriptit olivat bitilleen samat kuin mainissa: Aaltolan neljä läpipeluuta, minipeli, ryhmä ja kohtaus. `rlml bench` antoi Aaltolan läpipeluulle 0,30 ms painallukselta molemmissa.
+
+**Testit** (`crates/rlml-core/tests/maps.rs`):
+- kaksi istuinta kahdella kartalla: vuorot vuorottelevat, molempien karttojen rotat toimivat ja saavat kierrokset, ja jäsenetön kartta on jäädytetty
+- viimeisen jäsenen lähtö jäädyttää kartan, sen kello ja rotta seisovat, ja paluu sulattaa ilman kiinniajoa
+- `neighbors` pitää naapurin aktiivisena, mutta naapurin naapuri pysyy jäädytettynä
+- kyselyn väärä muoto on latausvirhe
+- tallennus, lataus ja toisto kahdella aktiivisella kartalla ja lähialueella.
+
+**Ei tehty:** testi, jossa `control` toisen kartan entiteettiin vaihtaa kartan yksinpelissä. Joukon uudelleenlaskenta kattaa sen, mutta erillistä testiä ei ole.
+
+Alla on alkuperäinen tehtävälista.
 
 **Tila.**
 - `Runner::active_maps() -> Vec<MapId>`: jäsenten kartat ja niiden lähialueet (`neighbors`) latausjärjestyksessä. Ilman jäseniä lähtökohta on nykyisen `active_map()`-säännön kartta. Joukko kuuluu ajoittimelle eikä tilalle, koska kysely ajetaan maailmassa.
@@ -214,6 +246,7 @@ query SHIP_SIDE(m: name) -> list name:
 - **`neighbors`-kysely** (vaihe 0). Suositus: `game`-lohkon kenttä, yhden askeleen laajennus, ajetaan mikroaskeleen lopussa. Vaihtoehdot olivat kiinteä kytkös kartan otsakkeessa, joka ei seuraa vaihtuvaa satamaa, ja logiikan kutsut `activate` ja `deactivate`, joiden tila pitäisi tallentaa ja jotka voi unohtaa.
 - **`scope: map` lähialueella** (vaihe 0). Suositus: lähialue ei pidä taustakohtausta elossa.
 - **Kartta-alueen hyppiminen.** Kun kahden istuimen jäsenet ovat eri kartoilla, kartta-alue vaihtuu vuoro vuorolta. Speksi sanoo näin, ja jaettu ruutu on RLML-moninpelin jatkoa (luku 10). Suositus: speksin mukaan nyt, ja jaettu ruutu omana suunnitelmanaan.
+- **Lähtökartan saman hetken herätykset** (löytyi vaiheessa 1). Ratkaistu 1.12.2026: speksi (M 6.7) korjattiin vastaamaan koodia. Uuden kartan herätykset ajetaan heti, ja lähtökartan saman hetken loput herätykset odottavat, kunnes kartta on taas aktiivinen.
 - **Jäädytetyn ajan kiinniajo** (M 11, avoin). Ei tässä suunnitelmassa: jäädytetty kartta jatkaa siitä, mihin se jäi.
 
 ## Ei tässä suunnitelmassa

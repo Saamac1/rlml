@@ -3039,7 +3039,7 @@ impl<'m> App<'m> {
     /// The map cell under the pointer, on the active map.
     pub fn pointer_cell(&self) -> Option<rlml_core::rt::value::Pos> {
         let (x, y) = self.pointer?;
-        let map = self.r.w.s.active_map()?;
+        let map = self.r.w.s.area_map()?;
         crate::draw::cell_at(&self.view, map, x, y)
     }
 
@@ -3108,7 +3108,7 @@ impl<'m> App<'m> {
         if let Some(p) = s.active(n).and_then(|e| s.at(e)) {
             return Some(p);
         }
-        let map = s.active_map()?;
+        let map = s.area_map()?;
         let (cx, cy) = self.view.camera.get(&map).copied().unwrap_or((0, 0));
         let r = self.view.map_rect?;
         Some(rlml_core::rt::value::Pos {

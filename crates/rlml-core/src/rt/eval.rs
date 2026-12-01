@@ -3402,7 +3402,55 @@ impl World<'_> {
             })
         } else {
             let at = self.arg(args, 1, "at").cloned().unwrap_or(Value::None);
-            let area = self.area(&at, env, pos)?;
+            // `map: KARTTA, at: NIMIÖ`: the target map's label, the map
+            // loaded as `travel` loads it (M 6.7)
+            let area = match self.arg(args, usize::MAX, "map").cloned() {
+                Some(Value::Name(map)) => {
+                    let id = match self.s.map_id(&map) {
+                        Some(id) => id,
+                        None => {
+                            let id = self.load_map(&map)?;
+                            self.flush_created(env)?;
+                            id
+                        }
+                    };
+                    let label = match &at {
+                        Value::Name(l) => l.clone(),
+                        Value::None => "START".to_string(),
+                        v => {
+                            return Err(self.rt_err(
+                                env,
+                                pos,
+                                format!(
+                                    "`spawn(map:)` takes `at:` a label, not a {}",
+                                    v.type_name()
+                                ),
+                            ));
+                        }
+                    };
+                    let cells: Vec<Cell> = self.s.maps[id]
+                        .label(&label)
+                        .iter()
+                        .map(|&(x, y)| Cell { map: id, x, y })
+                        .collect();
+                    if cells.is_empty() {
+                        return Err(self.rt_err(
+                            env,
+                            pos,
+                            format!("map `{map}` has no label `{label}`"),
+                        ));
+                    }
+                    Area::new(cells)
+                }
+                Some(v) if v != Value::None => {
+                    return Err(self.rt_err(
+                        env,
+                        pos,
+                        format!("`spawn(map:)` takes a map's name, not a {}", v.type_name()),
+                    ));
+                }
+                _ => self.area(&at, env, pos)?,
+            };
             let Some(p) = self.one_cell(&area, env) else {
                 return Ok(if matches!(x, Value::Name(_)) {
                     Value::None

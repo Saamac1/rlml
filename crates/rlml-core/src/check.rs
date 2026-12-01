@@ -68,6 +68,7 @@ const GAME_FIELDS: &[&str] = &[
     "title",
     "layout",
     "naming",
+    "neighbors",
     "walk",
     "walk_stop",
     "walk_avoid",
@@ -717,6 +718,7 @@ impl Checker<'_> {
         let refs: &[(&str, &[Kind])] = &[
             ("title", &[Kind::Menu]),
             ("naming", &[Kind::Query]),
+            ("neighbors", &[Kind::Query]),
             ("walk", &[Kind::Command]),
             ("walk_stop", &[Kind::Query]),
             ("walk_avoid", &[Kind::Query]),
@@ -742,6 +744,21 @@ impl Checker<'_> {
                     }
                     None => self.r.push(item.err(format!("`{field}` takes one NAME"))),
                 }
+            }
+        }
+        // `neighbors`: `query Q(m: name) -> list name` (D 3.3)
+        if let Some(item) = fields.get("neighbors")
+            && let Some(n) = one(item)
+            && let Ok(d) = self.m.resolve_kind(ns, &n, &[Kind::Query])
+            && let crate::model::Source::Decl(decl) = &d.source
+            && let crate::rs::ast::ItemKind::Function { params, ret, .. } = &decl.item.kind
+        {
+            let fits = matches!(params.as_slice(), [p] if p.ty.base == "name")
+                && ret.as_ref().is_some_and(|r| r.to_string() == "list name");
+            if !fits {
+                self.r.push(item.err(format!(
+                    "`neighbors`: `{n}` must be `query {n}(m: name) -> list name` (D 3.3)"
+                )));
             }
         }
         if let Some(item) = fields.get("keys") {

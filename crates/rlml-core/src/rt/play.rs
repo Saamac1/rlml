@@ -119,7 +119,7 @@ pub fn frame(w: &mut World, lang: &str, log_seen: &mut usize) -> String {
         }
     }
     out.push('\n');
-    if let Some(map) = w.s.active_map() {
+    if let Some(map) = w.s.area_map() {
         out.push_str(&format!("[{}]\n", w.s.maps[map].name));
         for row in w.render(map) {
             out.push_str(&row);

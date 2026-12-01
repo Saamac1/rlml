@@ -270,7 +270,7 @@ fn clicks_hover_and_a_new_size_in_the_workers_loop() {
     };
     let (x, y) = at(&g);
     let r = g.app.view.map_rect.unwrap();
-    let (cx, cy) = g.app.view.camera[&g.app.r.w.s.active_map().unwrap()];
+    let (cx, cy) = g.app.view.camera[&g.app.r.w.s.area_map().unwrap()];
     let (sx, sy) = (r.x + (x + 2 - cx) as usize, r.y + (y - cy) as usize);
     // the pointer's moves count at their last cell, which the hover follows
     g.push(Event::Move { x: 0, y: 0 });

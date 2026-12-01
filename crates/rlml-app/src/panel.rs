@@ -225,7 +225,7 @@ pub fn draw(
     }
     // the area's arguments bound to the header's parameters, as queries
     let mut env = Env::new(BodyKind::Query, &b.name, b.namespace.clone(), "<panel>");
-    env.map = w.s.active_map();
+    env.map = w.s.area_map();
     let args = call
         .find('(')
         .and_then(|i| call.rfind(')').filter(|j| *j > i).map(|j| &call[i + 1..j]));

@@ -278,7 +278,7 @@ impl World<'_> {
         if let Some(v) = &self.held_view {
             return Some(v.clone());
         }
-        if let Some(map) = self.s.active_map()
+        if let Some(map) = self.s.area_map()
             && let Some(v) = self.shared_view(map)
         {
             return Some((map, v));

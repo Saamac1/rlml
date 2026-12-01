@@ -1355,7 +1355,7 @@ impl World<'_> {
     pub fn view_dims(&self) -> (i32, i32) {
         let map = self
             .s
-            .active_map()
+            .area_map()
             .map(|m| (self.s.maps[m].width, self.s.maps[m].height))
             .unwrap_or((0, 0));
         let (w, h) = self.map_area.cells();
