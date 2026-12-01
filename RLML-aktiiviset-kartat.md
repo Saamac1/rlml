@@ -1,13 +1,15 @@
 # Usea aktiivinen kartta – toteutusohje
 
-Tämä on ohje Claude Codelle. Siinä kerrotaan, miten moottori saa usean aktiivisen kartan (M 6.1.10) ja `transient`-karttojen hylkäyksen (M 6.7), ja missä järjestyksessä. Speksi kuvaa säännöt jo. Tämä ohje sovittaa ne nykyiseen koodiin (commit `aab2c54`) ja kokoaa päätettävät kohdat lukuun [Avoimet kysymykset](#avoimet-kysymykset).
+Tämä on ohje Claude Codelle. Siinä kerrotaan, miten moottori saa usean aktiivisen kartan (M 6.1.10), pelin määräämät lähialueet ja `transient`-karttojen hylkäyksen (M 6.7), ja missä järjestyksessä. Speksi kuvaa säännöt jo. Tämä ohje sovittaa ne nykyiseen koodiin (commit `aab2c54`) ja kokoaa päätettävät kohdat lukuun [Avoimet kysymykset](#avoimet-kysymykset).
 
 ## Tavoite
 
 Jäsenet voivat olla eri kartoilla, ja jokaisen jäsenen kartalla aika kulkee:
 - Herätykset ajetaan yhdessä jonossa yhteisen ajan mukaan.
 - Kierroksen `turn` tavoittaa kaikkien aktiivisten karttojen ilmentymät.
-- Kartta jäädytetään vasta, kun sen viimeinen jäsen lähtee.
+- Kartta jäädytetään vasta, kun se ei enää kuulu yhdenkään jäsenen lähialueeseen.
+
+**Lähialue.** Aktiivisia ovat jäsenten karttojen lähialueet, eivät pelkät jäsenten kartat. Tavallisen kartan lähialue on kartta itse. Peli voi laajentaa sitä kyselyllä, jonka `game`-lohkon kenttä `neighbors` nimeää. Kapteeni Aaltolassa satama ja laivan kartat ovat silloin aktiivisia yhdessä, ja miehistö voi kantaa laatikot oikeasti laiturilta ruumaan. Atlaksen lehtien 3 × 3 -lähialue ([RLML-atlas](RLML-atlas.md)) on sama käsite, jonka moottori laskee itse.
 
 Kartta-alue näyttää edelleen `player`-hahmon kartan.
 
@@ -79,11 +81,19 @@ Avoimet kysymykset ratkaistaan ja kirjataan speksiin (M 6.1.8, M 6.1.10, M 6.7) 
 - **`turn`-järjestys karttojen kesken.** Suositus: karttojen latausjärjestys (`MapId`), kartan sisällä luontijärjestys, ja `game`-subjektin `turn` viimeisenä kuten nyt.
 - **Kartan vaihtuminen muulla tavalla kuin `travel`-kutsulla:** `control` toisen kartan entiteettiin, kuolema ja `spawn` toiselle kartalle. Suositus: aktiivisten karttojen joukko lasketaan uudelleen jokaisen mikroaskeleen lopussa, oli muutoksen syy mikä tahansa.
 - **`transient`-kartan hylkäyksen hetki ja `MapId`.** Suositus: hylkäys tehdään samassa mikroaskeleen lopussa kuin jäädytys. Kartta ladataan uudelleen samaan `MapId`-paikkaan, joten tallennukset ja kahvat karttaan pysyvät yksinkertaisina.
+- **Lähialue ja `neighbors`** (uusi, D 3.3 ja M 6.1.10):
+  - `game`-lohkon kenttä `- neighbors KYSELY` nimeää kyselyn `query Q(m: name) -> list`, joka antaa kartan `m` kanssa aktiiviset kartat.
+  - Aktiivisten karttojen joukko on jäsenten karttojen ja niiden `neighbors`-tulosten yhdiste. Ilman jäseniä joukko lasketaan M 6.1.8:n kartasta samoin.
+  - Laajennus on yksi askel: naapurin naapuri ei tule mukaan. Näin ketju ei aktivoi koko maailmaa.
+  - Kysely ajetaan mikroaskeleen lopussa ilman tilan muutosta: kyselyn säännöt (RS 5.1) pätevät, eikä tulosta tallenneta.
+  - Nimi, joka ei ole ladattava kartta, on käyttöhetken virhe.
+  - Lähialueen kartta, jota ei ole vielä ladattu, ladataan, ja sen `created`-tapahtumat lähetetään kuten `travel`-kutsussa.
+  - `scope: map` -taustakohtaus päättyy edelleen vasta, kun kartan viimeinen jäsen lähtee. Lähialue ei pidä sitä elossa. Suositus: näin, koska `scope: map` tarkoittaa jäsenten läsnäoloa.
 
 ### 1. Aktiivisten karttojen joukko ja yhteinen jono
 
 **Tila.**
-- `State::active_maps() -> Vec<MapId>`: kartat, joilla on eläviä jäseniä, latausjärjestyksessä. Ilman jäseniä joukossa on vain nykyisen `active_map()`-säännön kartta.
+- `Runner::active_maps() -> Vec<MapId>`: jäsenten kartat ja niiden lähialueet (`neighbors`) latausjärjestyksessä. Ilman jäseniä lähtökohta on nykyisen `active_map()`-säännön kartta. Joukko kuuluu ajoittimelle eikä tilalle, koska kysely ajetaan maailmassa.
 - `active_map()` nimetään uudelleen: `area_map()` (kartta-alueen kartta), jotta kaksi merkitystä eivät sekoitu. Käyttäjät käydään läpi: ajoitin siirtyy joukkoon, ja esitys pysyy kartta-alueen kartassa.
 
 **Ajoitin** (`run_on`).
@@ -109,9 +119,40 @@ Avoimet kysymykset ratkaistaan ja kirjataan speksiin (M 6.1.8, M 6.1.10, M 6.7) 
   - `turn` tavoittaa molempien karttojen ilmentymät.
 - viimeisen jäsenen lähtö jäädyttää kartan, ja paluu sulattaa sen kellon jatkumaan.
 - `control` toisen kartan entiteettiin vaihtaa aktiivisen kartan yksinpelissä.
+- `neighbors`-kysely pitää toisen kartan aktiivisena ilman jäseniä, ja sen hirviöt heräävät. Kun kysely lakkaa nimeämästä karttaa, kartta jäädytetään. Naapurin naapuri ei aktivoidu.
 - tallennus ja lataus kahdella aktiivisella kartalla sekä toisto.
 
 **Valmis, kun** kahden kartan jäsenet pelaavat samaa peliä yhteisessä ajassa, ja nykyiset transkriptit ovat rivilleen ennallaan.
+
+### 1b. Toteutustesti: Kapteeni Aaltolan miehistö
+
+Kapteeni Aaltola tekee nyt miehistön työt toisilla kartoilla kerralla (`HAUL`, `PURGE_DOCK`, `PLACE_MILK`, `SYNC`), koska moottori ajaa vain kapteenin karttaa. Vaiheen 1 jälkeen työ voidaan tehdä oikeasti. Muutokset tehdään Aaltolan repossa, ja moottorin löydökset kirjataan tähän.
+
+**Lähialue.** `game`-lohko saa rivin `- neighbors SHIP_SIDE`:
+
+```roguescript
+query SHIP_SIDE(m: name) -> list:
+    if ON_SHIP(m) or (m == game.STORY.port and not game.STORY.sailing):
+        return [DECK, HOLD, CROWS_NEST, game.STORY.port]
+    return [m]
+```
+
+**Kantaminen.**
+- Perämiehen käsky antaa kantajille tehtävän.
+- Kantajan tekoäly etenee vaiheittain:
+  1. laatikolle, ja nosto (`CARRY`)
+  2. laskusillalle ja `travel`-kutsulla kannelle
+  3. luukulle ja ruumaan
+  4. laatikko `STORE`-paikalle ja paluu.
+- Reitti karttojen välillä on datana, nimiöinä laskusilta ja luukku. Moottori ei reititä karttojen välillä.
+- Taikatemput (`HAUL` ja sen kirjanpito, `PURGE_DOCK`, `PLACE_MILK` ja `SYNC`-osat) poistuvat. `COUNT_DOCK` ja muut laskurit laskevat oikeita laatikoita.
+
+**Kokeiltavaa:**
+- **Kesto.** Kantaminen vie kymmeniä kierroksia, kun se nyt on välitöntä. Ratkaistaan pelisuunnittelussa: odottaako kapteeni, auttaako hän vai tekeekö hän muuta.
+- **Näkyvyys.** Laiturilla miehet nousevat laskusiltaa, ja kannella he ilmestyvät reunalta.
+- **Kulu.** Viisi aktiivista karttaa pienellä miehistöllä on halpaa. `rlml bench` mittaa sen.
+
+**Valmis, kun** Aaltolan läpipeluutestit päivitetään uuteen kantamiseen, ja laatikot kulkevat laiturilta ruumaan miehistön kantamina riippumatta siitä, missä kapteeni on.
 
 ### 2. `transient`-kartan hylkäys ja uudelleenluonti
 
@@ -156,6 +197,8 @@ Avoimet kysymykset ratkaistaan ja kirjataan speksiin (M 6.1.8, M 6.1.10, M 6.7) 
 - **`turn`-järjestys karttojen kesken** (vaihe 0). Suositus: latausjärjestys.
 - **Aktiivisen kartan vaihtuminen ilman `travel`-kutsua** (vaihe 0). Suositus: joukko lasketaan uudelleen jokaisen mikroaskeleen lopussa.
 - **`transient`-kartan `MapId`** (vaihe 0). Suositus: sama paikka uudelleen.
+- **`neighbors`-kysely** (vaihe 0). Suositus: `game`-lohkon kenttä, yhden askeleen laajennus, ajetaan mikroaskeleen lopussa. Vaihtoehdot olivat kiinteä kytkös kartan otsakkeessa, joka ei seuraa vaihtuvaa satamaa, ja logiikan kutsut `activate` ja `deactivate`, joiden tila pitäisi tallentaa ja jotka voi unohtaa.
+- **`scope: map` lähialueella** (vaihe 0). Suositus: lähialue ei pidä taustakohtausta elossa.
 - **Kartta-alueen hyppiminen.** Kun kahden istuimen jäsenet ovat eri kartoilla, kartta-alue vaihtuu vuoro vuorolta. Speksi sanoo näin, ja jaettu ruutu on RLML-moninpelin jatkoa (luku 10). Suositus: speksin mukaan nyt, ja jaettu ruutu omana suunnitelmanaan.
 - **Jäädytetyn ajan kiinniajo** (M 11, avoin). Ei tässä suunnitelmassa: jäädytetty kartta jatkaa siitä, mihin se jäi.
 
@@ -163,5 +206,5 @@ Avoimet kysymykset ratkaistaan ja kirjataan speksiin (M 6.1.8, M 6.1.10, M 6.7) 
 
 - Ajastimet (M 6.1.4 vaihe 2). Niistä tulee virhe kuten nyt, mutta vaiheen 1 kierros on valmis kutsumaan niitä kaikille aktiivisille kartoille.
 - Generoidut kartat ajossa.
-- Atlas (M 6.10) ja sen lähialue.
+- Atlas (M 6.10). Sen lähialue käyttää tämän suunnitelman joukkoa, ja muu atlas on omassa suunnitelmassaan [RLML-atlas](RLML-atlas.md).
 - Jaettu ruutu ja istuinkohtainen kamera.
