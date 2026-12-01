@@ -172,6 +172,36 @@ Alla on alkuperäinen tehtävälista.
 
 ### 1b. Toteutustesti: Kapteeni Aaltolan miehistö
 
+Tehty 1.12.2026 Kapteeni Aaltolan haarassa `claude/kantajat`. Moottoriin ei tarvittu muutoksia.
+
+**Mitä tehtiin** (`roguelike/logic/kantajat.rlml`):
+- **`neighbors WORKSITE`.** Kysely nimettiin näin, koska `SHIP_SIDE` on jo pelin tile. Laivan kartat ja satama ovat yksi työmaa, ja purjehtiessa vain laivan kartat.
+- **Kantajat.** Kokki, siivooja ja korjaaja saavat `HANDS`-komponentin ja tekoälyn `CARRIER`.
+- **Tekoäly** lukee tarinan tilaa (`STORY.hauling`, `dock`, `carrying`):
+  1. satamaan
+  2. laatikon viereen ja nosto
+  3. laskusiltaa kannelle
+  4. luukusta ruumaan
+  5. vapaa `STORE`-paikka ja lasku
+  6. työn päätyttyä takaisin omalle paikalle.
+- **Reitti karttojen välillä** on kysely `EXIT_TOWARD`, ja kulku uloskäynnistä komento `CREW_PASS`.
+- **`HAUL`** vain käynnistää työn. Viimeinen laskettu laatikko päättää sen ja kirjoittaa viestin: ensimmäisellä kerralla perämiehen "Lasti on ruumassa", sen jälkeen "Maito on ruumassa".
+- **Ruori ei lähde** kesken lastauksen.
+- **Pikasiirrot pysyivät ennallaan.** `PURGE_DOCK`, `PLACE_MILK` ja `SYNC`-osat jäivät pikasiirtoja ja juomista varten, joten taikatemppu on enää pikasiirroissa.
+
+**Löydökset:**
+- **Reitti estävän esineen luo.** `path` sulkee ruudun, jossa on liikkeen estävä muu kuin toimija. Siksi `STD.APPROACH(laatikko)` ei löydä reittiä, vaikka hirviö löytää reitin pelaajan luo, koska pelaaja on toimija. Kantaja lähestyy laatikon viereisiä vapaita ruutuja (`STD.OPEN(near(crate.at, 1), me)`). Tämä voisi olla vakiokirjaston `APPROACH`-komennon oma sääntö, ja se on avoin kysymys.
+- **Uusi debuggeri auttoi.** `rlml run --break kantajat.rlml:RIVI` ja `--break ai.rlml:20` näyttivät tyhjän reitin ja tekoälyn paikalliset nimet suoraan.
+
+**Kesto ja kulu:**
+- Kuusi laatikkoa kulkee ruumaan 100–200 kierroksessa.
+- Läpipeluissa kapteeni odottaa lastauksen jälkeen 20 × `WAIT_LONG` eli 200 kierrosta.
+- `rlml bench` antaa läpipeluulle 366 ms (585 painallusta). Ennen se oli 168 ms 565 painalluksella. Lisä on ne 200 kierrosta, joiden aikana kolme kantajaa hakee reittiä viidellä aktiivisella kartalla, noin 1 ms kierrokselta.
+
+**Testit:** `testit/aja.sh` tarkistaa nyt myös rivit "Lasti on ruumassa." ja "Maito on ruumassa. Laatikoita laivassa: 8.". Kaikki neljä läpipeluuta menevät läpi.
+
+Alla on alkuperäinen tehtävälista.
+
 Kapteeni Aaltola tekee nyt miehistön työt toisilla kartoilla kerralla (`HAUL`, `PURGE_DOCK`, `PLACE_MILK`, `SYNC`), koska moottori ajaa vain kapteenin karttaa. Vaiheen 1 jälkeen työ voidaan tehdä oikeasti. Muutokset tehdään Aaltolan repossa, ja moottorin löydökset kirjataan tähän.
 
 **Lähialue.** `game`-lohko saa rivin `- neighbors SHIP_SIDE`:
@@ -244,6 +274,7 @@ query SHIP_SIDE(m: name) -> list name:
 - **Aktiivisen kartan vaihtuminen ilman `travel`-kutsua** (vaihe 0). Suositus: joukko lasketaan uudelleen jokaisen mikroaskeleen lopussa.
 - **`transient`-kartan `MapId`** (vaihe 0). Suositus: sama paikka uudelleen.
 - **`neighbors`-kysely** (vaihe 0). Suositus: `game`-lohkon kenttä, yhden askeleen laajennus, ajetaan mikroaskeleen lopussa. Vaihtoehdot olivat kiinteä kytkös kartan otsakkeessa, joka ei seuraa vaihtuvaa satamaa, ja logiikan kutsut `activate` ja `deactivate`, joiden tila pitäisi tallentaa ja jotka voi unohtaa.
+- **`STD.APPROACH` estävän esineen luo** (vaihe 1b). Suositus: `APPROACH` lähestyy kohteen viereisiä ruutuja, kun kohde on estävä muu kuin toimija. Nyt peli tekee sen itse.
 - **`scope: map` lähialueella** (vaihe 0). Suositus: lähialue ei pidä taustakohtausta elossa.
 - **Kartta-alueen hyppiminen.** Kun kahden istuimen jäsenet ovat eri kartoilla, kartta-alue vaihtuu vuoro vuorolta. Speksi sanoo näin, ja jaettu ruutu on RLML-moninpelin jatkoa (luku 10). Suositus: speksin mukaan nyt, ja jaettu ruutu omana suunnitelmanaan.
 - **Lähtökartan saman hetken herätykset** (löytyi vaiheessa 1). Ratkaistu 1.12.2026: speksi (M 6.7) korjattiin vastaamaan koodia. Uuden kartan herätykset ajetaan heti, ja lähtökartan saman hetken loput herätykset odottavat, kunnes kartta on taas aktiivinen.
