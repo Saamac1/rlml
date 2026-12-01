@@ -669,7 +669,7 @@ fn run_ticks(app: &mut App, from: u64, n: u64) -> u64 {
 
 #[test]
 fn a_click_on_the_map_travels_there() {
-    let f = mini_with(|g| g.push_str("\n"));
+    let f = mini_with(|g| g.push('\n'));
     let f = {
         let mut f = f;
         let g = f.game.get_mut("game.rlml").unwrap();

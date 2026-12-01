@@ -449,7 +449,7 @@ impl View {
         };
         let group = span(|c| c.0).zip(span(|c| c.1));
         // a group that does not fit the area falls back to the player
-        let fits = |(lo, hi): (i32, i32), size: i32| hi - lo + 1 <= size - 2 * margin(size);
+        let fits = |(lo, hi): (i32, i32), size: i32| hi - lo < size - 2 * margin(size);
         let target = match world.s.camera {
             _ if self.pan.is_some() => self.pan.map(|(x, y)| ((x, x), (y, y))),
             // `follow(camera, e)`: its cell or its top holder's; a destroyed
@@ -918,7 +918,7 @@ impl View {
             if sx >= 0 && sy >= 0 && (sx as usize) < r.w && (sy as usize) < r.h {
                 let i = (r.y + sy as usize) * frame.width + r.x + sx as usize;
                 if let Some(cell) = frame.cells.get_mut(i) {
-                    let mut style = cell.style.clone().unwrap_or_default();
+                    let mut style = cell.style.unwrap_or_default();
                     style.attrs.reverse = true;
                     cell.style = Some(style);
                 }

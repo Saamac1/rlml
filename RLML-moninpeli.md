@@ -18,20 +18,20 @@ Dokumentti kuvaa paikallisen moninpelin: 1–N pelaajaa samalla koneella, yhteis
 
 Vaihe 0:n luettelo (luku 9) on täydennetty.
 
-**Tila 7.11.2026.** Vaihe 0 on tehty: speksi on viety päädokumentteihin (D, RS, M 6.1.10 ja 8.2, STD) ja `lib/std`:hen. Vaiheet 1 ja 2 ovat ytimessä:
-
+**Tila 1.12.2026.** Vaiheet 0–6b on tehty (luku 9):
 - istuintaulu, vuoron valinta, ohjauksen siirto ja `control(e, seat:)`
-- kyselyt ja yhteinen näkö
-- syöte istuimittain (`Runner::input`, `awaiting`)
-- latauksen tarkistukset
+- yhteinen näkö
+- syöte istuimittain, näppäimistöosat ja peliohjaimet
+- liittymisruutu, liittyminen kesken pelin ja `leave_seat`
+- istuimet tallennuksessa ja syötelokissa
+- `follow(camera)`
+- vakiokirjaston säännöt
+- ohjaus lyhyillä vuoroilla.
 
 Toteuttamatta ovat:
-
-- useampi aktiivinen kartta (ryhmä jakaa `player`-hahmon kartan)
-- kesken pelin liittyminen ja poistuminen sekä tapahtumat `join` ja `part` ajossa. Kun `part` kytketään, käsittelijät ajetaan ennen kuin `State::part_seat` irrottaa jäsenet istuimelta. Muuten `PART_PLAYER` saisi tyhjän `members(seat)`-joukon. Samalla poistuvien jäsenten herätykset, `player` ja odotettu istuin on päivitettävä.
-- liittymisruutu (näppäimistöosat, peliohjaimet ja reititys toimivat päätteessä, ja laitteet jaetaan istuimille järjestyksessä, M 8.2)
-- `follow(camera)` logiikasta (kameran ryhmäseuranta ja vuoron merkki toimivat päätteessä)
-- vaiheet 3–8
+- useampi aktiivinen kartta (luku 5.6). Ryhmä jakaa yhä `player`-hahmon kartan, ja vakiokirjasto pitää sen koossa, joten tämä on poikkeus.
+- `PROVOKE`-säännön testi ystävällisessä tulessa (STD 7)
+- vaiheet 7 (toteutustesti) ja 8 (MCP-palvelin).
 
 Viittaukset: D = RLML-dataformaatit, RS = RogueScript, M = RLML-moottorin vastuut, STD = RLML-vakiokirjasto.
 
@@ -530,11 +530,30 @@ Tehty 25.11.2026 haarassa `claude/moninpeli-std`:
 
 ### Vaihe 6: päätteen käyttöliittymä (odottaa peliohjaimia)
 
+Tehty 7.11.2026 commitissa `4d81cd8` (merkitty jälkikäteen 1.12.2026):
+- Peliohjaimet luetaan gilrs-kirjastolla omassa säikeessään (`rlml-tui/src/pad.rs`), ja niiden tapahtumat tulevat samaan syötteeseen näppäimistön kanssa.
+- Näppäimistöosat toimivat päätteessä.
+- Testit: `a_pad_joins_on_the_join_screen`, `a_pad_joins_mid_game_and_leaves_from_the_pause_menu` ja `seat_2_moves_its_cursor_from_its_keyboard_part_on_seat_1s_turn`.
+- Web sai peliohjaimet myöhemmin (`RLML-web.md`, vaihe 5).
+
+Alla on alkuperäinen tehtävälista.
+
+
 - crossterm ei tue peliohjaimia, joten peliohjaimet luetaan gilrs-kirjastolla omassa säikeessään, ja tapahtumat yhdistetään samaan syötekanavaan näppäimistön kanssa.
 - Näppäimistöosat toimivat päätteessä sellaisenaan, koska vuoropohjainen peli tarvitsee vain painallukset eikä näppäinten vapautuksia tai samanaikaisuutta.
 - **Valmis, kun** kaksi peliohjainta ja kaksi näppäimistöosaa pelaavat samaa peliä.
 
 ### Vaihe 6b: ohjaus lyhyillä vuoroilla (luku 6.7)
+
+Tehty 8.–9.11.2026 commiteissa `4eb6739`, `f5dee4d`, `87c4949`, `16f1920` ja `f1fdc27` (merkitty jälkikäteen 1.12.2026):
+- **Matkakone ytimessä:** `travel_to`, `follow`, `walk`, `rest`, `follow_ai` ja pysähtymisehdot syötelokin riveinä.
+- **Hiiri päätteessä:** klikkaus matkustaa ja seuraa, ja kohteen tiedot näkyvät osoittimen alla.
+- **Kursorit:** istuinkohtainen pysyvä kursori ja ennakkokäskyt.
+- **Verbit:** telakoitu verbivalikko, kohdesääntö, lauserivi ja verbikolikko.
+- **Testit:** `crates/rlml-core/tests/travel.rs`, joka kattaa pysähtymisen, seuraamisen, kehän hylkäyksen, `follow_ai`:n ja vanhentuneen käskyn. Sovellustestit kattavat hiiren, verbit ja kursorit.
+
+Alla on alkuperäinen tehtävälista.
+
 
 - Ytimeen matkakone ajon puolelle (ei tilaan): `travel_to(pos)`, `follow` ja `follow.step` syötelokiin, `walk`, `rest` ja `follow_ai` askeleina sekä pysähtymisehdot. Reitti tulee nykyisestä `path`-funktiosta.
 - Kohdesääntö kyselynä: komento, jo täytetyt parametrit ja ruutu antavat seuraavan täytetyn parametrin tai syyn. Parametrien riippuvuudet ja kehätarkistus latauksessa.

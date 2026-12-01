@@ -434,7 +434,7 @@ pub fn parse(file: &str, src: &str) -> Result<ParsedFile, Vec<Diagnostic>> {
                     state = State::Closed;
                     continue;
                 }
-                if !sub_header(trimmed).is_some() && fence.is_none() {
+                if sub_header(trimmed).is_none() && fence.is_none() {
                     current
                         .as_mut()
                         .unwrap()

@@ -1380,7 +1380,7 @@ impl Body<'_> {
             let bad = match kind {
                 FnKind::Changes => true,
                 FnKind::ChangesReceiver => {
-                    !local && !(w == "draw" && receiver.is_some_and(|r| self.is_table(r)))
+                    !(local || w == "draw" && receiver.is_some_and(|r| self.is_table(r)))
                 }
                 FnKind::Present => self.ctx == Ctx::Query && w != "reveal",
                 FnKind::Query => false,

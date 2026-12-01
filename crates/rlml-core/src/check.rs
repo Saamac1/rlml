@@ -725,9 +725,9 @@ impl Checker<'_> {
             ("follow_ai", &[Kind::Ai]),
         ];
         if let Some(item) = fields.get("follow_distance")
-            && !one(item)
+            && one(item)
                 .and_then(|w| w.parse::<i64>().ok())
-                .is_some_and(|n| n >= 1)
+                .is_none_or(|n| n < 1)
         {
             self.r
                 .push(item.err("`follow_distance` takes a number of at least 1 (D 3.3)"));
@@ -1756,6 +1756,18 @@ fn ref_cycle(
     None
 }
 
+/// The keyboard part of a `keys` section (D 11.3): `keyboard N` with N from
+/// 2 to 8, or part 1 without it.
+pub fn keyboard_part(b: &RawBlock) -> Result<u8, String> {
+    if !b.has_arg("keyboard") {
+        return Ok(1);
+    }
+    match b.arg_after("keyboard").and_then(|n| n.parse::<u8>().ok()) {
+        Some(n) if (2..=8).contains(&n) => Ok(n),
+        _ => Err("`keyboard N` takes a part number from 2 to 8; part 1 is the section without it (D 11.3)".into()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1778,17 +1790,5 @@ mod tests {
         );
         assert_eq!(refs("Löysit {@GOLD.NAME}!"), ["GOLD.NAME"]);
         assert!(is_joining('\u{0308}') && is_joining('\u{200D}') && !is_joining('a'));
-    }
-}
-
-/// The keyboard part of a `keys` section (D 11.3): `keyboard N` with N from
-/// 2 to 8, or part 1 without it.
-pub fn keyboard_part(b: &RawBlock) -> Result<u8, String> {
-    if !b.has_arg("keyboard") {
-        return Ok(1);
-    }
-    match b.arg_after("keyboard").and_then(|n| n.parse::<u8>().ok()) {
-        Some(n) if (2..=8).contains(&n) => Ok(n),
-        _ => Err("`keyboard N` takes a part number from 2 to 8; part 1 is the section without it (D 11.3)".into()),
     }
 }
