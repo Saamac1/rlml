@@ -1,0 +1,167 @@
+# Usea aktiivinen kartta – toteutusohje
+
+Tämä on ohje Claude Codelle. Siinä kerrotaan, miten moottori saa usean aktiivisen kartan (M 6.1.10) ja `transient`-karttojen hylkäyksen (M 6.7), ja missä järjestyksessä. Speksi kuvaa säännöt jo. Tämä ohje sovittaa ne nykyiseen koodiin (commit `aab2c54`) ja kokoaa päätettävät kohdat lukuun [Avoimet kysymykset](#avoimet-kysymykset).
+
+## Tavoite
+
+Jäsenet voivat olla eri kartoilla, ja jokaisen jäsenen kartalla aika kulkee:
+- Herätykset ajetaan yhdessä jonossa yhteisen ajan mukaan.
+- Kierroksen `turn` tavoittaa kaikkien aktiivisten karttojen ilmentymät.
+- Kartta jäädytetään vasta, kun sen viimeinen jäsen lähtee.
+
+Kartta-alue näyttää edelleen `player`-hahmon kartan.
+
+Yksinpeli ja nykyiset pelit käyttäytyvät rivilleen kuten ennen. Kapteeni Aaltolan, minipelin ja Oz-esimerkin transkriptit eivät muutu.
+
+## Speksi (lähtökohta)
+
+- **M 6.1.8 (aktiiviset kartat ja jäädytys):**
+  - Jokaisella kartalla on oma kello, joka kulkee vain, kun kartta on aktiivinen.
+  - Herätykset ovat kartan kellossa.
+  - `travel` muuntaa herätyksen kohdekartan kelloon niin, että jäljellä oleva odotus säilyy.
+- **M 6.1.10 (aktiiviset kartat):**
+  - Aktiivisia ovat kaikki kartat, joilla on jäseniä. Ilman jäseniä aktiivinen on M 6.1.8:n mukainen kartta.
+  - Kellot etenevät yhdessä, ja herätykset ovat samassa jonossa.
+  - Lähtökartta jäädytetään, kun sen viimeinen jäsen lähtee, ja `transient`-kartta hylätään samalla hetkellä.
+  - `game`-subjektin `turn`, paneelit, listavalikot ja `naming` käyttävät kartta-alueen karttaa.
+- **M 6.7 (siirtyminen kartalta toiselle):**
+  - Aktiivinen kartta vaihtuu mikroaskeleen lopussa: lähtökartta ajaa saman hetken loput herätykset ennen jäädytystä.
+  - `transient`-kartta hylätään, kun pelaaja lähtee, ja ladataan uudelleen seuraavalla saapumisella. Sen entiteetit poistuvat ilman tapahtumia, ja niiden kahvat kuolevat.
+  - `travel` samaan `transient`-karttaan luo sen uudelleen, jos kartalla ei ole muita jäseniä.
+- **RLML-moninpeli 6.1:** jäsenet, jotka eivät ole kartta-alueen kartalla, päivittävät oman karttansa muistia omalla näkökentällään.
+- **RS 9.9:** `scope: map` -taustakohtaus päättyy, kun kartan viimeinen jäsen lähtee.
+
+## Lähtötilanne (commit `aab2c54`)
+
+- **Yksi aktiivinen kartta.**
+  - `State::active_map()` palauttaa järjestyksessä ensimmäisen olemassa olevan näistä:
+    1. pelaajan kartta
+    2. jonkin jäsenen kartta
+    3. `last_player_map`
+    4. aloituskartta.
+  - Kommentti sanoo suoraan, että useaa karttaa ei tueta: "the group shares the player's".
+  - Käyttäjiä on 11:
+    - ajoitin (`run.rs`: `run_on` ja `round`)
+    - näkö ja muisti (`view.rs`: `see`; `senses.rs`: `current_view`)
+    - `view_dims` (`world.rs`)
+    - inspector
+    - `play.rs`
+    - piirto, paneeli ja sovellus (`rlml-app`)
+    - testit.
+- **Kellot ovat jo kartoittain.**
+  - `MapState` tallentaa kentät `loaded_at`, `frozen_total` ja `frozen_at` sekä metodit `clock(now)`, `freeze(now)` ja `thaw(now)`.
+  - Tallennus kirjoittaa ne, ja testi `map_clock_stops_while_frozen` kattaa ne.
+- **Herätysjono.**
+  - `State::next_wake(map)` hakee pienimmän (hetki, järjestysnumero) -parin yhden kartan ilmentymistä kartan kellossa.
+  - `run_on` laskee seuraavan hetken yhden kartan kellosta.
+- **Vaihto.**
+  - `World::end_action` asettaa `switch = Some((lähtö, kohde))` vain, kun `player` siirtyy toiselle kartalle.
+  - `apply_switch` jäädyttää ja sulattaa mikroaskeleen lopussa.
+  - Muut tavat, joilla pelaajan kartta vaihtuu, eivät jäädytä mitään: `control` toisen kartan entiteettiin ja pelaajan kuolema.
+- **`turn`** lähetetään vain aktiivisen kartan ilmentymille (`round`). Ajastimet eivät ole vielä tuettuja, ja niistä tulee virhe.
+- **`transient`.** Kenttä luetaan ja tallennetaan, mutta karttaa ei hylätä koskaan. Paluu löytää sen sellaisena kuin se jäi. Tämä on speksin vastaista myös yksinpelissä.
+- **Muut kartat odottavat jo oikein.** Toisella kartalla olevan jäsenen herätys odottaa, koska `next_wake` ei katso sitä. Ryhmän hajoaminen ei siis kaada peliä, mutta toisen kartan aika seisoo.
+- **Taustakohtaukset** laskevat jo jäsenten karttojen joukon (`background.rs`, `scope_map`), joten ne ovat valmiita usealle kartalle.
+- **Vakiokirjasto** pitää ryhmän koossa (`TAKE_EXIT` ja dialogi `EXIT.LEAVE_OTHERS`). Dialogin "jätä muut" -valinta on ainoa vakiokirjaston tie hajonneeseen ryhmään.
+
+## Vaiheet
+
+Jokaisen vaiheen jälkeen:
+- `cargo test --workspace` on vihreä, ja `cargo fmt --all` on ajettu.
+- Kapteeni Aaltolan testit ja golden-transkriptit eivät muutu.
+- Vanhalla versiolla tehdyt tallennukset latautuvat.
+
+Jokainen vaihe on oma haaransa ja commitinsa.
+
+### 0. Speksin tarkennukset
+
+Avoimet kysymykset ratkaistaan ja kirjataan speksiin (M 6.1.8, M 6.1.10, M 6.7) ja muutoslokiin ennen koodia:
+- **`turn`-järjestys karttojen kesken.** Suositus: karttojen latausjärjestys (`MapId`), kartan sisällä luontijärjestys, ja `game`-subjektin `turn` viimeisenä kuten nyt.
+- **Kartan vaihtuminen muulla tavalla kuin `travel`-kutsulla:** `control` toisen kartan entiteettiin, kuolema ja `spawn` toiselle kartalle. Suositus: aktiivisten karttojen joukko lasketaan uudelleen jokaisen mikroaskeleen lopussa, oli muutoksen syy mikä tahansa.
+- **`transient`-kartan hylkäyksen hetki ja `MapId`.** Suositus: hylkäys tehdään samassa mikroaskeleen lopussa kuin jäädytys. Kartta ladataan uudelleen samaan `MapId`-paikkaan, joten tallennukset ja kahvat karttaan pysyvät yksinkertaisina.
+
+### 1. Aktiivisten karttojen joukko ja yhteinen jono
+
+**Tila.**
+- `State::active_maps() -> Vec<MapId>`: kartat, joilla on eläviä jäseniä, latausjärjestyksessä. Ilman jäseniä joukossa on vain nykyisen `active_map()`-säännön kartta.
+- `active_map()` nimetään uudelleen: `area_map()` (kartta-alueen kartta), jotta kaksi merkitystä eivät sekoitu. Käyttäjät käydään läpi: ajoitin siirtyy joukkoon, ja esitys pysyy kartta-alueen kartassa.
+
+**Ajoitin** (`run_on`).
+- Seuraava herätys on pienin (yhteinen hetki, järjestysnumero) kaikilla aktiivisilla kartoilla.
+  - Yhteinen hetki on `game.time + (wake.at − kartan kello)`.
+  - Järjestysnumero on koko pelin yhteinen, joten saman hetken herätykset ratkeavat deterministisesti karttojen yli.
+- `State::next_wake_in(&[MapId])` korvaa yhden kartan haun. Jono käydään läpi kerran.
+- Seuraava hetki on lähin näistä: herätys, kierroksen raja tai taustakohtauksen askel.
+
+**Vaihto.**
+- `switch` poistuu.
+- Mikroaskeleen lopussa (siellä, missä `apply_switch` nyt ajetaan) moottori laskee joukon uudelleen ja vertaa sitä edelliseen:
+  - poistuneet kartat jäädytetään
+  - tulleet kartat sulatetaan.
+- Edellinen joukko pidetään ajoittimessa (ei tilassa), ja se lasketaan latauksessa tilasta. Tila kertoo jo, mitkä kartat ovat jäädytettyjä (`frozen_at`).
+
+**Kierros** (`round`). `turn` lähetetään kaikkien aktiivisten karttojen ilmentymille vaiheen 0 järjestyksessä. Ympäristön `env.map` on kunkin ilmentymän kartta. `game`-subjektin `turn` saa kartta-alueen kartan.
+
+**Testit** (`crates/rlml-core/tests/maps.rs`):
+- kaksi jäsentä kahdella kartalla:
+  - herätykset vuorottelevat yhteisen ajan mukaan
+  - hirviöt heräävät molemmilla kartoilla
+  - `turn` tavoittaa molempien karttojen ilmentymät.
+- viimeisen jäsenen lähtö jäädyttää kartan, ja paluu sulattaa sen kellon jatkumaan.
+- `control` toisen kartan entiteettiin vaihtaa aktiivisen kartan yksinpelissä.
+- tallennus ja lataus kahdella aktiivisella kartalla sekä toisto.
+
+**Valmis, kun** kahden kartan jäsenet pelaavat samaa peliä yhteisessä ajassa, ja nykyiset transkriptit ovat rivilleen ennallaan.
+
+### 2. `transient`-kartan hylkäys ja uudelleenluonti
+
+- **Hylkäys.** Kun `transient`-kartta poistuu aktiivisten karttojen joukosta, se hylätään. Sen entiteetit, myös kokoelmissa olevat, poistuvat ilman tapahtumia: `alive = false`, herätys pois, `waiting`-merkintä pois. Myös `scope: map` -taustakohtaukset päättyvät.
+- **Uudelleenlataus.** Seuraava saapuminen lataa kartan piirroksesta uudelleen samaan `MapId`-paikkaan. Kello alkaa arvosta `game.time`, ja `created`-tapahtumat lähetetään. Muuttuneiden ruutujen lista tyhjenee.
+- **Siirto samaan karttaan.** `travel` nykyiseen `transient`-karttaan luo sen uudelleen ennen saapumista, jos kartalla ei ole muita jäseniä. Siirtyjä ja sen kokoelmat säilyvät. Saman toiminnon monta tällaista siirtoa luovat kartan kerran.
+- **Generoidut kartat** eivät ole vielä tuettuja ajossa. Generoitu `transient`-kartta antaa saman virheen kuin nyt.
+
+**Testit:**
+- paluu `transient`-kartalle löytää sen alkutilassa
+- `travel` samaan karttaan luo kartan uudelleen yksin mutta ei, kun kartalla on toinen jäsen
+- kahdesta saman toiminnon siirrosta kartta luodaan kerran
+- hylätyn kartan kahvat ovat kuolleita
+- tallennus ja lataus.
+
+**Valmis, kun** M 6.7:n `transient`-säännöt toimivat yksin- ja moninpelissä, ja Aaltolan sekä minipelin transkriptit ovat ennallaan. Kumpikaan ei käytä `transient`-karttaa (tarkistettu 1.12.2026), joten hylkäys ei saa muuttaa niitä.
+
+### 3. Näkö ja muisti muilla kartoilla
+
+- `see()` käy läpi kaikki aktiiviset kartat, joilla on jäseniä. Kunkin kartan muisti päivittyy sen jäsenten yhteisellä näkökentällä (`shared_view(map)`).
+- `last_view` ja `current_view` pysyvät kartta-alueen kartassa, joten `in_view`, `fog`, hover ja klikkausmatka eivät muutu.
+- **Testi:** toisen kartan jäsenen näkemät ruudut ovat sen kartan muistissa, kun kartta-alue näyttää toista karttaa.
+
+### 4. Esitys ja käyttöliittymä
+
+- **Kartta-alue** näyttää vuorossa olevan jäsenen kartan (`player`), kuten speksi sanoo. Kun vuoro vaihtuu toisen kartan jäsenelle, kartta vaihtuu.
+- **Kamera** seuraa kartta-alueen kartan jäsenten suorakulmiota kuten nyt.
+- **Inspector:**
+  - Yhteenveto saa rivin `active maps: A, B`.
+  - `maps`-listassa tila on `active`, `frozen` tai `discarded`.
+- **Ryhmäesimerkki** (`esimerkit/ryhma`) saa toisen kartan ja uloskäynnin, jonka voi ylittää jättämällä muut. Kahden istuimen hajonnut peli on näin kokeiltavissa.
+- **Sovellustesti:** kartta-alue vaihtuu toisen kartan jäsenen vuorolla ja palaa takaisin.
+
+### 5. Vakiokirjasto ja seuraajat
+
+- `EXIT.LEAVE_OTHERS`-dialogin "jätä muut" -valinta tarkistetaan: lähtijä siirtyy yksin, ja jääneiden kartta pysyy aktiivisena.
+- **Seuraaja** jää vaeltamaan, kun johtaja on toisella kartalla (STD 6), ja `follow` ei tee mitään (M 8.1). Molemmat testataan kahdella kartalla.
+- **Hihna** (`leashed`) koskee jo vain saman kartan jäseniä. Testi varmistaa tämän.
+
+## Avoimet kysymykset
+
+- **`turn`-järjestys karttojen kesken** (vaihe 0). Suositus: latausjärjestys.
+- **Aktiivisen kartan vaihtuminen ilman `travel`-kutsua** (vaihe 0). Suositus: joukko lasketaan uudelleen jokaisen mikroaskeleen lopussa.
+- **`transient`-kartan `MapId`** (vaihe 0). Suositus: sama paikka uudelleen.
+- **Kartta-alueen hyppiminen.** Kun kahden istuimen jäsenet ovat eri kartoilla, kartta-alue vaihtuu vuoro vuorolta. Speksi sanoo näin, ja jaettu ruutu on RLML-moninpelin jatkoa (luku 10). Suositus: speksin mukaan nyt, ja jaettu ruutu omana suunnitelmanaan.
+- **Jäädytetyn ajan kiinniajo** (M 11, avoin). Ei tässä suunnitelmassa: jäädytetty kartta jatkaa siitä, mihin se jäi.
+
+## Ei tässä suunnitelmassa
+
+- Ajastimet (M 6.1.4 vaihe 2). Niistä tulee virhe kuten nyt, mutta vaiheen 1 kierros on valmis kutsumaan niitä kaikille aktiivisille kartoille.
+- Generoidut kartat ajossa.
+- Atlas (M 6.10) ja sen lähialue.
+- Jaettu ruutu ja istuinkohtainen kamera.

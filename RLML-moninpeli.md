@@ -29,7 +29,7 @@ Vaihe 0:n luettelo (luku 9) on täydennetty.
 - ohjaus lyhyillä vuoroilla.
 
 Toteuttamatta ovat:
-- useampi aktiivinen kartta (luku 5.6). Ryhmä jakaa yhä `player`-hahmon kartan, ja vakiokirjasto pitää sen koossa, joten tämä on poikkeus.
+- useampi aktiivinen kartta (luku 5.6). Ryhmä jakaa yhä `player`-hahmon kartan, ja vakiokirjasto pitää sen koossa, joten tämä on poikkeus. Toteutusohje: [RLML-aktiiviset-kartat](RLML-aktiiviset-kartat.md).
 - `PROVOKE`-säännön testi ystävällisessä tulessa (STD 7)
 - vaiheet 7 (toteutustesti) ja 8 (MCP-palvelin).
 
