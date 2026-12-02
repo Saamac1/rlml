@@ -1,0 +1,120 @@
+# Ajastimet ja kiire – toteutusohje
+
+Tämä on ohje Claude Codelle. Siinä kerrotaan, miten moottorin ajastimet järjestetään uudelleen ja miten peli saa kiireen eli maailman, joka etenee, vaikka pelaaja ei toimi. Pohjana on nykyinen koodi (commit `8fc002d`).
+
+## Tavoite
+
+1. **Kierrosajastimet vakiokirjastoon.** Moottorin `timer`-komponentti poistetaan. Speksi kuvaa sen vain puoliksi (M 3, M 11), ja ajo kaatuu siihen. Kierroksia laskeva ajastin on vakiokirjaston komponentti, joka on tehty samalla kaavalla kuin Kapteeni Aaltolan `FUSE`.
+2. **Kiire.** Sytytetty tynnyri pakottaa juoksemaan: kun pelaaja ei toimi ajassa, moottori ajaa hänelle lepovuoron, ja maailma, sytytyslanka ja hirviöt etenevät. Tämä antaa saman tunteen kuin C + SDL -luolastoseikkailun reaaliaikaiset räjähdykset, mutta pysyy vuoropohjaisena.
+
+## Päätökset (käyttäjän päätös 2.12.2026)
+
+**Kierrosajastimet: kevyt vaihtoehto.**
+- Moottorin komponentti `timer` poistetaan speksistä (D 5, M 3, M 6.1.4 vaihe 2, M 9, M 11).
+- Vakiokirjasto saa komponentin `STD.TIMER(left: number, every: number = 0)`:
+  - `on turn()` vähentää laskuria, ja nollassa se lähettää tapahtuman `STD.TIMER_DONE(e)`.
+  - `every` aloittaa laskun uudelleen. Ilman sitä komponentti poistuu.
+- Jäädytys ja aktiiviset kartat toimivat ilman lisätyötä, koska `turn` noudattaa niitä jo.
+
+**Kiire, ei reaaliaika-ajastinta.**
+- Reaaliaikaista lähtölaskentaa ei tehdä. Kiire ja kierroksia laskeva sytytyslanka antavat saman paineen:
+  - Paikalleen jääminen ei pysäytä maailmaa.
+  - Pakomatka on tasan sytytyslangan kierrokset riippumatta siitä, kuinka nopeasti pelaaja painaa. Pito-, hiiri- ja ohjainpelaajilla on siis sama aika.
+- Kiire on sama mekanismi kuin pelaajan `idle`-asetus (M 6.1.2): istuinkohtainen, ja sen ajama vuoro kirjataan syötelokiin komentona (M 4.4).
+- Toisin kuin `idle`-asetuksen, kiireen asettaa peli eikä pelaaja. Kiire kuuluu siksi pelin tilaan, ja se tallentuu.
+
+## Malli
+
+**Kutsut** (RS 6, M 9.3):
+- `hurry(400ms)` aloittaa kiireen: vuorossa olevalle istuimelle ajetaan lepo, jos se ei toimi 400 ms:ssa. Aika kirjoitetaan esitysajan yksiköillä `ms` ja `s` (M 6.1.1). Uusi kutsu korvaa vanhan ajan.
+- `calm()` lopettaa kiireen.
+- Kentästä `game.hurry` voi lukea kiireen ajan millisekunteina, tai 0, kun kiirettä ei ole. Kenttä on vain luettava kuten muutkin moottorin kentät.
+
+**Lepo.**
+- Kiire ajaa `game`-lohkon `rest`-kentän komennon (D 3.3, jota seuraaminen jo käyttää), esimerkiksi `STD.WAIT`.
+- Ilman `rest`-kenttää `hurry` on käyttöhetken virhe, ja lataus varoittaa, jos peli kutsuu `hurry`-funktiota ilman sitä.
+- Komento ajetaan pelaajan komentona kuten `idle`: hinta 0 on sallittu, ja epäonnistunut komento ei kuluta aikaa.
+
+**Kello.**
+- Kiireen ajastin alkaa, kun moottori alkaa odottaa istuimen syötettä, ja vain vuorossa olevan istuimen painallus nollaa sen, kuten `idle` (M 6.1.10).
+- Ajastin seisoo pausen, valikon, etualan kohtauksen, dialogin, inspectorin, breakpointin ja liittymisruudun aikana. Webissä se seisoo myös, kun välilehti on piilossa.
+- Kun sekä pelaajan `idle` että pelin kiire ovat voimassa, lyhyempi aika ratkaisee.
+
+**Syöteloki ja toisto.** Kiireen ajama lepo on lokin komentorivi kuten `idle`-komento. Toisto ei katso kelloa, joten peli toistuu identtisenä.
+
+**Saavutettavuus.** Pelaajan asetus `hurry 1.5x` (D 3.2) pidentää kiireen aikaa, ja `hurry off` poistaa sen. Kiireen tila pelissä ei muutu, vain pelaajan kello. Toisto pysyy samana, koska lepovuorot ovat lokin rivejä.
+
+## Vaikutukset
+
+| Alue | Vaikutus |
+| --- | --- |
+| Toistettavuus | Säilyy: kiireen lepovuorot ovat lokin komentorivejä kuten `idle`-komennot. Uutta rivityyppiä ei tarvita. |
+| Tallennus | Uusi tila: kiireen aika `game.hurry`. Ladattu peli jatkaa kiireessä. |
+| Ajoitin | Ei muutu. Lepo on tavallinen pelaajan komento. |
+| Pelattavuus | Vuoropohjaisuus säilyy, mutta pelaaja ei voi miettiä loputtomiin, kun peli pitää kiirettä. Pakomatka on kierroksina, joten tasapainotus on helppo. |
+| Moninpeli | Kiire koskee vuorossa olevaa istuinta. Toisen istuimen painallus ei nollaa ajastinta. |
+| Käyttöliittymä | Pääte ja web saavat kellon jo sovelluksen `tick`-kutsusta, ja `idle`-koodi on valmiina. Paneeli näyttää sytytyslangan kierrokset komponentista. |
+| Kehitystyökalut | Inspector ja breakpoint seisauttavat kiireen ajastimen. Uudelleenlataus säilyttää kiireen. |
+| Testit | `rlml run` ei tarvitse kelloa, koska näppäimet ovat vuoroja ja lepovuorot näkyvät lokissa. Kiireen sovellustestit käyttävät sovelluksen simuloitua aikaa (`tick`). Golden-transkriptit eivät muutu. |
+| Lataus | `- timer …` -rivi entiteetissä on latausvirhe, joka neuvoo käyttämään komponenttia `STD.TIMER`. Yksikään nykyinen peli ei käytä sitä. |
+| Suorituskyky | Ei muutosta. |
+
+## Vaiheet
+
+Jokaisen vaiheen jälkeen:
+- `cargo test --workspace` on vihreä, ja `cargo fmt --all` on ajettu.
+- Kapteeni Aaltolan testit ja golden-transkriptit eivät muutu.
+- Vanhalla versiolla tehdyt tallennukset latautuvat.
+
+### 0. Speksi
+
+- Moottorin `timer` pois ja `STD.TIMER` vakiokirjastoon (STD), muutoslokeineen.
+- Kiire:
+  - kutsut `hurry` ja `calm` (RS 6, M 9.3) ja kenttä `game.hurry` (D 3.3)
+  - kello ja sen seisahtuminen (M 6.1.2, M 6.1.10, M 8)
+  - lokin rivi (M 4.4) ja tallennus (M 5.2)
+  - pelaajan asetus `hurry` (D 3.2).
+- Ratkaistut kysymykset kirjataan speksiin.
+
+### 1. Kierrosajastin vakiokirjastoon
+
+- `STD.TIMER` ja `STD.TIMER_DONE`.
+- Ajon `timer`-virhe poistuu, ja `- timer` on latausvirhe.
+- Testi: ajastin laukeaa, toistuu (`every`) ja seisoo jäädytetyllä kartalla.
+
+### 2. Kiire ytimessä
+
+- `game.hurry` tilaan ja tallennukseen.
+- Kutsut `hurry` ja `calm` sekä tarkistus `rest`-kentästä.
+- Testit: kiireen tila, tallennus ja lataus kiireessä, `calm`.
+
+### 3. Kiire käyttöliittymässä
+
+- Sovelluksen `idle`-ajastin ottaa huomioon kiireen, ja lyhyempi aika ratkaisee.
+- Seisahtumiset pausen, valikon, kohtauksen, inspectorin, breakpointin ja liittymisruudun aikana sekä webissä piilotetussa välilehdessä.
+- Pelaajan asetus `hurry 1.5x|off`.
+- Sovellustestit:
+  - maailma etenee, kun pelaaja seisoo
+  - toinen istuin ei nollaa ajastinta
+  - paussi seisauttaa ajastimen
+  - toisto lokista on identtinen.
+
+### 4. Toteutustesti: Kapteeni Aaltola
+
+- Räjähdystynnyrin sytytys kutsuu `hurry(500ms)`, ja räjähdys kutsuu `calm()`.
+- Sytytyslanka pysyy kierroksina (`FUSE`) tai siirtyy komponenttiin `STD.TIMER`.
+- `game`-lohko saa rivin `- rest STD.WAIT`.
+- Läpipeluu `kuoppa-ja-paineaalto` pysyy ennallaan, koska näppäimet ovat vuoroja. Uusi sovellustesti tarkistaa, että paikalleen jäänyt kapteeni joutuu paineaaltoon.
+
+## Ratkaistut kysymykset (käyttäjän päätös 2.12.2026, suositusten mukaan)
+
+- **Kiireen laajuus:** koko peli (`hurry(400ms)`). Istuinkohtainen kiire tehdään vasta, kun sille on tarve.
+- **Kiire kohtauksen aikana:** ajastin seisoo etualan kohtauksen ja dialogin aikana.
+- **Lepo ilman `rest`-kenttää:** `hurry` on käyttöhetken virhe, ja lataus varoittaa.
+- **Kiireen loppuminen:** ei lopu itsestään. Peli lopettaa sen `calm()`-kutsulla, ja ajastettu loppu syntyy, kun `calm()` kutsutaan `STD.TIMER_DONE`-käsittelijästä.
+
+## Ei tässä suunnitelmassa
+
+- Reaaliaikainen lähtölaskenta, jonka päättyminen olisi seinäkellon syöte. Se hylättiin 2.12.2026: kiire antaa saman paineen, ja pakomatka pysyy reiluna kaikilla syöttölaitteilla.
+- Reaaliaikainen liike, jossa hirviöt liikkuvat ilman vuoroja.
+- Mikroaskeltarkka kierrosajastin (M 11, avoin).
