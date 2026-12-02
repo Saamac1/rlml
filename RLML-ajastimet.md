@@ -139,6 +139,21 @@ Alla on alkuperäinen tehtävälista.
 
 ### 3. Kiire käyttöliittymässä
 
+Tehty 2.12.2026 haarassa `claude/ajastimet-3`:
+- **Sovellus.** `tick` laskee sekä pelaajan `idle`-ajan että pelin kiireen, ja lyhyempi ratkaisee. Kiire ajaa `game`-lohkon `rest`-komennon samalla polulla kuin `idle`, joten komento kirjautuu syötelokiin ja toisto pysyy identtisenä. Tasatilanteessa kiire voittaa. `wait` herättää päätteen ajoissa myös kiireessä.
+- **Istuimet.** Ajastin on sama `idle`-ajastin, joten vain vuorossa olevan istuimen painallus nollaa sen.
+- **Seisahtumiset.**
+  - Pause, valikko, lukunäkymä, inspector, kohtaus ja liittymisruutu pysäyttävät jo `idle`-ajastimen, ja kiire käyttää samaa.
+  - Uusi `App::hidden` pysäyttää kellon kuten valikko. Web lähettää sivun `visibilitychange`-tapahtumasta viestin `hidden` workerille ja peliin (`WebGame::hidden`).
+  - Breakpointin pysähdys tapahtuu moottorin sisällä. Pääte kutsuu sen jälkeen `App::resume_clock`, joka aloittaa odotukset alusta, joten pysähdyksen aika ei kuluta kiirettä.
+- **Pelaajan asetus** `hurry 1.5x|off` luetaan asetuksista, ja lataus tarkistaa sen muodon.
+- **Sovellustestit:**
+  - `a_hurry_rests_the_player_who_does_not_act_in_time`: lepovuorot ajallaan, painallus aloittaa odotuksen alusta, valikko ja piilotettu sivu pysäyttävät kellon, `calm` lopettaa, ja toisto on identtinen
+  - `the_players_hurry_setting_scales_or_ends_it`
+  - `a_stop_outside_the_app_does_not_run_the_hurry_out`.
+
+Alla on alkuperäinen tehtävälista.
+
 - Sovelluksen `idle`-ajastin ottaa huomioon kiireen, ja lyhyempi aika ratkaisee.
 - Seisahtumiset pausen, valikon, kohtauksen, inspectorin, breakpointin ja liittymisruudun aikana sekä webissä piilotetussa välilehdessä.
 - Pelaajan asetus `hurry 1.5x|off`.

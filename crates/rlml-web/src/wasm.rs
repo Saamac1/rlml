@@ -168,6 +168,12 @@ impl WebGame {
         self.g.app.fits(cols, rows, (px_width, px_height))
     }
 
+    /// The page was hidden or shown: a hidden page's clock stands, so the
+    /// game's hurry does not run out in a tab the player cannot see.
+    pub fn hidden(&mut self, hidden: bool) {
+        self.g.app.hidden = hidden;
+    }
+
     /// The mouse button or the finger went up.
     pub fn release(&mut self) {
         self.g.push(Event::Release);

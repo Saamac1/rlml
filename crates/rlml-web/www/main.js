@@ -342,6 +342,8 @@ new ResizeObserver(() => {
   // pixels tell portrait from landscape (D 11.1)
   send({ t: 'resize', fonts: s.list, cols: s.list[0].cols, rows: s.list[0].rows, ...s.p });
 }).observe(document.body);
+// a hidden tab's clock stands: the game's hurry does not run out unseen
+document.addEventListener('visibilitychange', () => send({ t: 'hidden', hidden: document.hidden }));
 // a long press shows no menu and selects nothing (M 8.1)
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('selectstart', (e) => e.preventDefault());

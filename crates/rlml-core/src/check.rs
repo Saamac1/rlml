@@ -87,6 +87,7 @@ const SETTINGS: &[&str] = &[
     "style",
     "round",
     "idle",
+    "hurry",
     "external",
     "external_timeout",
     "mouse",
@@ -978,6 +979,17 @@ impl Checker<'_> {
                 "mouse" if !["on", "off"].contains(&v) => Some("`mouse` is on or off".into()),
                 "targeting" if !["cursor", "list", "auto"].contains(&v) => {
                     Some("`targeting` is cursor, list or auto".into())
+                }
+                // `hurry 1.5x` or `hurry off` (D 3.2)
+                "hurry"
+                    if !item.word(1).is_some_and(|w| {
+                        w == "off"
+                            || w.strip_suffix('x')
+                                .and_then(|n| n.parse::<f64>().ok())
+                                .is_some_and(|f| f > 0.0)
+                    }) =>
+                {
+                    Some("`hurry` takes a factor such as `1.5x`, or `off` (D 3.2)".into())
                 }
                 "idle" if !item.word(1).is_some_and(is_time) => {
                     Some("`idle` starts with a time: `idle 4s [ai] [COMMAND]`".into())

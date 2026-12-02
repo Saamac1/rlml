@@ -219,6 +219,7 @@ onmessage = async (e) => {
       case 'move': game.pointer(m.x, m.y); break;
       case 'resize': resize(m); break;
       case 'release': game.release(); break;
+      case 'hidden': game.hidden(m.hidden); break;
       case 'pad': for (const words of m.events) game.pad(words); break;
       default: return;
     }

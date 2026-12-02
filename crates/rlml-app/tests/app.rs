@@ -3150,3 +3150,88 @@ fn the_map_area_shows_the_map_of_the_seat_whose_turn_it_is() {
         "the vault shows on seat 2's turns, the cave on seat 1's"
     );
 }
+
+/// The minigame with a `rest` command, `u` to hurry (400 ms) and `i` to
+/// calm down, and `SETTINGS` more rows of `settings`.
+fn hurried(settings: &str) -> MemFiles {
+    mini_with(|g| {
+        *g = g
+            .replacen("- round 250ms\n", &format!("- round 250ms\n{settings}"), 1)
+            .replacen("- start CAVE_A\n", "- start CAVE_A\n- rest STD.WAIT\n", 1);
+        g.push_str(
+            "\n```roguescript\ncommand HURRY_UP() cost 0:\n    hurry(400ms)\n    return true\n\ncommand CALM_DOWN() cost 0:\n    calm()\n    return true\n```\n\npatch keys GAME\n- new HURRY_UP u\n- new CALM_DOWN i\n",
+        );
+    })
+}
+
+#[test]
+fn a_hurry_rests_the_player_who_does_not_act_in_time() {
+    let m = model(&hurried(""));
+    let mut app = App::new(&m, 7, (60, 30)).unwrap();
+    app.key(key("u"), ms(0)).unwrap();
+    assert_eq!(app.r.w.s.game.hurry, 400);
+    let time = app.r.w.s.game.time;
+    app.tick(ms(300)).unwrap();
+    assert_eq!(app.r.w.s.game.time, time, "not yet");
+    app.tick(ms(420)).unwrap();
+    assert_eq!(app.r.w.s.game.time, time + 120, "the rest command ran");
+    app.tick(ms(840)).unwrap();
+    assert_eq!(app.r.w.s.game.time, time + 240, "and again");
+    // a key starts the wait again
+    app.key(key("l"), ms(1000)).unwrap();
+    let time = app.r.w.s.game.time;
+    app.tick(ms(1300)).unwrap();
+    assert_eq!(app.r.w.s.game.time, time);
+    // a menu and a hidden page stop the clock
+    app.key(key("esc"), ms(1350)).unwrap();
+    assert!(app.menus.is_open());
+    app.tick(ms(3000)).unwrap();
+    app.key(key("esc"), ms(3000)).unwrap();
+    assert!(!app.menus.is_open());
+    app.hidden = true;
+    app.tick(ms(5000)).unwrap();
+    assert_eq!(app.r.w.s.game.time, time, "the clock stood");
+    app.hidden = false;
+    app.tick(ms(5100)).unwrap();
+    app.tick(ms(5520)).unwrap();
+    assert_eq!(app.r.w.s.game.time, time + 120, "it goes on after");
+    // calm ends it
+    app.key(key("i"), ms(5600)).unwrap();
+    assert_eq!(app.r.w.s.game.hurry, 0);
+    let time = app.r.w.s.game.time;
+    app.tick(ms(9000)).unwrap();
+    assert_eq!(app.r.w.s.game.time, time);
+    replays_the_same(&m, &app);
+}
+
+#[test]
+fn the_players_hurry_setting_scales_or_ends_it() {
+    let m = model(&hurried("- hurry 2x\n"));
+    let mut app = App::new(&m, 7, (60, 30)).unwrap();
+    app.key(key("u"), ms(0)).unwrap();
+    let time = app.r.w.s.game.time;
+    app.tick(ms(500)).unwrap();
+    assert_eq!(app.r.w.s.game.time, time, "800 ms with `hurry 2x`");
+    app.tick(ms(820)).unwrap();
+    assert_eq!(app.r.w.s.game.time, time + 120);
+    let m = model(&hurried("- hurry off\n"));
+    let mut app = App::new(&m, 7, (60, 30)).unwrap();
+    app.key(key("u"), ms(0)).unwrap();
+    let time = app.r.w.s.game.time;
+    app.tick(ms(5000)).unwrap();
+    assert_eq!(app.r.w.s.game.time, time, "`hurry off`");
+}
+
+#[test]
+fn a_stop_outside_the_app_does_not_run_the_hurry_out() {
+    let m = model(&hurried(""));
+    let mut app = App::new(&m, 7, (60, 30)).unwrap();
+    app.key(key("u"), ms(0)).unwrap();
+    let time = app.r.w.s.game.time;
+    // a breakpoint held the game for 30 s; the front end resumes the clock
+    app.resume_clock(ms(30_000));
+    app.tick(ms(30_100)).unwrap();
+    assert_eq!(app.r.w.s.game.time, time, "the wait starts again");
+    app.tick(ms(30_420)).unwrap();
+    assert_eq!(app.r.w.s.game.time, time + 120);
+}

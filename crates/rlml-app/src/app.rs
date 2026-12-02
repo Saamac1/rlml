@@ -169,6 +169,11 @@ pub struct App<'m> {
     pub note: Option<String>,
     round: Option<Duration>,
     idle: Option<Idle>,
+    /// The player's `hurry` setting (D 3.2): the game's hurry times this,
+    /// or `None` for `hurry off`.
+    hurry_scale: Option<f64>,
+    /// The page is hidden (a browser's tab): the clock stands as in a menu.
+    pub hidden: bool,
     frame: Duration,
     last_round: Duration,
     /// When the `idle` timer started: the awaited seat's last press, or
@@ -423,6 +428,17 @@ impl<'m> App<'m> {
                 .map(|d| d.full.clone());
             Some(Idle { after, ai, command })
         });
+        // `hurry 1.5x` scales the game's hurry, `hurry off` ends it (D 3.2)
+        let hurry_scale = match settings.get("hurry").and_then(|i| i.word(1)) {
+            Some("off") => None,
+            Some(w) => Some(
+                w.strip_suffix('x')
+                    .and_then(|n| n.parse::<f64>().ok())
+                    .filter(|f| *f > 0.0)
+                    .unwrap_or(1.0),
+            ),
+            None => Some(1.0),
+        };
         let frame = m
             .sections
             .iter()
@@ -451,6 +467,8 @@ impl<'m> App<'m> {
             note: None,
             round: setting("round").as_deref().and_then(time),
             idle,
+            hurry_scale,
+            hidden: false,
             frame,
             last_round: Duration::ZERO,
             last_key: Duration::ZERO,
@@ -2912,6 +2930,7 @@ impl<'m> App<'m> {
             || self.menus.is_open()
             || self.reading.is_some()
             || self.inspecting.is_some()
+            || self.hidden
         {
             self.last_round = now;
             self.last_key = now;
@@ -2956,15 +2975,46 @@ impl<'m> App<'m> {
             }
             return Ok(());
         }
-        if let Some(idle) = self.idle.clone()
-            && now.saturating_sub(self.last_key) >= idle.after
+        // the player's `idle` and the game's hurry: the shorter time runs
+        // its command, hurry's `rest` on a tie (M 6.1.2)
+        let idle_after = self.idle.as_ref().map(|i| i.after);
+        let hurry_after = self.hurry_after();
+        if let Some(after) = idle_after.into_iter().chain(hurry_after).min()
+            && now.saturating_sub(self.last_key) >= after
         {
             self.last_key = now;
-            if let Some(cmd) = self.idle_command(&idle)? {
+            if hurry_after == Some(after) {
+                if let Some(rest) = self.r.fields.rest.clone() {
+                    self.command(CommandValue {
+                        name: rest,
+                        args: vec![],
+                    })?;
+                }
+            } else if let Some(idle) = self.idle.clone()
+                && let Some(cmd) = self.idle_command(&idle)?
+            {
                 self.command(cmd)?;
             }
         }
         Ok(())
+    }
+
+    /// The game stood outside the app, as in a breakpoint's stop (M 5.7):
+    /// the waits for `idle`, the hurry and the rounds start again at `now`,
+    /// so the stop's time does not run them out.
+    pub fn resume_clock(&mut self, now: Duration) {
+        self.last_key = now;
+        self.last_round = now;
+        self.last_scene = now;
+        self.clock = now;
+    }
+
+    /// The game's hurry as the player's setting scales it, or `None`
+    /// without one (M 6.1.2, D 3.2).
+    fn hurry_after(&self) -> Option<Duration> {
+        let ms = self.r.w.s.game.hurry;
+        let scale = self.hurry_scale?;
+        (ms > 0).then(|| Duration::from_millis((ms as f64 * scale).round() as u64))
     }
 
     /// `idle`: the player's ai's choice, or the named command (M 6.1.2).
@@ -3002,6 +3052,7 @@ impl<'m> App<'m> {
             || self.menus.is_open()
             || self.reading.is_some()
             || self.inspecting.is_some()
+            || self.hidden
         {
             return Duration::from_millis(500);
         }
@@ -3021,7 +3072,12 @@ impl<'m> App<'m> {
             return self.frame.max(STEP_PACE);
         }
         let step = if self.players_turn() {
-            self.idle.as_ref().map(|i| i.after)
+            self.idle
+                .as_ref()
+                .map(|i| i.after)
+                .into_iter()
+                .chain(self.hurry_after())
+                .min()
         } else {
             self.round
         };

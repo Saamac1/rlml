@@ -121,9 +121,10 @@ fn run(
             screen.draw(&f).map_err(io)?;
             std::thread::sleep(app.frame_time());
         }
-        // a stop drew over the game
+        // a stop drew over the game, and its time is not the game's
         if redraw.swap(false, Ordering::Relaxed) {
             screen.invalidate();
+            app.resume_clock(start.elapsed());
         }
         screen.draw(&app.draw()).map_err(io)?;
         if app.quit {
