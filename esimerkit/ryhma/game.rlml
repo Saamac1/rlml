@@ -7,7 +7,10 @@
 > (`FOLLOWER`). Kartta-alueella on kirjoitettu koko, joten vakiokirjaston
 > talutushihna pitää ryhmän kartta-alueen sisällä. Pelin ainoa oma
 > logiikka on kävely (`WALK`): seinää päin kävely kirjoittaa lokiin ja vie
-> vuoron, ja muu askel on vakiokirjaston `MOVE`.
+> vuoron, ja muu askel on vakiokirjaston `MOVE`. Luolan itäpään portaat
+> vievät holviin. Kun toinen sankari on kaukana, portaat kysyvät, lähdetäänkö
+> koko ryhmänä vai yksin. Yksin lähtenyt sankari on eri kartalla kuin muut,
+> ja molempien karttojen aika kulkee.
 
 game RYHMA
 - start CAVE
@@ -43,6 +46,14 @@ entity ROBIN extends HERO
 - seat 1
 - ai behavior FOLLOWER
 - render GLYPH.ROBIN
+
+entity DOWN
+- EXIT to VAULT at FROM_CAVE step true
+- render GLYPH.DOWN
+
+entity UP
+- EXIT to CAVE at FROM_VAULT step true
+- render GLYPH.UP
 
 entity RAT
 - HP now 3

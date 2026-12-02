@@ -435,3 +435,59 @@ fn rat_steps(r: &Runner, e: usize) -> i64 {
         .and_then(|v| v.as_number())
         .unwrap()
 }
+
+#[test]
+fn every_members_map_remembers_what_its_members_see() {
+    // seat 2 sees one cell around it in the YARD
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut f = MemFiles::default();
+    read_tree(&repo, &repo.join("lib"), &mut f.engine);
+    let game = GAME.replace("FIELDS", "").replace(
+        "entity HERO\n- blocks move\n",
+        "entity HERO\n- blocks move\n- sight radius 1\n",
+    );
+    f.game.insert("game.rlml".into(), game);
+    let (m, report) = rlml_core::check_game(&f, "game.rlml");
+    assert!(!report.has_errors());
+    let mut r = start(&m);
+    let yard = r.w.s.map_id("YARD").unwrap();
+    assert!(!r.w.s.maps[yard].remembered.contains(&(3, 1)));
+    // seat 2 steps east; at seat 1's turn the map area shows the HALL,
+    // and the YARD remembers what seat 2 sees from its new cell
+    as_seat(&mut r, 2, "STD.MOVE.EAST");
+    assert_eq!(r.run(0).unwrap(), Status::Input);
+    assert_eq!(r.awaiting(), Some(1));
+    assert_eq!(r.w.s.map_id("HALL"), r.w.s.area_map());
+    assert!(
+        r.w.s.maps[yard].remembered.contains(&(3, 1)),
+        "{:?}",
+        r.w.s.maps[yard].remembered
+    );
+}
+
+#[test]
+fn the_inspector_shows_the_active_maps() {
+    let m = model("- neighbors NEAR");
+    let mut r = start(&m);
+    wait(&mut r, 2);
+    let roots = r.inspect("").unwrap().lines("");
+    assert!(
+        roots.contains(&"active maps: HALL, YARD, SHED".to_string()),
+        "{roots:#?}"
+    );
+    let maps = r.inspect("maps").unwrap().lines("maps");
+    assert!(
+        maps.iter()
+            .any(|l| l.contains("ROOF") && l.contains("frozen")),
+        "{maps:#?}"
+    );
+    as_seat(&mut r, 2, "TO_CELLAR");
+    as_seat(&mut r, 2, "TO_YARD");
+    wait(&mut r, 2);
+    let maps = r.inspect("maps").unwrap().lines("maps");
+    assert!(
+        maps.iter()
+            .any(|l| l.contains("CELLAR") && l.contains("discarded")),
+        "{maps:#?}"
+    );
+}

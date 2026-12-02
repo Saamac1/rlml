@@ -222,6 +222,11 @@ impl<'m> Runner<'m> {
 
     fn run_on(&mut self, rounds: i64, seen: &mut dyn FnMut(&mut World)) -> RtResult<Status> {
         let start_turn = self.w.s.game.turn();
+        // a new or loaded game's neighbourhoods, before its first moment
+        // ends (M 6.1.10)
+        if self.neighbors.is_some() && self.near.is_empty() {
+            self.refresh_active()?;
+        }
         // scenes queued before the runner, as `begin`'s, start first
         self.start_scenes()?;
         loop {

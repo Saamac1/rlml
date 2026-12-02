@@ -22,11 +22,19 @@ fn TRAVEL_GROUP(who: entity, door: entity):
     for e in tag:
         travel(e, door.EXIT.to, at: door.EXIT.at)
 
+fn TRAVEL_ALONE(who: entity, door: entity):
+    tag = entities(in: near(door.at, 1)) where it has FOLLOW and seat_of(it) == none and LEADER_OF(it) == who
+    travel(who, door.EXIT.to, at: door.EXIT.at)
+    for e in tag:
+        travel(e, door.EXIT.to, at: door.EXIT.at)
+
 scene EXIT.LEAVE_OTHERS(who: entity, door: entity):
     say(EXIT.LEAVE_OTHERS.ASK)
     choice:
         YES:
             TRAVEL_GROUP(who, door)
+        ALONE:
+            TRAVEL_ALONE(who, door)
         NO:
             return
 

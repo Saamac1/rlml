@@ -225,16 +225,22 @@ impl World<'_> {
     /// stops to wait, so memory, which routes use,
     /// does not depend on what was drawn (M 3.1, M 4.4).
     pub fn see(&mut self) {
-        let Some(map) = self.s.area_map() else {
+        let Some(area) = self.s.area_map() else {
             return;
         };
-        let Some(view) = self.shared_view(map) else {
-            return;
-        };
-        self.last_view = Some((map, view.clone()));
-        for cell in view {
-            if !self.s.maps[map].remembered.contains(&cell) {
-                self.s.maps[map].remembered.push(cell);
+        // every member's map remembers what its members see; the map
+        // area's view is the one kept for drawing (M 6.1.10)
+        for map in self.s.member_maps() {
+            let Some(view) = self.shared_view(map) else {
+                continue;
+            };
+            if map == area {
+                self.last_view = Some((map, view.clone()));
+            }
+            for cell in view {
+                if !self.s.maps[map].remembered.contains(&cell) {
+                    self.s.maps[map].remembered.push(cell);
+                }
             }
         }
     }

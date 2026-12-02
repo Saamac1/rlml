@@ -2256,3 +2256,32 @@ fn joining_and_leaving_replay_and_save() {
         "the replay joins and leaves as the game did (M 4.4)\n{text}"
     );
 }
+
+#[test]
+fn a_follower_whose_leaders_are_on_another_map_wanders() {
+    // both heroes go down to the vault; Robin stays in the cave, whose
+    // time goes on as a member's map, and wanders (STD 6, M 6.1.10)
+    let m = model(&ryhma());
+    let mut r = Runner::new(started(&m));
+    let robin = kinds(&r.w, "ROBIN")[0];
+    let vault = r.w.load_map("VAULT").unwrap();
+    for (i, h) in kinds(&r.w, "HERO").into_iter().enumerate() {
+        r.w.s.get_mut(h).place = Place::Map(Pos {
+            map: vault,
+            x: 2 + i as i32,
+            y: 2,
+        });
+    }
+    let start = at(&r.w, robin);
+    let mut moved = false;
+    for _ in 0..12 {
+        assert_eq!(r.run(0).unwrap(), Status::Input);
+        let n = r.awaiting().unwrap();
+        // Robin is seat 1's member: seat 1 keeps its hero controlled
+        assert_ne!(r.w.s.player, Some(robin));
+        r.input(n, &cmd("STD.WAIT")).unwrap();
+        assert_eq!(r.w.s.at(robin).unwrap().map, 0, "Robin stays in the cave");
+        moved |= at(&r.w, robin) != start;
+    }
+    assert!(moved, "Robin wanders");
+}

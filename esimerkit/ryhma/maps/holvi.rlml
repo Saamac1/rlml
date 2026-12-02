@@ -1,0 +1,25 @@
+# Holvi
+
+> Pieni holvi luolan alla. Kun yksi sankari laskeutuu portaista yksin,
+> ryhmä on kahdella kartalla, ja molempien aika kulkee (M 6.1.10).
+> Kartta-alue näyttää sen sankarin kartan, jonka vuoro on.
+
+map VAULT
+
+```
+############
+#<.........#
+#..........#
+#......r...#
+#..........#
+############
+```
+
+legend:
+- # WALL
+- . FLOOR
+- < FLOOR with UP
+- r FLOOR with RAT
+
+at:
+- 2,1 as FROM_CAVE

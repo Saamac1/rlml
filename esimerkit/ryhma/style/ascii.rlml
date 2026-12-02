@@ -19,6 +19,8 @@ tiles.glyphs ascii
 - GLYPH.HERO.SEAT2 @ fg 60a0ff
 - GLYPH.ROBIN R fg LEAF
 - GLYPH.RAT r fg FUR
+- GLYPH.DOWN > fg STONE
+- GLYPH.UP < fg STONE
 
 layers
 - GROUND map

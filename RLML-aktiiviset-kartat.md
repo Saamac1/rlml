@@ -267,11 +267,28 @@ Alla on alkuperäinen tehtävälista.
 
 ### 3. Näkö ja muisti muilla kartoilla
 
+Tehty 2.12.2026 haarassa `claude/aktiiviset-kartat-3-5`:
+- **Muisti.** `see()` päivittää jokaisen jäsenen kartan muistin sen jäsenten yhteisellä näkökentällä. `last_view` on edelleen kartta-alueen kartan näkymä.
+- **Testi** `every_members_map_remembers_what_its_members_see`: toisen kartan muisti kasvaa jo sen jäsenen siirron jälkeen, kun kartta-alue näyttää toista karttaa. Testi kaatuu ilman muutosta.
+- **Lähialueiden laskenta ajon alussa.** Löytyi samalla: uuden tai ladatun pelin lähialueet lasketaan nyt jo ajon alussa, eivät vasta ensimmäisen mikroaskeleen lopussa. Muuten naapurikartta ei olisi aktiivinen hetkellä 0.
+
+Alla on alkuperäinen tehtävälista.
+
 - `see()` käy läpi kaikki aktiiviset kartat, joilla on jäseniä. Kunkin kartan muisti päivittyy sen jäsenten yhteisellä näkökentällä (`shared_view(map)`).
 - `last_view` ja `current_view` pysyvät kartta-alueen kartassa, joten `in_view`, `fog`, hover ja klikkausmatka eivät muutu.
 - **Testi:** toisen kartan jäsenen näkemät ruudut ovat sen kartan muistissa, kun kartta-alue näyttää toista karttaa.
 
 ### 4. Esitys ja käyttöliittymä
+
+Tehty 2.12.2026 haarassa `claude/aktiiviset-kartat-3-5`:
+- **Inspector.**
+  - Yhteenvedossa on rivi `active maps: …`.
+  - `maps`-listassa tila on `active`, `frozen` tai `discarded`.
+  - `map.NIMI` näyttää myös `discarded`-tiedon.
+- **Ryhmäesimerkki.** Luolan itäpään portaat (`DOWN`) vievät uuteen karttaan `VAULT` (`maps/holvi.rlml`), ja portaat (`UP`) tuovat takaisin. Portaiden ruutu on luolan lukujärjestyksessä viimeinen, joten muiden entiteettien kahvat eivät muuttuneet.
+- **Sovellustesti** `the_map_area_shows_the_map_of_the_seat_whose_turn_it_is`: kartta-alue näyttää holvin istuimen 2 vuorolla ja luolan istuimen 1 vuorolla. Testi ei vertaa toistoa, koska sankari siirretään holviin suoraan tilaan eikä syötelokin kautta.
+
+Alla on alkuperäinen tehtävälista.
 
 - **Kartta-alue** näyttää vuorossa olevan jäsenen kartan (`player`), kuten speksi sanoo. Kun vuoro vaihtuu toisen kartan jäsenelle, kartta vaihtuu.
 - **Kamera** seuraa kartta-alueen kartan jäsenten suorakulmiota kuten nyt.
@@ -282,6 +299,21 @@ Alla on alkuperäinen tehtävälista.
 - **Sovellustesti:** kartta-alue vaihtuu toisen kartan jäsenen vuorolla ja palaa takaisin.
 
 ### 5. Vakiokirjasto ja seuraajat
+
+Tehty 2.12.2026 haarassa `claude/aktiiviset-kartat-3-5`.
+
+**Korjattu oletus.** Suunnitelma oletti, että dialogissa `EXIT.LEAVE_OTHERS` voi valita "jätä muut". Vakiokirjaston dialogissa oli kuitenkin vain `YES`, joka siirtää koko ryhmän, ja `NO`, joka perui lähdön, joten ryhmä ei koskaan hajonnut uloskäynnillä.
+
+**Käyttäjän päätös: vaihtoehto `ALONE` lisättiin** (STD 5 ja 9):
+- `TRAVEL_ALONE` siirtää vain lähtijän ja sen vieressä olevat seuraajat.
+- Kysymys on nyt "Muut jäävät jälkeen. Lähdetäänkö koko ryhmänä vai yksin?", ja vaihtoehdot ovat "Koko ryhmänä", "Yksin" ja "Ei lähdetä".
+- Muutos on kirjattu muutoslokiin.
+
+**Testit:**
+- `alone_one_member_takes_the_stairs_and_both_maps_go_on` (`std_seats.rs`): yksi jäsen menee kellariin, muut jäävät, molemmat kartat pysyvät aktiivisina ja kaikki kolme istuinta saavat vuoronsa. Testi tarkistaa myös, ettei toisen kartan jäsen kiristä hihnaa.
+- `a_follower_whose_leaders_are_on_another_map_wanders` (`run_mini.rs`): kun molemmat sankarit ovat holvissa, Robin jää luolaan ja vaeltaa.
+
+Alla on alkuperäinen tehtävälista.
 
 - `EXIT.LEAVE_OTHERS`-dialogin "jätä muut" -valinta tarkistetaan: lähtijä siirtyy yksin, ja jääneiden kartta pysyy aktiivisena.
 - **Seuraaja** jää vaeltamaan, kun johtaja on toisella kartalla (STD 6), ja `follow` ei tee mitään (M 8.1). Molemmat testataan kahdella kartalla.

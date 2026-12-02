@@ -306,7 +306,7 @@ fn the_group_is_asked_before_it_takes_the_stairs() {
     );
     assert_eq!(
         r.w.text("fi", "STD.EXIT.LEAVE_OTHERS.ASK", &[]),
-        "Muut jäävät jälkeen. Lähdetäänkö koko ryhmänä?"
+        "Muut jäävät jälkeen. Lähdetäänkö koko ryhmänä vai yksin?"
     );
     r.scene_confirm().unwrap();
     assert!(r.scene_choose("NO").unwrap());
@@ -329,4 +329,56 @@ fn the_group_is_asked_before_it_takes_the_stairs() {
         r.w.s.game.time, time,
         "the confirmed travel took no time (STD 14)"
     );
+}
+
+#[test]
+fn alone_one_member_takes_the_stairs_and_both_maps_go_on() {
+    // ALONE takes the one at the stairs only; the group is on two maps,
+    // and every seat keeps its turns (STD 5, M 6.1.10)
+    let m = model();
+    let mut r = start(&m, 3);
+    let n = r.awaiting().unwrap();
+    let mover = r.w.s.active(n).unwrap();
+    put(&mut r, mover, (7, 4));
+    for e in members(&r) {
+        if e != mover {
+            put(&mut r, e, (1, 1));
+        }
+    }
+    let take = CommandValue {
+        name: "STD.TAKE_EXIT".into(),
+        args: vec![],
+    };
+    assert!(!r.input(n, &take).unwrap());
+    r.scene_confirm().unwrap();
+    assert!(r.scene_choose("ALONE").unwrap());
+    assert_eq!(r.run(0).unwrap(), Status::Input);
+    assert_eq!(cell(&r, mover).0, "CELLAR", "the one went down");
+    assert!(
+        members(&r)
+            .iter()
+            .filter(|&&e| e != mover)
+            .all(|&e| cell(&r, e).0 == "HALL"),
+        "the others stayed"
+    );
+    let frozen = |r: &Runner, name: &str| {
+        let s = &r.w.s;
+        s.maps[s.map_id(name).unwrap()].frozen_at.is_some()
+    };
+    let mut seen = vec![];
+    for _ in 0..6 {
+        let now = r.awaiting().unwrap();
+        seen.push(now);
+        input(&mut r, "STD.WAIT");
+        assert!(
+            !frozen(&r, "HALL") && !frozen(&r, "CELLAR"),
+            "both maps go on"
+        );
+    }
+    seen.sort();
+    seen.dedup();
+    assert_eq!(seen, [1, 2, 3], "every seat keeps its turns");
+    // the leash holds only on a member's own map
+    let to = r.w.s.at(mover).unwrap();
+    assert!(!r.w.leashed(mover, to));
 }

@@ -3121,3 +3121,32 @@ fn the_inspector_sets_breakpoints_and_a_stop_shows_its_place() {
     assert_eq!(stops.lock().unwrap().len(), 1);
     replays_the_same(&m, &app);
 }
+
+#[test]
+fn the_map_area_shows_the_map_of_the_seat_whose_turn_it_is() {
+    use rlml_core::rt::state::Place;
+    use rlml_core::rt::value::Pos;
+    let m = model(&ryhma());
+    let mut app = joined(&m, 7, (80, 24)).unwrap();
+    // seat 2's hero goes down to the vault alone, as STD's ALONE takes it
+    let vault = app.r.w.load_map("VAULT").unwrap();
+    let hero2 = app.r.w.s.active(2).unwrap();
+    app.r.w.s.get_mut(hero2).place = Place::Map(Pos {
+        map: vault,
+        x: 2,
+        y: 1,
+    });
+    // each seat waits with its own keyboard part: `.` and `q`
+    let mut shown = vec![];
+    for _ in 0..4 {
+        let n = app.r.awaiting().unwrap();
+        let s = screen(&mut app);
+        shown.push((n, s.contains('<')));
+        press(&mut app, if n == 1 { "." } else { "q" });
+    }
+    assert_eq!(
+        shown,
+        [(1, false), (2, true), (1, false), (2, true)],
+        "the vault shows on seat 2's turns, the cave on seat 1's"
+    );
+}

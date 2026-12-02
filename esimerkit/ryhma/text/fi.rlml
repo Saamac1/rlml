@@ -10,6 +10,8 @@ HERO.SEAT1.NAME Aino
 HERO.SEAT2.NAME Eero
 ROBIN.NAME Robin
 RAT.NAME rotta
+DOWN.NAME portaat alas
+UP.NAME portaat ylös
 MESSAGE.WALL {WHO} kolauttaa seinään.
 RAT.DESC Iso harmaa rotta. Se on nälkäinen.
 ENGINE.JOIN.TITLE Liity peliin
@@ -25,6 +27,8 @@ PAUSE.RESUME Jatka
 PAUSE.QUIT Lopeta
 HERO.DESC Ryhmän sankari.
 ROBIN.DESC Robin, uskollinen seuralainen.
+DOWN.DESC Portaat alas holviin.
+UP.DESC Portaat ylös luolaan.
 MESSAGE.EXAMINE {WHAT}: {WHAT:DESC}
 VERBS.EXAMINE Tutki
 VERBS.STRIKE_AT Lyö

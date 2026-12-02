@@ -182,6 +182,23 @@ impl Runner<'_> {
                 "map".into(),
                 Node::leaf(map.unwrap_or_else(|| "none".into())),
             ),
+            // the maps time moves on: the members' maps and their
+            // neighbourhoods (M 6.1.10)
+            (
+                "active maps".into(),
+                Node::leaf({
+                    let names: Vec<&str> = self
+                        .scheduled_maps()
+                        .into_iter()
+                        .map(|m| s.maps[m].name.as_str())
+                        .collect();
+                    if names.is_empty() {
+                        "none".to_string()
+                    } else {
+                        names.join(", ")
+                    }
+                }),
+            ),
             (
                 "player".into(),
                 Node::leaf(
@@ -262,7 +279,9 @@ impl Runner<'_> {
                 .enumerate()
                 .map(|(i, m)| {
                     let on = s.entities_on(i).len();
-                    let state = if m.frozen_at.is_some() {
+                    let state = if m.discarded {
+                        "discarded"
+                    } else if m.frozen_at.is_some() {
                         "frozen"
                     } else {
                         "active"
@@ -314,6 +333,7 @@ impl Runner<'_> {
             ("layers".into(), Node::leaf(m.layers.join(" "))),
             ("clock".into(), Node::leaf(m.clock(s.game.time))),
             ("frozen".into(), Node::leaf(m.frozen_at.is_some())),
+            ("discarded".into(), Node::leaf(m.discarded)),
             (
                 "remembered".into(),
                 Node::leaf(format!("{} cells", m.remembered.len())),

@@ -1,7 +1,8 @@
 # Luola
 
 > Leveämpi kuin kartta-alue, joten ryhmä ei voi hajaantua sen yli.
-> Robin aloittaa istuimen 1 hahmon vierestä.
+> Robin aloittaa istuimen 1 hahmon vierestä. Itäpään portaat (`>`) vievät
+> holviin.
 
 map CAVE
 
@@ -12,7 +13,7 @@ map CAVE
 #......#...#....#..........#...#...r...#
 #..........#....#..............#.......#
 #......#...######..........#####.......#
-#..r...#...............r...............#
+#..r...#...............r..............>#
 ########################################
 ```
 
@@ -22,3 +23,7 @@ legend:
 - @ FLOOR as SPAWN
 - R FLOOR with ROBIN
 - r FLOOR with RAT
+- > FLOOR with DOWN
+
+at:
+- 37,6 as FROM_VAULT
