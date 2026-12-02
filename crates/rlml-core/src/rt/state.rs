@@ -75,6 +75,9 @@ pub struct Game {
     pub call_depth: u32,
     pub loop_steps: u64,
     pub components: Vec<ComponentValue>,
+    /// The game's hurry in milliseconds, 0 without one (M 6.1.2): a seat
+    /// that does not act in time gets the `rest` command.
+    pub hurry: i64,
 }
 
 impl Game {

@@ -341,9 +341,48 @@ form!(Wake, "wake", entity, at, seq);
 form!(DeckState, "deck", draw, discard);
 form!(Seat, "seat", n, members, active);
 form!(Instance, "e", kind, components, place, alive);
-form!(
-    Game, "game", start, at, seed, time, call_depth, loop_steps, components
-);
+impl Put for Game {
+    fn put(&self, w: &mut Out) {
+        w.open("game");
+        self.start.put(w);
+        self.at.put(w);
+        self.seed.put(w);
+        self.time.put(w);
+        self.call_depth.put(w);
+        self.loop_steps.put(w);
+        self.components.put(w);
+        // only a game in a hurry says so: older saves read the same
+        if self.hurry != 0 {
+            self.hurry.put(w);
+        }
+        w.close();
+    }
+}
+
+impl Get for Game {
+    fn get(r: &mut In) -> RtResult<Self> {
+        r.open("game")?;
+        let start = Get::get(r)?;
+        let at = Get::get(r)?;
+        let seed = Get::get(r)?;
+        let time = Get::get(r)?;
+        let call_depth = Get::get(r)?;
+        let loop_steps = Get::get(r)?;
+        let components = Get::get(r)?;
+        let hurry = if r.at_close() { 0 } else { Get::get(r)? };
+        r.close()?;
+        Ok(Game {
+            start,
+            at,
+            seed,
+            time,
+            call_depth,
+            loop_steps,
+            components,
+            hurry,
+        })
+    }
+}
 form!(PathLoop, "loop", loop_no, state);
 
 impl Put for Dir {

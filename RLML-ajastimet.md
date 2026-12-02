@@ -120,6 +120,19 @@ Alla on alkuperäinen tehtävälista.
 
 ### 2. Kiire ytimessä
 
+Tehty 2.12.2026 haarassa `claude/ajastimet-2`:
+- **Tila.** Pelin tila sai kentän `hurry` (millisekunteina, 0 ilman kiirettä), ja `game.hurry` luetaan kuten muut moottorin kentät. Tallennus kirjoittaa kentän vain kiireessä, joten vanhat tallennukset latautuvat sellaisinaan.
+- **Kutsut.** `hurry(t)` ottaa ajan (`400ms`, `1s`) ja korvaa vanhan, ja `calm()` lopettaa kiireen. Ilman `game`-lohkon `rest`-kenttää `hurry` on käyttöhetken virhe.
+- **Lataus.** RogueScript-tarkistin varoittaa `hurry`-kutsusta, kun pelillä ei ole `rest`-kenttää.
+- **Speksin korjaus.** Kutsut `hurry` ja `calm` sekä kenttä `hurry` puuttuivat luvun M 9.1 sanastosta, ja testi `every_engine_function_has_a_signature` löysi sen.
+- **Testit** (`crates/rlml-core/tests/hurry.rs`):
+  - kiire ja `calm`, `game.hurry`, tallennus ja lataus
+  - ilman `rest`-kenttää käyttöhetken virhe ja latauksen varoitus.
+
+Itse lepovuorot ajetaan käyttöliittymässä vaiheessa 3, koska seinäkello on siellä.
+
+Alla on alkuperäinen tehtävälista.
+
 - `game.hurry` tilaan ja tallennukseen.
 - Kutsut `hurry` ja `calm` sekä tarkistus `rest`-kentästä.
 - Testit: kiireen tila, tallennus ja lataus kiireessä, `calm`.

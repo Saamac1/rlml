@@ -95,6 +95,8 @@ changes tile(p: area, t: name|none, [layer: name], [label: label]) -> bool
 changes tag(a: area, n: label) -> area
 query entities([in: area]) -> collection
 changes control(e: entity, [seat: number]) -> entity
+changes hurry(t: time) -> none
+changes calm() -> none
 changes travel(e: entity, map: name, [at: label], [align: bool]) -> entity
 changes follow(c: camera, [e: entity]) -> none
 
@@ -377,9 +379,8 @@ pub fn game_field(name: &str) -> Option<Ty> {
         "start" | "keys" | "title" | "layout" | "naming" | "neighbors" | "walk" | "walk_stop"
         | "leader" | "rest" | "follow_ai" => Name,
         "at" => Area,
-        "seed" | "turn" | "time" | "call_depth" | "loop_steps" | "masking" | "follow_distance" => {
-            Number
-        }
+        "seed" | "turn" | "time" | "call_depth" | "loop_steps" | "masking" | "follow_distance"
+        | "hurry" => Number,
         "party" => Name,
         "leash" => Bool,
         "seats" => Range,

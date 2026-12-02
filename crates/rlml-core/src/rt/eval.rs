@@ -956,6 +956,7 @@ impl World<'_> {
                             "time" => Value::Number(g.time),
                             "turn" => Value::Number(g.turn()),
                             "call_depth" => Value::Number(g.call_depth as i64),
+                            "hurry" => Value::Number(g.hurry),
                             "loop_steps" => Value::Number(g.loop_steps as i64),
                             "party" => Value::Name(
                                 if self.s.party_each { "each" } else { "switch" }.into(),
@@ -2929,6 +2930,37 @@ impl World<'_> {
             }
             "autosave" => {
                 self.saves.autosave = true;
+                Value::None
+            }
+            // the game's hurry: a seat that does not act in time rests
+            // (M 6.1.2); without a `rest` command there is nothing to run
+            "hurry" => {
+                let ms = match a0 {
+                    Value::Time(ms) => ms as i64,
+                    Value::Number(n) => n,
+                    v => {
+                        return Err(self.rt_err(
+                            env,
+                            pos,
+                            format!("`hurry` takes a time (`400ms`), not a {}", v.type_name()),
+                        ));
+                    }
+                };
+                if super::travel::TravelFields::read(self.m).rest.is_none() {
+                    return Err(self.rt_err(
+                        env,
+                        pos,
+                        "`hurry` runs the `game` block's `rest` command, and the game has none (M 6.1.2)",
+                    ));
+                }
+                if ms <= 0 {
+                    return Err(self.rt_err(env, pos, "`hurry` takes a time above 0"));
+                }
+                self.s.game.hurry = ms;
+                Value::None
+            }
+            "calm" => {
+                self.s.game.hurry = 0;
                 Value::None
             }
             "delete_save" => {

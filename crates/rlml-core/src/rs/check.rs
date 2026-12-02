@@ -1375,6 +1375,17 @@ impl Body<'_> {
         if w == "external" && self.ctx != Ctx::Generator {
             self.error(pos, "`external` is allowed only in a generator (M 9.3)");
         }
+        // the hurry runs the game's `rest` command (M 6.1.2)
+        if w == "hurry" && crate::rt::travel::TravelFields::read(self.m).rest.is_none() {
+            self.errors.push(Diagnostic::warning(
+                &self.decl.file,
+                pos.line,
+                format!(
+                    "column {}: `hurry` runs the `game` block's `rest` command, and the game has none (M 6.1.2)",
+                    pos.col
+                ),
+            ));
+        }
         if self.ctx.pure() {
             let local = receiver.is_some_and(|r| self.local_value(r));
             let bad = match kind {
