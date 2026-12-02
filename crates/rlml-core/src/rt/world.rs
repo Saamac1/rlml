@@ -945,9 +945,11 @@ impl<'m> World<'m> {
 
     /// Loads a drawn map once; a loaded map is kept (D 8.1).
     pub fn load_map(&mut self, full: &str) -> RtResult<MapId> {
-        if let Some(id) = self.s.map_id(full) {
-            return Ok(id);
-        }
+        // a discarded `transient` map loads again in its own place (M 6.7)
+        let slot = match self.s.map_id(full) {
+            Some(id) if !self.s.maps[id].discarded => return Ok(id),
+            slot => slot,
+        };
         let def = self
             .m
             .defs
@@ -1005,8 +1007,16 @@ impl<'m> World<'m> {
                 self.data_value(&ty, item.rest(1), item.namespace.as_deref())?,
             ));
         }
-        self.s.maps.push(map);
-        let id = self.s.maps.len() - 1;
+        let id = match slot {
+            Some(id) => {
+                self.s.maps[id] = map;
+                id
+            }
+            None => {
+                self.s.maps.push(map);
+                self.s.maps.len() - 1
+            }
+        };
         // cells in reading order: tiles, labels, wires and `with` entities (M 4.2)
         let mut spawns: Vec<(Pos, RawItem)> = Vec::new();
         for (y, row) in drawing.iter().enumerate() {

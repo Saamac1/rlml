@@ -117,6 +117,9 @@ pub struct MapState {
     pub changed: Vec<ChangedCell>,
     /// Changes are kept from the end of the map's loading on.
     pub tracking: bool,
+    /// A `transient` map left the active maps (M 6.7): its entities are
+    /// gone, and the next arrival loads it again in the same place.
+    pub discarded: bool,
 }
 
 impl MapState {
@@ -138,6 +141,7 @@ impl MapState {
             frozen_at: None,
             changed: vec![],
             tracking: false,
+            discarded: false,
         }
     }
 

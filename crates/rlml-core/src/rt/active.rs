@@ -67,18 +67,12 @@ impl Runner<'_> {
         };
         let mut out = Vec::new();
         for n in names {
-            let id = match self.w.s.map_id(&n) {
-                Some(id) => id,
-                None => {
-                    // a map not loaded yet loads as `travel` loads it (M 6.7)
-                    let id = self
-                        .w
-                        .load_map(&n)
-                        .map_err(|e| format!("`neighbors`: `{n}` is no map: {e}"))?;
-                    self.w.flush_created(&env)?;
-                    id
-                }
-            };
+            // a map not loaded yet loads as `travel` loads it (M 6.7)
+            let id = self
+                .w
+                .load_map(&n)
+                .map_err(|e| format!("`neighbors`: `{n}` is no map: {e}"))?;
+            self.w.flush_created(&env)?;
             if id != map {
                 out.push(id);
             }
@@ -104,9 +98,17 @@ impl Runner<'_> {
         let mut changed = false;
         for id in 0..self.w.s.maps.len() {
             let map = &mut self.w.s.maps[id];
+            if map.discarded {
+                continue;
+            }
             match (active.contains(&id), map.frozen_at.is_some()) {
                 (true, true) => {
                     map.thaw(now);
+                    changed = true;
+                }
+                // a `transient` map that leaves is discarded (M 6.7)
+                (false, false) if map.transient => {
+                    self.w.discard_map(id, None);
                     changed = true;
                 }
                 (false, false) => {
@@ -116,6 +118,42 @@ impl Runner<'_> {
                 _ => {}
             }
         }
+        if changed {
+            // the discarded maps' commands wait no more
+            let s = &self.w.s;
+            self.waiting.retain(|&e, _| s.get(e).alive);
+        }
         Ok(changed)
+    }
+}
+
+impl super::world::World<'_> {
+    /// Discards the `transient` map `id` (M 6.7): its entities go without
+    /// events, those in collections too, and their handles die. `keep`, a
+    /// traveller to the same map, stays with its collections. The next
+    /// arrival loads the map again in the same place.
+    pub(crate) fn discard_map(&mut self, id: MapId, keep: Option<super::value::EntityId>) {
+        let s = &self.s;
+        let kept = |e: usize| {
+            let mut x = e;
+            for _ in 0..=s.entities.len() {
+                if Some(x) == keep {
+                    return true;
+                }
+                match &s.get(x).place {
+                    super::state::Place::In { holder, .. } => x = *holder,
+                    _ => return false,
+                }
+            }
+            false
+        };
+        let gone: Vec<usize> = (0..s.entities.len())
+            .filter(|&e| s.get(e).alive && s.outer_at(e).is_some_and(|p| p.map == id) && !kept(e))
+            .collect();
+        for e in gone {
+            self.s.get_mut(e).alive = false;
+            self.s.unschedule(e);
+        }
+        self.s.maps[id].discarded = true;
     }
 }

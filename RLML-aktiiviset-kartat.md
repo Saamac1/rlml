@@ -232,6 +232,25 @@ query SHIP_SIDE(m: name) -> list name:
 
 ### 2. `transient`-kartan hylkäys ja uudelleenluonti
 
+Tehty 2.12.2026 haarassa `claude/aktiiviset-kartat-2`.
+
+- **Hylkäys.** Kun `transient`-kartta poistuu aktiivisten karttojen joukosta mikroaskeleen lopussa, `refresh_active` hylkää sen jäädyttämisen sijaan (`World::discard_map`):
+  - Sen entiteetit, myös kokoelmissa olevat, kuolevat ilman tapahtumia.
+  - Niiden herätykset ja odottavat komennot poistuvat.
+- **Merkintä.** `MapState::discarded` merkitsee kartan hylätyksi. Tallennus kirjoittaa kentän vain hylätylle kartalle, joten vanhat tallennukset latautuvat sellaisinaan.
+- **Uudelleenlataus.** `World::load_map` lataa hylätyn kartan uudelleen samaan `MapId`-paikkaan: uusi kello, `created`-tapahtumat ja tyhjä muutettujen ruutujen lista. Kaikki kartan lataavat kohdat käyttävät sitä: `travel`, `spawn(map:)` ja `neighbors`.
+- **Siirto omaan karttaan.** `travel` jäsenen omaan `transient`-karttaan luo kartan uudelleen toiminnon lopussa ennen saapumista, kun kartalla ei ole muita jäseniä. Siirtyjä kokoelmineen säilyy, ja saman toiminnon siirrot luovat kartan kerran.
+- **Odotusaika.** Jäljellä oleva odotus lasketaan ennen uudelleenluontia lähtökartan kellosta, ja se siirtyy uuden kartan kelloon.
+
+**Testit** (`crates/rlml-core/tests/maps.rs`):
+- hylkäys, kuolleet kahvat, tallennus hylättynä ja paluu uuteen karttaan samassa paikassa
+- siirto omaan karttaan yksin luo kartan uudelleen
+- toisen jäsenen kanssa siirto on siirto kartan sisällä.
+
+Aaltolan läpipeluut ja kaikki testit menevät läpi. Mikään nykyinen peli ei käytä `transient`-karttaa.
+
+Alla on alkuperäinen tehtävälista.
+
 - **Hylkäys.** Kun `transient`-kartta poistuu aktiivisten karttojen joukosta, se hylätään. Sen entiteetit, myös kokoelmissa olevat, poistuvat ilman tapahtumia: `alive = false`, herätys pois, `waiting`-merkintä pois. Myös `scope: map` -taustakohtaukset päättyvät.
 - **Uudelleenlataus.** Seuraava saapuminen lataa kartan piirroksesta uudelleen samaan `MapId`-paikkaan. Kello alkaa arvosta `game.time`, ja `created`-tapahtumat lähetetään. Muuttuneiden ruutujen lista tyhjenee.
 - **Siirto samaan karttaan.** `travel` nykyiseen `transient`-karttaan luo sen uudelleen ennen saapumista, jos kartalla ei ole muita jäseniä. Siirtyjä ja sen kokoelmat säilyvät. Saman toiminnon monta tällaista siirtoa luovat kartan kerran.

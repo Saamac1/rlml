@@ -3406,14 +3406,8 @@ impl World<'_> {
             // loaded as `travel` loads it (M 6.7)
             let area = match self.arg(args, usize::MAX, "map").cloned() {
                 Some(Value::Name(map)) => {
-                    let id = match self.s.map_id(&map) {
-                        Some(id) => id,
-                        None => {
-                            let id = self.load_map(&map)?;
-                            self.flush_created(env)?;
-                            id
-                        }
-                    };
+                    let id = self.load_map(&map)?;
+                    self.flush_created(env)?;
                     let label = match &at {
                         Value::Name(l) => l.clone(),
                         Value::None => "START".to_string(),
@@ -3499,11 +3493,36 @@ impl World<'_> {
     pub fn end_action(&mut self) -> RtResult<()> {
         let env = Env::new(BodyKind::Handler, "<action end>", None, "<engine>");
         let travels = std::mem::take(&mut self.travels);
+        // `transient` maps made again in this action: once each (M 6.7)
+        let mut recreated: Vec<MapId> = Vec::new();
         for t in travels {
             let Some(id) = self.s.map_id(&t.map) else {
                 continue;
             };
             let from = self.s.at(t.who);
+            // the wait left, on the clock the traveller leaves (M 6.1.8)
+            let wake = self.s.wake_of(t.who);
+            let left = match (wake, from) {
+                (Some(w), Some(p)) => Some(w.at - self.s.maps[p.map].clock(self.s.game.time)),
+                _ => None,
+            };
+            // to its own `transient` map: the map is made again first, when
+            // no other member is on it (M 6.7)
+            if from.is_some_and(|p| p.map == id)
+                && self.s.maps[id].transient
+                && !recreated.contains(&id)
+                && !self
+                    .s
+                    .players()
+                    .into_iter()
+                    .any(|m| m != t.who && self.s.at(m).is_some_and(|p| p.map == id))
+            {
+                self.discard_map(id, Some(t.who));
+                let name = self.s.maps[id].name.clone();
+                self.load_map(&name)?;
+                self.flush_created(&env)?;
+                recreated.push(id);
+            }
             let cells: Vec<Cell> = self.s.maps[id]
                 .label(&t.at)
                 .iter()
@@ -3530,11 +3549,6 @@ impl World<'_> {
             };
             let to = cells[i];
             // the wake moves to the target map's clock with its wait kept (M 6.1.8)
-            let wake = self.s.wake_of(t.who);
-            let left = match (wake, from) {
-                (Some(w), Some(p)) => Some(w.at - self.s.maps[p.map].clock(self.s.game.time)),
-                _ => None,
-            };
             self.s.get_mut(t.who).place = Place::Map(to);
             if let Some(left) = left {
                 let at = self.s.maps[id].clock(self.s.game.time) + left;

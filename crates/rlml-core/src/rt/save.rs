@@ -704,6 +704,10 @@ impl Put for MapState {
         )
             .put(w);
         (self.tracking, &self.changed).put(w);
+        // only a discarded map says so: older saves read the same
+        if self.discarded {
+            true.put(w);
+        }
         w.close();
     }
 }
@@ -724,6 +728,7 @@ impl Get for MapState {
         } else {
             Get::get(r)?
         };
+        let discarded = if r.at_close() { false } else { Get::get(r)? };
         r.close()?;
         Ok(MapState {
             name,
@@ -741,6 +746,7 @@ impl Get for MapState {
             frozen_at,
             changed,
             tracking,
+            discarded,
         })
     }
 }

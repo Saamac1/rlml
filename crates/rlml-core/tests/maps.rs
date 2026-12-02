@@ -102,6 +102,20 @@ legend:
 - R FLOOR as SHED_DEN
 - . FLOOR
 
+map CELLAR transient
+
+```
+#####
+#A.R#
+#####
+```
+
+legend:
+- # WALL
+- A FLOOR as C_IN
+- R FLOOR with RAT
+- . FLOOR
+
 map ROOF
 
 ```
@@ -144,6 +158,10 @@ command TO_HALL() cost 120:
 
 command TO_YARD() cost 120:
     travel(actor, YARD, at: GATE)
+    return true
+
+command TO_CELLAR() cost 120:
+    travel(actor, CELLAR, at: C_IN)
     return true
 
 query NEAR(m: name) -> list name:
@@ -333,4 +351,87 @@ fn saves_and_replays_keep_two_active_maps() {
     let text = r.input_log().write().unwrap();
     let again = Replay::run(&m, &InputLog::read(&text).unwrap()).unwrap();
     assert!(again.w.s == r.w.s, "the replay comes to the same");
+}
+
+/// The rat in the CELLAR now, if the map is there.
+fn cellar_rat(r: &Runner) -> Option<usize> {
+    let s = &r.w.s;
+    let id = s.map_id("CELLAR")?;
+    s.entities_on(id)
+        .into_iter()
+        .find(|&e| s.get(e).kind == "RAT")
+}
+
+/// Seat `n` does `name` on its next turn; the others wait.
+fn as_seat(r: &mut Runner, n: u8, name: &str) {
+    loop {
+        assert_eq!(r.run(0).unwrap(), Status::Input);
+        let now = r.awaiting().unwrap();
+        if now == n {
+            r.input(n, &cmd(name)).unwrap();
+            return;
+        }
+        r.input(now, &cmd("STD.WAIT")).unwrap();
+    }
+}
+
+#[test]
+fn a_transient_map_is_discarded_when_left_and_made_again() {
+    let m = model("");
+    let mut r = start(&m);
+    as_seat(&mut r, 2, "TO_CELLAR");
+    wait(&mut r, 6);
+    let first = cellar_rat(&r).unwrap();
+    assert!(
+        rat_steps(&r, first) > 0,
+        "the rat acts while seat 2 is there"
+    );
+    // seat 2 leaves: the map and its rat are gone
+    as_seat(&mut r, 2, "TO_YARD");
+    wait(&mut r, 2);
+    let id = r.w.s.map_id("CELLAR").unwrap();
+    assert!(r.w.s.maps[id].discarded);
+    assert!(!r.w.s.get(first).alive, "its handles die");
+    // a save keeps it discarded
+    let save = rlml_core::rt::save::Save::read(&r.save().write()).unwrap();
+    let loaded = Runner::load(&m, &save).unwrap();
+    assert!(loaded.w.s.maps[id].discarded);
+    // back again: a new map in the same place, a new rat
+    as_seat(&mut r, 2, "TO_CELLAR");
+    wait(&mut r, 2);
+    assert_eq!(r.w.s.map_id("CELLAR"), Some(id));
+    assert!(!r.w.s.maps[id].discarded);
+    let second = cellar_rat(&r).unwrap();
+    assert_ne!(second, first);
+}
+
+#[test]
+fn travel_to_its_own_transient_map_makes_it_again_when_alone() {
+    let m = model("");
+    let mut r = start(&m);
+    as_seat(&mut r, 2, "TO_CELLAR");
+    wait(&mut r, 2);
+    let first = cellar_rat(&r).unwrap();
+    // alone: the map is made again before the arrival
+    as_seat(&mut r, 2, "TO_CELLAR");
+    wait(&mut r, 1);
+    let second = cellar_rat(&r).unwrap();
+    assert!(!r.w.s.get(first).alive && second != first);
+    let hero2 = r.w.s.active(2).unwrap();
+    assert!(r.w.s.get(hero2).alive, "the traveller stays");
+    // with seat 1 there too, it is a move within the map
+    as_seat(&mut r, 1, "TO_CELLAR");
+    wait(&mut r, 2);
+    as_seat(&mut r, 2, "TO_CELLAR");
+    wait(&mut r, 1);
+    assert_eq!(cellar_rat(&r), Some(second), "the map stays");
+}
+
+fn rat_steps(r: &Runner, e: usize) -> i64 {
+    r.w.s
+        .get(e)
+        .get("STEPS")
+        .and_then(|c| c.get("n"))
+        .and_then(|v| v.as_number())
+        .unwrap()
 }
