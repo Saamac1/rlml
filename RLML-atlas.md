@@ -1,6 +1,8 @@
-# Atlas – toteutusohje
+# Atlas ja liitetyt kartat – toteutusohje
 
 Tämä on ohje Claude Codelle. Siinä kerrotaan, miten moottori saa atlaksen eli karttalehdistä koostuvan ison maailman (D 8.12, M 6.10), ja missä järjestyksessä. Speksi kuvaa atlaksen jo. Tämä ohje sovittaa sen nykyiseen koodiin (commit `3f444ce`) ja kokoaa päätettävät kohdat lukuun [Avoimet kysymykset](#avoimet-kysymykset).
+
+Samalla mekanismilla tehdään **liitetyt kartat** (vaihe 3b): peli asettaa kaksi tavallista karttaa vierekkäin kesken pelin, esimerkiksi laivan kannen satamaan, kun laiva saapuu. Kamera vierii kartalta toiselle, ja kulku, näkö ja haut ylittävät liitoksen.
 
 Atlas rakentuu usean aktiivisen kartan päälle ([RLML-aktiiviset-kartat](RLML-aktiiviset-kartat.md)). Sen vaiheet 0 ja 1 tuovat aktiivisten karttojen joukon, yhteisen herätysjonon, jäädytyksen joukkojen erotuksena ja lähialueen käsitteen, ja ne tehdään ensin.
 
@@ -58,6 +60,12 @@ Nykyiset pelit eivät muutu: niissä ei ole atlasta, ja tavallisten karttojen ha
 
 ## Vaiheet
 
+**Järjestys.** Liitetyt kartat eivät tarvitse atlaksen dataa, joten Kapteeni Aaltolan satama voi tulla ensin:
+1. 0 → 2 → 3b → 4 → 5 → 6 → 6b (liitokset ja Aaltolan toteutustesti)
+2. sen jälkeen 1 → 3 → 7 (atlas).
+
+Vaiheiden 4–6 säännöt koskevat sekä atlaksen lehtiä että liitettyjä karttoja.
+
 Jokaisen vaiheen jälkeen:
 - `cargo test --workspace` on vihreä, ja `cargo fmt --all` on ajettu.
 - Kapteeni Aaltolan testit ja golden-transkriptit eivät muutu.
@@ -71,7 +79,8 @@ Jokainen vaihe on oma haaransa ja commitinsa.
 - **Speksiin kirjattavat päätökset** (avoimet kysymykset alla):
   - monen lehden ruutujoukon järjestys
   - täyttölehden tallennus
-  - kiertävän kartan paikka järjestyksessä.
+  - kiertävän kartan paikka järjestyksessä
+  - liitetyt kartat: kutsut `join`, `unjoin` ja `joined` (RS 6.4, M 9.3), liitos lähialueena (M 6.1.10) ja reunan ylitys liitoksen yli (M 6.7, M 6.10), kirjoitusasu avoimen kysymyksen mukaan.
 
 ### 1. Data ja lataus
 
@@ -138,6 +147,30 @@ Reunan yli jatkuvaa geometriaa tarvitsevat kiertävä kartta ja atlas. Se tehdä
   - ääni kuuluu rajan yli
   - kahden lehtirajan päässä oleva ruutu ei ole lähialueessa.
 
+### 3b. Liitetyt kartat
+
+Peli liittää kaksi karttaa vierekkäin ja purkaa liitoksen. Liitos on pelin tilaa, ja se tallentuu.
+
+**Kutsut** (RS 6.4 ja M 9.3 saavat ne vaiheessa 0):
+- `join(A, at: NIMIÖ_A, to: B, at: NIMIÖ_B)` asettaa kartan `A` niin, että sen nimiö `NIMIÖ_A` osuu kartan `B` nimiöön `NIMIÖ_B`. Nimiöiden on oltava yhden ruudun nimiöitä, ja ne määräävät siirtymän.
+- `unjoin(A, B)` purkaa liitoksen.
+- `joined(A) -> list name` kertoo kartat, joihin `A` on liitetty.
+
+**Geometria.**
+- `Space` kokoaa kartan ja siihen liitetyt kartat siirtymineen samalla tavalla kuin atlaksen naapurilehdet.
+- Laajennus on yksi askel kuten lähialueessa: liitetyn kartan oma liitos ei tule mukaan.
+- Karttojen ruudut eivät saa mennä päällekkäin. Päällekkäinen liitos on käyttöhetken virhe, joka kertoo ensimmäisen yhteisen ruudun. Kartan ulkopuolinen `none`-ruutu ei ole päällekkäinen.
+
+**Aktiivisuus.** Liitetyt kartat kuuluvat toistensa lähialueeseen (RLML-aktiiviset-kartat). Pelin `neighbors`-kysely tarvitaan enää kartoille, jotka eivät ole liitettyjä mutta joiden pitää olla aktiivisia, kuten Aaltolan ruuman.
+
+**Kiertävä kartta ja atlaksen lehti.** Ensimmäisessä versiossa kumpaakaan ei voi liittää. Avoin kysymys alla.
+
+**Testit:**
+- liitos, purku ja tallennus
+- näkö, `path` ja `near` liitoksen yli
+- päällekkäisen liitoksen virhe
+- yhden askeleen laajennus.
+
 ### 4. Reunan ylitys
 
 - **Ylitys.** `move` ja reitin askel naapurilehden ruutuun on siirto toiminnon lopussa.
@@ -181,6 +214,15 @@ Reunan yli jatkuvaa geometriaa tarvitsevat kiertävä kartta ja atlas. Se tehdä
   - `map.NIMI` toimii lehdille.
 - **Testit:** sovellustesti kamerasta lehtirajalla ja klikkausmatkasta rajan yli.
 
+### 6b. Toteutustesti: Kapteeni Aaltolan satama
+
+- **Liitos.** Kun laiva saapuu satamaan (`ARRIVE`), peli kutsuu `join(DECK, at: GANGWAY, to: SATAMA, at: PIER)`, ja lähtiessä (`USE_HELM`) `unjoin`.
+- **Kartat sovitetaan.** Laiturin yläreunan laivan kylki (`SHIP_SIDE`-rivi) ja laskusillan pää (`EXIT_SHIP`) poistuvat, koska kansi piirtyy niiden paikalle. Kannen laskusilta (`PORT_GANGWAY`) vie suoraan laiturille. Molempiin satamiin tulee laiturin nimiö `PIER`.
+- **Kulku.** Kapteeni kävelee laskusiltaa pitkin laiturille ilman siirtymäruutua. Kamera vierii, ja laituri ja kansi näkyvät yhtä aikaa.
+- **Kantajat** kulkevat reitinhaun mukaan liitoksen yli. Kysely `EXIT_TOWARD` tarvitaan enää ruuman ja kannen välillä.
+- **`WORKSITE`** supistuu ruumaan ja tähystyskoriin, koska kansi ja satama ovat jo toistensa lähialueessa.
+- **Valmis, kun** Aaltolan läpipeluut menevät läpi, ja laiturin kantajat näkyvät kannelta.
+
 ### 7. Toteutustesti
 
 - **Pieni avoimen maailman esimerkki** `esimerkit/atlas`:
@@ -197,6 +239,9 @@ Reunan yli jatkuvaa geometriaa tarvitsevat kiertävä kartta ja atlas. Se tehdä
 - **Täyttölehden tallennus.** Suositus: muuttamaton täyttölehti tallennetaan pelkkänä merkintänä, ja sen ruudut luodaan latauksessa uudelleen. Muutetut ruudut tallentuvat muutettujen ruutujen listaan (M 5.7), joka on jo olemassa.
 - **Kiertävä kartta.** Suositus: vaiheessa 2 geometrian kerroksen ensimmäisenä käyttäjänä, koska se on pieni ja varmistaa kerroksen ennen atlasta.
 - **Kulu.** Yhdeksän aktiivista lehteä herättää niiden toimijat. Jos mittaus näyttää ongelman, harkitaan kaukaisten lehtien harvempaa `turn`-tapahtumaa. Ei kuitenkaan ennen mittausta, koska se muuttaisi speksiä.
+- **Liitoksen kirjoitusasu.** Suositus: `join(A, at:, to: B, at:)` kahdella yksiruutuisella nimiöllä, koska nimiöt ovat jo piirroksessa ja siirtymä seuraa niistä. Vaihtoehto on siirtymä lukuina (`join(A, to: B, dx: 0, dy: -12)`), joka on lyhyempi mutta rikkoutuu, kun piirros muuttuu.
+- **Liitos vai atlas.** Liitos on ajonaikainen ja vapaa, atlas datassa ja ruudukossa. Suositus: molemmat käyttävät samaa `Space`-kerrosta, mutta ne pidetään erillisinä käsitteinä speksissä.
+- **Liitos kiertävään karttaan tai atlaksen lehteen.** Suositus: ei ensimmäisessä versiossa.
 - **Lehtirajan yli kulkeva taustakohtaus.** `scope: map` ja aikajanan `pan` lehtirajalla. Suositus: `scope: map` koskee lehteä, ja `pan` käyttää `Space`-koordinaatteja.
 
 ## Ei tässä suunnitelmassa
