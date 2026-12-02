@@ -16,6 +16,26 @@ Pelaaja kulkee isossa maailmassa ilman siirtymäruutuja:
 
 Nykyiset pelit eivät muutu: niissä ei ole atlasta, ja tavallisten karttojen haut ja aistit toimivat kuten ennen.
 
+## Päätökset
+
+**Kartat pysyvät erillisinä, ja geometria lasketaan yhteisessä koordinaatistossa.** Atlaksen lehtiä ja liitettyjä karttoja ei leivota yhdeksi isoksi kartaksi (päätetty 2.12.2026).
+- **Tila pysyy paikallisena.** Jokainen ruutu on `Pos { map, x, y }` oman karttansa koordinaateissa. Paikallisina pysyvät:
+  - nimiöt, `at:`-rivit, alueet, johtimet ja muuttujat
+  - muutettujen ruutujen lista, muisti ja entiteettien paikat
+  - tallennus ja syöteloki
+  - skriptien `label` ja `pos`
+  - kartan nimi (`who.map == DECK`).
+- **`Space` hoitaa geometrian.** Se on luettelo karttoja ja niiden siirtymiä, ja vain geometria käyttää sitä: etäisyys, haut, näkö, valo, ääni, kamera ja askel reunan yli. Haun tulos voi sisältää naapurikartan ruutuja, mutta jokainen niistä kantaa karttansa.
+- **Liitoksen purku on luettelon muutos.** Mitään ei palauteta.
+- **Miksi ei yhtä isoa karttaa.** Yhdistetty kartta tekisi geometriasta helppoa, mutta:
+  - Kartan nimi katoaisi. `who.map`, `scope: map`, `transient` ja pelin omat karttaehdot rikkoutuisivat.
+  - Irrotus vaatisi jokaisen tallennetun ruudun uudelleenkirjoituksen: komponenttien kentät, odottavien komentojen nimet, aikajanat, syötelokin rivit sekä checkpointit ja tallennukset.
+  - Samannimiset nimiöt törmäisivät.
+  - Karttojen kellot eroavat.
+  - Liitoskohdassa seisovan entiteetin kartta olisi irrotuksessa epäselvä.
+- **Nopeus välimuistista.** Leipomisen etu on nopeus, ja sen saa välimuistilla. `Space` kokoaa estotiedot (`sight_blockers`, tilejen liputukset) yhteiseen ruudukkoon kerran, kun liitos tai lähialue syntyy, ja uudelleen tiedon muuttuessa. Näkö ja reitti lasketaan silloin kuin yhdellä kartalla.
+- **Rajoitus, joka kirjataan speksiin (vaihe 0).** Paikallisilla koordinaateilla laskeminen toimii vain kartan sisällä. Esimerkiksi `a.x - b.x` ei kerro etäisyyttä, kun `a` ja `b` ovat eri kartoilla. Liitoksen ja lehtirajan yli lasketaan `distance`-funktiolla, `adjacent`-funktiolla ja hauilla.
+
 ## Speksi (lähtökohta)
 
 **D 8.12 (data):**
@@ -80,7 +100,8 @@ Jokainen vaihe on oma haaransa ja commitinsa.
   - monen lehden ruutujoukon järjestys
   - täyttölehden tallennus
   - kiertävän kartan paikka järjestyksessä
-  - liitetyt kartat: kutsut `join`, `unjoin` ja `joined` (RS 6.4, M 9.3), liitos lähialueena (M 6.1.10) ja reunan ylitys liitoksen yli (M 6.7, M 6.10), kirjoitusasu avoimen kysymyksen mukaan.
+  - liitetyt kartat: kutsut `join`, `unjoin` ja `joined` (RS 6.4, M 9.3), liitos lähialueena (M 6.1.10) ja reunan ylitys liitoksen yli (M 6.7, M 6.10), kirjoitusasu avoimen kysymyksen mukaan
+  - paikalliset koordinaatit (Päätökset): `x` ja `y` ovat oman kartan koordinaatteja, ja karttojen välillä lasketaan `distance`-funktiolla, `adjacent`-funktiolla ja hauilla (RS 6).
 
 ### 1. Data ja lataus
 
@@ -118,7 +139,7 @@ Reunan yli jatkuvaa geometriaa tarvitsevat kiertävä kartta ja atlas. Se tehdä
   - `near`, `from`, `rect`, `line`, `ray`, `path` ja `adjacent`
   - näkökenttä, valo ja kuuleminen
   - `Pos + suunta` (`World::step` korvaa ajon `Pos::step`-kutsut).
-- **Estotiedot.** `sight_blockers` ja muut välimuistit pysyvät kartoittain. `Space` kokoaa ne lähialueen kartoista.
+- **Estotiedot.** `sight_blockers` ja muut välimuistit pysyvät kartoittain. `Space` kokoaa ne lähialueen kartoista yhteiseen ruudukkoon kerran, kun liitos tai lähialue syntyy, ja uudelleen tiedon muuttuessa (Päätökset).
 - **Ruutujoukko** saa ruutuja usealta kartalta vaiheen 0 järjestyksessä.
 - **Kiertävä kartta (M 6.9)** on tämän vaiheen ensimmäinen käyttäjä. Piirretyn kartan otsikko lukee `wrap`, ja `Space` laskee modulo kartan koko. Se on pieni ja testaa kerroksen ennen atlasta. Avoin kysymys: tehdäänkö se tässä vai erikseen.
 - **Testit:**
