@@ -13,6 +13,7 @@
 | `EXIT` | `to: name`, `at: label = START`, `step: bool = false` | uloskäynti, jonka `TAKE_EXIT` käyttää, ja `step`-uloskäynti myös astumalla ruutuun (luku [5](05-komennot.md)) |
 | `FOOD` | `points: number = 30`, `group: bool = false` | ruoka, jonka `FEED` antaa; `group` muuttaa koko lajin suhdetta |
 | `SNEAKING` | – (merkki) | hiipiminen, jonka `SNEAK` kytkee |
+| `TIMER` | `left: number`, `every: number = 0` | kierroksia laskeva ajastin: `turn` vähentää laskuria, ja nollassa lähtee `TIMER_DONE`; `every` aloittaa laskun uudelleen, muuten komponentti poistuu (alla) |
 | `LISTENER` | `last: number = -1` | `game`-lohkossa: ryhmän kuuloviestin tahti (luku [8](08-kasittelijat.md)) |
 | `ALIGNMENT` | `value: number = 0` | arvoasteikko −100…100 (luku [7](07-suhteet-ja-vihamielisyys.md)) |
 | `FACTION` | `group: name` | ryhmäentiteetin nimi, esimerkiksi `GROUP.RAT` (luku [7](07-suhteet-ja-vihamielisyys.md)) |
@@ -20,6 +21,23 @@
 | `FACTIONS` | `items: collection` | `game`-lohkossa: pelin ryhmien ilmentymät, nostettuna pakasta (luku [7](07-suhteet-ja-vihamielisyys.md)); ryhmäentiteetin `STANCE` (`toward: dict name number`) kertoo sen suhteet muihin ryhmiin |
 
 Datassa komponentit kirjoitetaan tavalliseen tapaan: `- HP now 10`, `- MELEE 1d4`, `- FACTION GROUP.RAT`, `- ALIGNMENT -100`. Yhden kentän komponentti annetaan ilman kentän nimeä, joten pelaajan valinta on `game`-lohkossa `- PLAYER HERO` ja sallii ylikirjoitukset (`- PLAYER HERO HP 20`). Kaukoaseiden komponentit `RANGED`, `MARKSMANSHIP`, `EVASION` ja `THROWN` kuvataan luvussa [5.1](05-komennot.md#51-kaukoaseet).
+
+**Ajastin.** Moottorilla ei ole omaa ajastinkomponenttia: kierroksia laskeva ajastin on `turn`-käsittelijä. `TIMER` on sen valmis muoto, ja se noudattaa jäädytystä ja aktiivisia karttoja kuten `turn` (moottoridokumentti, luvut [6.1.4](../moottori/06-ajo.md#614-mikroaskeleen-vaiheet) ja [6.1.8](../moottori/06-ajo.md#618-aktiiviset-kartat-ja-jäädytys)).
+
+```roguescript
+component TIMER(left: number, every: number = 0):
+    on turn():
+        self.TIMER.left -= 1
+        if self.TIMER.left > 0:
+            return
+        if self.TIMER.every > 0:
+            self.TIMER.left = self.TIMER.every
+        else:
+            remove(self, TIMER)
+        emit TIMER_DONE(self)
+```
+
+Peli antaa entiteetille ajastimen (`add(keg, STD.TIMER(left: 10))`) ja kuuntelee tapahtumaa: `on STD.TIMER_DONE(e) when e has KEG`. Reaaliaikainen paine syntyy kiireestä (`hurry`, moottoridokumentti luku [6.1.2](../moottori/06-ajo.md#612-toimijat-ja-ajoitin)): paikalleen jääminen ei pysäytä ajastinta, mutta pakomatka on tasan ajastimen kierrokset.
 
 **Oletuspelaaja.** Ilman `PLAYER`-riviä `SPAWN_PLAYER` luo oletuspelaajan:
 

@@ -34,6 +34,7 @@ Checkpoint 0 on tila `begin`-käsittelijöiden jälkeen. Jonoon laitetut etualan
 | pakka | nostopinon järjestys ja poistopakka |
 | taulu | ei mitään |
 | ajoitus | `game.time`, herätysjono järjestysnumeroineen, seuraava järjestysnumero ja karttojen kellot (luku [6.1.8](06-ajo.md#618-aktiiviset-kartat-ja-jäädytys)) |
+| kiire | `game.hurry`, kiireen aika; ajastimen kulunut aika ei tallennu, joten ladattu peli aloittaa odotuksen alusta (luku [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin)) |
 | odottava komento (`wait N`, `wait scene`, `wait confirm` tai `open`) | nimi, rungon tiiviste, argumentit, paikalliset nimet, suorituskohta rakenteellisena polkuna ja `wait N` -odotuksessa jatkoherätys (luku [6.1.6](06-ajo.md#616-monivaiheinen-komento)) |
 | checkpoint | viimeisin checkpoint tilannekuvana (luku [5.3](#53-checkpointit)) |
 | muutetut ruudut | jokaisen pelin muuttaman ruudun alkuperäinen arvo kerroksittain; kartan lataus tai generointi ei ole muutos, ja ruutu, joka palaa alkuperäiseen arvoonsa, poistuu listasta (luku [5.7](#57-uudelleenlataus-kehitystilassa)) |

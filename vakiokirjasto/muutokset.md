@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 2.12.2026 (ajastin):** komponentti `TIMER(left, every)` ja tapahtuma `TIMER_DONE(e)` korvaavat moottorin poistetun `timer`-komponentin (luvut [3](03-komponentit-ja-oletuspelaaja.md) ja [4](04-tapahtumat.md)).
+
 **Muutokset 2.12.2026 (yksin uloskäynnistä):** dialogissa `EXIT.LEAVE_OTHERS` on vaihtoehto `ALONE`, joka siirtää vain lähtijän ja sen vieressä olevat seuraajat (`TRAVEL_ALONE`). Ryhmä voi siis hajota eri kartoille, ja moottori pitää molemmat kartat aktiivisina. Kysymys on nyt "Lähdetäänkö koko ryhmänä vai yksin?" (luvut [5](05-komennot.md) ja [9](09-aanet-viestit-ja-tekstit.md)).
 
 **Muutokset 26.11.2026 (hihna moottoriin):** `LEASHED` kutsuu moottorin kyselyä `leashed`, joten hihna noudattaa kameran suorakulmiota myös kiertävällä kartalla (luvut [5](05-komennot.md) ja [13](13-muutokset-muihin-dokumentteihin.md)). Avoimiin kysymyksiin lisättiin `LISTENER`, `SOLO`-haarat, `SWITCH` ja `AMMO` moottorin rajan kannalta (luku [14](14-avoimet-kysymykset.md)).

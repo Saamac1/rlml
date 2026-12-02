@@ -9,7 +9,7 @@
 - **Tapahtumat luonnoksessa.** Käsittelijät ajetaan kohtauksen aikana luonnosta vasten. Pitääkö jokin tapahtuma (esimerkiksi saavutus) rajata niin, että se laukeaa vasta kirjauksessa?
 - **`cancel` ja `after`.** Estääkö `cancel` myös `after`-käsittelijät? Moottorin tapahtumia kysymys ei koske, koska niissä ei ole `before`-vaihetta.
 - **Vakiokirjaston törmäys.** Ratkaistu 24.10.2026: törmäys palauttaa jatkokomennon (luku [7.1](07-komennot-ja-tekoaly.md#71-komennot)), joten hyökkäys maksaa hyökkäyksen hinnan ja ei-vihamieliseen törmäys ei vie aikaa. Alkuperäinen kysymys: Jos liikekomento palauttaa `false` lähetettyään `STD.BUMP`-tapahtuman, pelaajan törmäyshyökkäys ei vie vuoroa (luku [7.1](07-komennot-ja-tekoaly.md#71-komennot)). Komennon on siksi tiedettävä, käsitelläänkö törmäys hyökkäyksenä.
-- **Datan rajapinnat.** Kartan `zone`, prefabin parametrit, valikon `then` ja `with`, paikalliset osiot ja `timer`-komponentin tapahtumat kuvataan myöhemmin.
+- **Datan rajapinnat.** Kartan `zone`, prefabin parametrit, valikon `then` ja `with`, ja paikalliset osiot kuvataan myöhemmin.
 - **Kaikki kohdat suljettu.** Mitä tapahtuu, jos `choice`-kohdan tai valikon jokainen kohta on piilotettu tai himmennetty?
 - **Taulun muunnin.** Taulu on staattista dataa. Tilanteesta riippuva heitto voisi saada muuntimen (`FRUITS.draw(bonus: depth)`), jolloin on päätettävä, mitä nopan alueen ulkopuolinen tulos tuottaa (dataformaatit, luku [13](../dataformaatit/13-avoimet-kysymykset.md)).
 - **Checkpointit.** Säilytetäänkö vain viimeisin checkpoint vai lista, josta pelaaja voi valita? Lista vaatisi checkpointeille nimet.

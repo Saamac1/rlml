@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 2.12.2026 (ajastimet):** `timer`-komponentin tapahtumat eivät ole enää avoin kysymys, koska komponentti poistettiin moottorista (luku [13](13-avoimet-kysymykset.md)). Kierroksia laskeva ajastin on vakiokirjaston `STD.TIMER`, ja kiire on moottorin kutsu `hurry` (moottoridokumentti, luku [6.1.2](../moottori/06-ajo.md#612-toimijat-ja-ajoitin)).
+
 **Muutokset 26.11.2026 (muutetut ruudut):** `changed()` antaa ruudut, joita peli on muuttanut, ja `tile_original(p)` niiden alkuperäisen tilen (luku [6.1](06-ruudut-ja-paikkahaku.md#61-joukon-tuottavat-funktiot)).
 
 **Muutokset 26.11.2026 (taustakohtauksen repliikki):** taustakohtauksen `say` odottaa kuittausta, ja saman hetken loput rivit ja kierroksen muut taustakohtaukset jatkuvat sen jälkeen (luku [9.9](09-kohtaukset-ja-aikajanat.md#99-taustakohtaukset)).

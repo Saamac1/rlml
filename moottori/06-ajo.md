@@ -8,14 +8,14 @@ Pelin aika on kokonaisluku, jonka yksikkö on mikroaskel. Kierros on 120 mikroas
 
 ### 6.1.1 Mikroaskel ja kierros
 
-Mikroaskel on pelin ajan pienin yksikkö, ja kierros on tasan 120 mikroaskelta. Kaikki pelin aikaa kuluttava ajoitetaan mikroaskeleeseen: vuorot, `wait`-odotukset, ajastimet ja taustakohtausten rivit.
+Mikroaskel on pelin ajan pienin yksikkö, ja kierros on tasan 120 mikroaskelta. Kaikki pelin aikaa kuluttava ajoitetaan mikroaskeleeseen: vuorot, `wait`-odotukset ja taustakohtausten rivit.
 
-Paikka ratkaisee yksikön: komennon hinta ja `wait` ovat mikroaskelia, ajastimet ja taustakohtaukset kierroksia.
+Paikka ratkaisee yksikön: komennon hinta ja `wait` ovat mikroaskelia, taustakohtaukset ja vakiokirjaston ajastin (`STD.TIMER`) kierroksia.
 
 | Yksikkö | Kirjoitusasu | Käyttäjät |
 | --- | --- | --- |
 | mikroaskel | paljas luku | `cost N`, `wait N` |
-| kierros | paljas luku | `timer`, taustakohtauksen aikajana, datan `duration` |
+| kierros | paljas luku | taustakohtauksen aikajana, datan `duration`, `STD.TIMER` |
 | esitysaika | `ms`, `s` | etualan ja `realtime`-kohtaukset |
 
 **Moottorin kentät.**
@@ -69,6 +69,17 @@ Mikä tahansa painallus nollaa ajan. Ajastin ei laukea komennon parametrikyselyn
 
 Logiikka voi vaihtaa pelaajan tekoälyn, joten samalla mekanismilla tehdään Ultima-tyylinen vuoron menetys, sekavuus, automaattinen tutkiminen tai katselutila.
 
+**Kiire: `hurry`.** Peli voi pitää kiirettä: maailma etenee, vaikka pelaaja ei toimi. Mekanismi on sama kuin `idle`-asetuksessa, mutta sen asettaa peli eikä pelaaja, ja se kuuluu pelin tilaan.
+
+- `hurry(400ms)` aloittaa kiireen. Kun moottori odottaa istuimen syötettä ja aika kuluu ilman painallusta, moottori ajaa `game`-lohkon `rest`-kentän komennon ([D 3.3](../dataformaatit/03-tiedostot-ja-include.md#33-aloitus)) pelaajan komentona. Uusi kutsu korvaa vanhan ajan, ja `calm()` lopettaa kiireen. Kiire ei lopu itsestään: ajastettu loppu syntyy, kun peli kutsuu `calm()` esimerkiksi `STD.TIMER_DONE`-käsittelijässä.
+- Ilman `rest`-kenttää `hurry` on käyttöhetken virhe, ja lataus varoittaa pelistä, joka kutsuu `hurry`-funktiota ilman sitä.
+- Pelaajan säännöt pätevät kuten `idle`-asetuksessa: hinta 0 on sallittu, ja epäonnistunut komento ei kuluta aikaa.
+- Kiire koskee koko peliä ja jokaista istuinta vuorollaan. Ajastin alkaa, kun moottori alkaa odottaa istuimen syötettä, ja vain vuorossa olevan istuimen painallus nollaa sen (luku [6.1.10](#6110-istuimet-ja-ryhmä)).
+- Ajastin seisoo samoissa tilanteissa kuin `idle`, ja lisäksi pausen, valikon, etualan kohtauksen, dialogin, inspectorin, breakpointin ja liittymisruudun aikana (luku [8](08-syote.md)).
+- Kun sekä pelaajan `idle` että pelin kiire ovat voimassa, lyhyempi aika ratkaisee. Pelaajan asetus `hurry` ([D 3.2](../dataformaatit/03-tiedostot-ja-include.md#32-pelaajan-oma-data)) pidentää kiireen aikaa tai poistaa sen.
+- Kentästä `game.hurry` voi lukea kiireen ajan millisekunteina, tai 0 ilman kiirettä. Kiire tallentuu (luku [5.2](05-aloitus-tallennus-ja-checkpointit.md)), ja sen ajama komento on syötelokin rivi kuten `idle`-komento (luku [4.4](04-satunnaisuus-ja-toistettavuus.md#44-syöteloki)).
+- Kiire ja kierroksia laskeva sytytyslanka antavat räjähdykselle reaaliaikaisen paineen: paikalleen jääminen ei pysäytä maailmaa, mutta pakomatka on tasan langan kierrokset kaikilla syöttölaitteilla.
+
 ### 6.1.3 Hinta ja nopeus
 
 Komennon hinta on mikroaskelia normaalinopeudella 10, ja nopeus skaalaa sen viiveeksi. Oletushinta on 120 eli yksi kierros, joten tavallinen olento toimii kerran kierroksessa.
@@ -102,18 +113,17 @@ Nopeus luetaan moottorin komponentin `movement` kentästä `speed` sillä hetkel
 
 ### 6.1.4 Mikroaskeleen vaiheet
 
-Jokainen mikroaskel ajetaan neljässä vaiheessa kiinteässä järjestyksessä. Vaiheet 1–3 ajetaan vain kierroksen rajalla, vaihe 4 jokaisessa mikroaskeleessa, jolla on herätyksiä.
+Jokainen mikroaskel ajetaan kolmessa vaiheessa kiinteässä järjestyksessä. Vaiheet 1 ja 2 ajetaan vain kierroksen rajalla, vaihe 3 jokaisessa mikroaskeleessa, jolla on herätyksiä.
 
-1. **Kierros** (vain rajalla, ei hetkellä 0). `game.turn` kasvaa, ja moottori lähettää tapahtuman `turn`. Jakelu menee aktiivisten karttojen ilmentymille luontijärjestyksessä ja tavalliseen tapaan niiden `modifies`-kokoelmien jäsenille. Lopuksi yleiset käsittelijät saavat tapahtuman kerran, ja niissä subjekti on `game`.
-2. **Ajastimet** (vain rajalla). Moottorin komponentin `timer` rivit, joiden aika on täynnä, lähettävät tapahtumansa. Järjestys on ilmentymien luontijärjestys ja ilmentymän sisällä rivijärjestys.
-3. **Taustakohtaukset** (vain rajalla). Pelin aikaa käyttävien taustakohtausten rivit, joiden aika on tämä kierros, ajetaan kohtausten aloitusjärjestyksessä ([RS 9.9](../roguescript/09-kohtaukset-ja-aikajanat.md#99-taustakohtaukset)).
-4. **Herätykset.** Tämän hetken herätykset ajetaan järjestysnumeron mukaan (luku [6.1.2](#612-toimijat-ja-ajoitin)). Herätyksiä ovat myös pelin ajan taustakohtausten tweenien askeleet ([RS 9.9](../roguescript/09-kohtaukset-ja-aikajanat.md#99-taustakohtaukset)). Saman hetken askeleet ajetaan ennen toimijoiden herätyksiä kohtausten aloitusjärjestyksessä. Herätys, joka ajoitetaan samaan hetkeen vaiheen aikana, esimerkiksi `control(e)`, ajetaan saman vaiheen lopussa.
+1. **Kierros** (vain rajalla, ei hetkellä 0). `game.turn` kasvaa, ja moottori lähettää tapahtuman `turn`. Jakelu menee aktiivisten karttojen ilmentymille luontijärjestyksessä ja tavalliseen tapaan niiden `modifies`-kokoelmien jäsenille. Lopuksi yleiset käsittelijät saavat tapahtuman kerran, ja niissä subjekti on `game`. Kierroksia laskevat ajastimet ovat `turn`-käsittelijöitä, kuten vakiokirjaston `STD.TIMER` (STD 3).
+2. **Taustakohtaukset** (vain rajalla). Pelin aikaa käyttävien taustakohtausten rivit, joiden aika on tämä kierros, ajetaan kohtausten aloitusjärjestyksessä ([RS 9.9](../roguescript/09-kohtaukset-ja-aikajanat.md#99-taustakohtaukset)).
+3. **Herätykset.** Tämän hetken herätykset ajetaan järjestysnumeron mukaan (luku [6.1.2](#612-toimijat-ja-ajoitin)). Herätyksiä ovat myös pelin ajan taustakohtausten tweenien askeleet ([RS 9.9](../roguescript/09-kohtaukset-ja-aikajanat.md#99-taustakohtaukset)). Saman hetken askeleet ajetaan ennen toimijoiden herätyksiä kohtausten aloitusjärjestyksessä. Herätys, joka ajoitetaan samaan hetkeen vaiheen aikana, esimerkiksi `control(e)`, ajetaan saman vaiheen lopussa.
 
-Kun vaihe 4 on tyhjä, moottori siirtyy seuraavaan ajoitettuun hetkeen, joka on lähin herätys tai kierroksen raja.
+Kun vaihe 3 on tyhjä, moottori siirtyy seuraavaan ajoitettuun hetkeen, joka on lähin herätys tai kierroksen raja.
 
 **Etualan kohtaukset.** Jonoon laitettu etualan kohtaus (`start`) alkaa heti, kun käynnissä oleva toiminto päättyy (luku [6.1.7](#617-toiminto)), eikä vasta mikroaskeleen lopussa. Pelin aika pysähtyy kohtauksen ajaksi, ja mikroaskel jatkuu siitä, mihin se jäi.
 
-**Tapahtumien parametrit.** `turn()` ei saa parametreja, koska kierros luetaan kentästä `game.turn`. `timer`-tapahtumien parametrit ovat ajastinrivin tapahtuman omat. Moottorin tapahtuma `wake` kuvataan luvussa [6.1.5](#615-vuoron-kulku).
+**Tapahtumien parametrit.** `turn()` ei saa parametreja, koska kierros luetaan kentästä `game.turn`. Moottorin tapahtuma `wake` kuvataan luvussa [6.1.5](#615-vuoron-kulku).
 
 ### 6.1.5 Vuoron kulku
 
@@ -144,7 +154,7 @@ command DIG(dir: dir) cost 60:
         tile(actor.at + dir, FLOOR, layer: GROUND)
 ```
 
-Normaalinopeudella DIG vie 5 × 120 + 60 = 660 mikroaskelta. Toimija ei saa välissä uusia vuoroja, mutta muut toimijat, ajastimet ja kierrokset etenevät normaalisti.
+Normaalinopeudella DIG vie 5 × 120 + 60 = 660 mikroaskelta. Toimija ei saa välissä uusia vuoroja, mutta muut toimijat ja kierrokset etenevät normaalisti.
 
 - **Jatko.** Jatkoherätys on tavallinen herätys jonossa (luku [6.1.2](#612-toimijat-ja-ajoitin)). Moottori lähettää toimijalle tapahtuman `wake` myös jatkossa, joten jokainen herätys on yksi `wake`. Sen jälkeen runko jatkuu `wait`-kutsun jälkeisestä kohdasta.
 - **Keskeytyminen.** Jos toimija tuhoutuu tai menettää toimijan aseman odotuksen aikana, komento hylätään. Kesken jääneet muutokset jäävät voimaan, kuten epäonnistumisessa.
@@ -207,7 +217,6 @@ Toiminto sisältää kaikki tapahtumat, jotka se lähettää (`emit` on synkroni
 | Toiminto | Alkaa | Päättyy |
 | --- | --- | --- |
 | kierros | vaihe 1 | kaikki `turn`-käsittelijät ajettu |
-| ajastin | yksi `timer`-rivi laukeaa | sen tapahtuman käsittelijät ajettu |
 | taustakohtauksen hetki | kohtauksen saman hetken rivit | rivit ajettu |
 | herätys | `wake` | komento päättyy tai kohtaa `wait N`, `wait scene`, `wait confirm` tai `open` |
 | tweenin askel | pelin ajan taustakohtauksen herätys | askeleen muutos ja sen tapahtumat ajettu |
@@ -228,13 +237,13 @@ Järjestyksen ansiosta käsittelijä voi siirtää pelaajan ja käynnistää koh
 
 ### 6.1.8 Aktiiviset kartat ja jäädytys
 
-Aika kulkee vain aktiivisella kartalla. Moninpelissä ja pelin antamalla lähialueella aktiivisia ovat kaikkien jäsenten karttojen lähialueet (luku [6.1.10](#6110-istuimet-ja-ryhmä)), ja atlaksessa pelaajan lehden koko lähialue (luku [6.10](#610-atlas)). Aktiivinen kartta on pelaajan kartta, ja jos pelaaja on kokoelmassa, sen ylimmän kantajan kartta. Jos pelaajaa ei ole, aktiivinen kartta on se, jolla pelaaja viimeksi oli, ja kamera jää sinne. Ilman pelaajaa alkanut peli käyttää aloituskarttaa (`game.start`). Muut kartat ovat jäädytettyjä: niiden toimijat eivät herää, ajastimet eivät etene eikä `turn` tavoita niiden ilmentymiä.
+Aika kulkee vain aktiivisella kartalla. Moninpelissä ja pelin antamalla lähialueella aktiivisia ovat kaikkien jäsenten karttojen lähialueet (luku [6.1.10](#6110-istuimet-ja-ryhmä)), ja atlaksessa pelaajan lehden koko lähialue (luku [6.10](#610-atlas)). Aktiivinen kartta on pelaajan kartta, ja jos pelaaja on kokoelmassa, sen ylimmän kantajan kartta. Jos pelaajaa ei ole, aktiivinen kartta on se, jolla pelaaja viimeksi oli, ja kamera jää sinne. Ilman pelaajaa alkanut peli käyttää aloituskarttaa (`game.start`). Muut kartat ovat jäädytettyjä: niiden toimijat eivät herää eikä `turn` tavoita niiden ilmentymiä.
 
 - **Kartan kello.** Jokaisella kartalla on oma kello, joka kulkee vain, kun kartta on aktiivinen: se on `game.time` vähennettynä ajalla, jonka kartta on ollut jäädytettynä. Kartan herätykset ovat sen kellon ajassa, joten jäädytetyn kartan herätykset odottavat sellaisinaan. Kello alkaa ensimmäisessä latauksessa arvosta game.time. Herätyksen hetki on aina sen kartan kellossa, jolla toimija on ajoitushetkellä.
 - **Sulatus.** Kun kartta tulee taas aktiiviseksi, sen kello jatkaa siitä, mihin se pysähtyi. Järjestysnumerot säilyvät, joten kartan sisäinen järjestys ei muutu. Hirviö, jolta puuttui 30 mikroaskelta vuoroon pelaajan lähtiessä, saa vuoronsa 30 mikroaskelta pelaajan paluun jälkeen.
-- **Ajastimet** laskevat vain aktiivisia kierroksia. Myrkky, jota on jäljellä 3 kierrosta, jatkaa samasta kohdasta paluun jälkeen.
+- **Ajastimet** laskevat vain aktiivisia kierroksia, koska ne ovat `turn`-käsittelijöitä. Myrkky, jota on jäljellä 3 kierrosta, jatkaa samasta kohdasta paluun jälkeen.
 - **Siirtyjä.** `travel` muuntaa entiteetin herätyksen kohdekartan kelloon niin, että jäljellä oleva odotus säilyy. Jäädytetylle kartalle siirtyvä olento ei siis myöhästy, kun kartta sulatetaan. Siirto tehdään toiminnon lopussa (luku [6.7](#67-siirtyminen-kartalta-toiselle)), joten komennon oma herätys on silloin jo jonossa ja muuntuu samalla tavalla. Siirtymä kuluttaa aikaa vain sen komennon hinnan verran, joka kutsui `travel`-funktiota.
-- **Kokoelmissa** olevat ilmentymät eivät ole kartalla. Ne saavat `turn`- ja ajastintapahtumia vain kantajan `modifies`-kokoelman kautta, kun kantaja on aktiivisella kartalla.
+- **Kokoelmissa** olevat ilmentymät eivät ole kartalla. Ne saavat `turn`-tapahtumia vain kantajan `modifies`-kokoelman kautta, kun kantaja on aktiivisella kartalla.
 - **Joukko lasketaan mikroaskeleen lopussa.** Aktiivisten karttojen joukko lasketaan uudelleen jokaisen mikroaskeleen lopussa, oli muutoksen syy mikä tahansa: `travel`, `control` toisella kartalla olevaan entiteettiin, pelaajan kuolema tai kartan lähialueen muutos (luku [6.1.10](#6110-istuimet-ja-ryhmä)). Joukosta poistuneet kartat jäädytetään, ja siihen tulleet sulatetaan.
 - **Taustakohtaukset.** `scope: map` päättyy jo pelaajan lähtiessä ([RS 9.9](../roguescript/09-kohtaukset-ja-aikajanat.md#99-taustakohtaukset)). Yleinen taustakohtaus kulkee kierrosten mukana kartasta riippumatta.
 

@@ -21,7 +21,7 @@ Peli ottaa koko STD:n mukaan rivillä `include lib/std.rlml`. Rivin kannattaa ol
 
 | Moduuli | Sisältö | Tarvitsee |
 | --- | --- | --- |
-| `lib/std/core.rlml` | `PLAYER`, `DEFAULT.PLAYER`, `SPAWN_PLAYER`, `SPAWN_MEMBER`, `JOIN_PLAYER`, `OPEN`, `SOLO`, `WITNESSED`, `SWITCH`, `SWITCH.PREV` | – |
+| `lib/std/core.rlml` | `PLAYER`, `DEFAULT.PLAYER`, `SPAWN_PLAYER`, `SPAWN_MEMBER`, `JOIN_PLAYER`, `OPEN`, `SOLO`, `WITNESSED`, `SWITCH`, `SWITCH.PREV`, `TIMER`, `TIMER_DONE` | – |
 | `lib/std/combat.rlml` | `HP`, `MELEE`, `DROPS`, `HIT`, `DIED`, `HURT`, `STRIKE`, `ATTACK`, vahinko ja kuolema sekä kaukoaseet (`RANGED`, `MARKSMANSHIP`, `EVASION`, `THROWN`, `MISSED`, `SHOOT`, `THROW`) | core |
 | `lib/std/move.rlml` | `CAN_STEP`, `LEASHED`, `BLOCKER`, `DO_STEP`, `MOVE`, `STEP`, suuntakomennot, `WAIT`, `BUMP` | relations, combat, sound |
 | `lib/std/relations.rlml` | `ALIGNMENT`, `FACTION`, `BONDS`, `STANCE`, `FACTIONS`, `GROUP.PLAYER`, `ATTITUDE`, `BEFRIEND` | – |

@@ -68,6 +68,25 @@ Jokaisen vaiheen jälkeen:
 
 ### 0. Speksi
 
+Tehty 2.12.2026 haarassa `claude/ajastimet-0`:
+- **Moottorin `timer` poistettiin** kohdista M 3, M 6.1.1, M 6.1.4, M 6.1.7, M 6.1.8, M 9, M 11, D 5, RS 9 ja RS 13.
+  - Mikroaskeleella on nyt kolme vaihetta: kierros, taustakohtaukset ja herätykset.
+  - Avoin kysymys ajastimen tarkkuudesta poistui.
+- **`STD.TIMER` ja `STD.TIMER_DONE`** kirjattiin lukuihin STD 3 ja STD 4 sekä vakiokirjaston moduulitaulukkoon (STD 1). Komponentin koodi on luvussa 3.
+- **Kiire:**
+  - M 6.1.2: säännöt kuten `idle`, `rest`-komento, lyhyempi aika ratkaisee, ei lopu itsestään
+  - M 9.3: kutsut `hurry` ja `calm`
+  - M 8: ajastin seisoo valikon aikana
+  - M 4.4: lokin rivi
+  - M 5.2: tallennus. Kiireen aika tallentuu, mutta ajastimen kulunut aika ei, joten ladattu peli aloittaa odotuksen alusta.
+  - D 3.3: kenttä `game.hurry`
+  - D 3.2: pelaajan asetus `hurry KERROIN|off`.
+- **Muutoslokit:** moottori, datamuodot, RogueScript ja vakiokirjasto.
+
+Koodia ei muutettu. `rs/check.rs` tuntee yhä `timer`-komponentin, ja ajo antaa siitä virheen, kunnes vaihe 1 poistaa ne.
+
+Alla on alkuperäinen tehtävälista.
+
 - Moottorin `timer` pois ja `STD.TIMER` vakiokirjastoon (STD), muutoslokeineen.
 - Kiire:
   - kutsut `hurry` ja `calm` (RS 6, M 9.3) ja kenttä `game.hurry` (D 3.3)

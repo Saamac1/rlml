@@ -32,7 +32,7 @@ Toistettavuus vaatii, että satunnaisuuden lisäksi kaikki järjestys on määr�
 - **Joukot:** entiteetit luontijärjestyksessä, ruudut lukujärjestyksessä (ylhäältä alas, vasemmalta oikealle). Poikkeus ovat istuinten jäsenet `players` ja `members(n)`, jotka ovat istuinnumeron ja jäseneksi tulon järjestyksessä (luku [6.1.10](06-ajo.md#6110-istuimet-ja-ryhmä)). Listat säilyttävät oman järjestyksensä ([RS 2.6](../roguescript/02-yleinen-syntaksi.md#26-tyypit)).
 - **Käsittelijät:** prioriteetti, sitten latausjärjestys; kun sama käsittelijä osuu useaan kohteeseen, subjekti tulee ennen `modifies`-jäseniä ja jäsenet luontijärjestyksessä (luku [6.2](06-ajo.md#62-tapahtumat), [RS 4](../roguescript/04-tapahtumat-ja-kasittelijat.md)).
 - **Herätykset:** hetki, sitten järjestysnumero (luku [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin)).
-- **Mikroaskeleen vaiheet:** kierros, ajastimet, taustakohtaukset ja herätykset kiinteässä järjestyksessä (luku [6.1.4](06-ajo.md#614-mikroaskeleen-vaiheet)).
+- **Mikroaskeleen vaiheet:** kierros, taustakohtaukset ja herätykset kiinteässä järjestyksessä (luku [6.1.4](06-ajo.md#614-mikroaskeleen-vaiheet)).
 - **Toiminnon loppu:** siirrot, `rollback`, `checkpoint`, `delete_save`, `autosave` ja profiili sekä etualan kohtaukset kiinteässä järjestyksessä (luku [6.1.7](06-ajo.md#617-toiminto)).
 - **Elinkaari:** kokoelman jäsenten `created` ennen kantajan omaa, kantajan `removed` ennen jäsenten omia (luvut [3.2](03-pelin-tila.md#32-ilmentymän-syntyminen) ja [9.5](09-moottorin-funktiot-ja-tapahtumat.md#95-ilmentymän-elinkaari-ja-komponentit)).
 - **Aikajanat:** rivit ajan mukaan, saman ajan rivit kirjoitusjärjestyksessä ([RS 9.1](../roguescript/09-kohtaukset-ja-aikajanat.md#91-rivi)).
@@ -64,6 +64,7 @@ Syöteloki kirjaa pelikerran syötteet siinä järjestyksessä kuin moottori aja
 | --- | --- |
 | pelaajan komento | komento täytettyine argumentteineen, myös parametrikyselyn vastaukset, `count`-lähteen luku ([RS 7.1](../roguescript/07-komennot-ja-tekoaly.md#71-komennot)) ja verbivalikon klikkaukset (luku [8.1](08-syote.md#81-hiiri)); näppäimiä, klikkauksia ja kyselyn vaiheita ei kirjata |
 | `idle`-ajastimen laukeaminen | ajettu komento kuten pelaajan komento; `idle` on pelaajan asetus eikä pelin dataa ([D 3.2](../dataformaatit/03-tiedostot-ja-include.md#32-pelaajan-oma-data)), joten toisto ei laske komentoa uudelleen (luku [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin)) |
+| kiireen (`hurry`) laukeaminen | ajettu `rest`-komento kuten pelaajan komento; kiireen aika on tilaa, mutta seinäkello ei ole, joten toisto ei laske komentoa uudelleen (luku [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin)) |
 | klikkausmatka | `travel_to` kohderuutuineen, koska osoitin ei kuulu tilaan; toisto laskee askeleet uudelleen (luku [8.1](08-syote.md#81-hiiri)) |
 | seuraaminen | `follow` kohteineen, myös `leader`-kyselyn antama kohde, ja jokainen seuraajan vuoro rivinä `follow.step`, jonka toisto laskee uudelleen; matkan askeleet ovat samoin rivejä |
 | matkan tai seuraamisen katkaisu | `stop`; painallus, joka katkaisee, ja vanhentuneen ennakkokäskyn peruutus kirjataan näin, koska talteen otettu näkökenttä ei kuulu tilaan |

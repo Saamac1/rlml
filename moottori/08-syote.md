@@ -39,7 +39,7 @@
 **Aina kuunneltava konteksti.** `keys ALWAYS` ja `pad ALWAYS` ([D 11.3](../dataformaatit/11-kayttoliittyman-data.md#113-näppäimet-hiiri-ja-gamepad)) ovat voimassa kaikissa muissa konteksteissa ja myös silloin, kun peli etenee ilman pelaajan vuoroa. Ne voittavat muut kontekstit. Tyypillisesti niihin sidotaan taukovalikko: `- open PAUSE esc` ja `- open PAUSE select`.
 
 - Sama sidonta sulkee avoimen valikon, joten tauko toimii vaihtokytkimenä. `final`-valikkoa se ei sulje (luku [7.5](07-esitys.md#75-valikot)).
-- Valikko avautuu heti, jos moottori odottaa syötettä, ja muuten seuraavalla toimintojen rajalla. Pelin aika ja reaaliaikaiset taustakohtaukset pysähtyvät valikon ajaksi.
+- Valikko avautuu heti, jos moottori odottaa syötettä, ja muuten seuraavalla toimintojen rajalla. Pelin aika, reaaliaikaiset taustakohtaukset ja kiireen ajastin (`hurry`, luku [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin)) pysähtyvät valikon ajaksi.
 - Kohtauksen aikana valikko avautuu kohtauksen päälle. `save` on silloin estetty, mutta `quit` toimii.
 
 **Moottorin toiminnot:**

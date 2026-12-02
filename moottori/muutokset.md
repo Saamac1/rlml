@@ -4,6 +4,16 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 2.12.2026 (ajastimet ja kiire):**
+- Moottorin komponentti `timer` poistettiin. Se oli kuvattu vain puoliksi, eikä ajo tukenut sitä. Kierroksia laskeva ajastin on vakiokirjaston `STD.TIMER`.
+- Mikroaskeleella on nyt kolme vaihetta: kierros, taustakohtaukset ja herätykset (luku [6.1.4](06-ajo.md#614-mikroaskeleen-vaiheet)). Ajastimen tarkkuus ei ole enää avoin kysymys.
+- Uutena kiire: `hurry(AIKA)` ja `calm()` (luvut [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin) ja [9.3](09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot)).
+  - Istuimelle, joka ei toimi ajassa, ajetaan `rest`-komento.
+  - Mekanismi on sama kuin `idle`-asetuksessa, mutta kiireen asettaa peli, ja se tallentuu.
+  - Ajettu komento on syötelokin rivi (luku [4.4](04-satunnaisuus-ja-toistettavuus.md#44-syöteloki)).
+  - Ajastin seisoo valikon, kohtauksen, inspectorin ja breakpointin aikana.
+  - Reaaliaikaista lähtölaskentaa ei tehty.
+
 **Muutokset 1.12.2026 (aktiiviset kartat ja lähialue):**
 - Aktiivisia ovat jäsenten karttojen lähialueet. Lähialue on kartta itse ja kartat, jotka `game`-lohkon `neighbors`-kysely antaa, ja laajennus on yksi askel (luku [6.1.10](06-ajo.md#6110-istuimet-ja-ryhmä)).
 - Joukko lasketaan uudelleen jokaisen mikroaskeleen lopussa, oli syy mikä tahansa, ja muutokset jäädytetään tai sulatetaan (luku [6.1.8](06-ajo.md#618-aktiiviset-kartat-ja-jäädytys)).

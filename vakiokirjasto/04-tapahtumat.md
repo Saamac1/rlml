@@ -12,6 +12,7 @@ STD:n tapahtumat tulkitsevat moottorin muutoksia pelin säännöillä (RogueScri
 | `ADJACENT(who, other)`, `APART(who, other)` | vierekkäisyyden käsittelijät | kaksi entiteettiä tuli viereen tai erkani (RogueScript, luku [4.2](../roguescript/04-tapahtumat-ja-kasittelijat.md#42-vakiokirjaston-tapahtumat)) |
 | `PICKED_UP(who, item)` | `PICK_UP` | esine siirtyi maasta reppuun |
 | `DROPPED(who, item)` | `DROP` | esine siirtyi repusta maahan |
+| `TIMER_DONE(e)` | `TIMER` | ajastimen laskuri tuli nollaan; `every`-ajastin jatkaa, muuten komponentti on jo poistettu |
 
 Lisäksi `MISSED(target, attacker)` lähetetään, kun ammus menee kohteen ohi (luku [5.1](05-komennot.md#51-kaukoaseet)). Funktiot, joilla logiikka laukaisee samat säännöt:
 

@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 2.12.2026 (ajastimet ja kiire):** moottorin komponentti `timer` poistettiin luvusta [5](05-komponentit-ja-entiteetit.md), ja tilalle tuli vakiokirjaston `STD.TIMER`. `game`-lohkon moottorin kentät saivat kentän `hurry`, ja pelaajan asetuksiin tuli `hurry KERROIN|off` (luvut [3.2](03-tiedostot-ja-include.md#32-pelaajan-oma-data) ja [3.3](03-tiedostot-ja-include.md#33-aloitus)).
+
 **Muutokset 1.12.2026 (lähialue):** `game`-lohkon kenttä `neighbors KYSELY` antaa kartat, jotka ovat aktiivisia yhdessä kartan kanssa (luku [3.3](03-tiedostot-ja-include.md#33-aloitus)). Kysely ilman kyselyä tai väärällä muodolla on latausvirhe.
 
 **Muutokset 27.11.2026 (modin yhdistäminen):** luku [3.6](03-tiedostot-ja-include.md#36-kehitysmodit-dev) kertoo, miten `rlml mod merge` kirjoittaa modin `patch`-rivit pelin määrittelyihin pistekorjauksina, vie loput include-tiedostona ja näyttää muutokset diffinä ennen kirjoitusta.

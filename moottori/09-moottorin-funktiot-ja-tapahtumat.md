@@ -10,7 +10,7 @@ Kaikki moottorin nimet ovat pieniä.
 
 | Laji | Nimet |
 | --- | --- |
-| komponentit | `render`, `movement`, `ai`, `sight`, `light`, `facing`, `timer`, `interior`, `shape`, `label`, `wire`, `blocks`, `hearing`, `sound`, `name`, `revealed`, `seat` |
+| komponentit | `render`, `movement`, `ai`, `sight`, `light`, `facing`, `interior`, `shape`, `label`, `wire`, `blocks`, `hearing`, `sound`, `name`, `revealed`, `seat` |
 | tapahtumat | `begin`, `turn`, `wake`, `created`, `removed`, `enter`, `leave`, `arrive`, `depart`, `hear`, `join`, `part` |
 | toiminnot | `save`, `quit`, `pass`, `repeat`, `help`, `confirm`, `back`, `close`, `resume`, `skip`, `restart`, `rewind`, `new_game`, `load_game`, `exit`, `next`, `prev`, `cursor.<suunta>`, `toggle`, `travel_to`, `look`, `cursor`, `follow`, `verbs`, `focus`, `join`, `leave_seat`; toiminto `follow` on eri nimi kuin kameran funktio `follow(camera, e)`, koska toiminnot esiintyvät vain sidonnoissa ja valikon kohdissa |
 | hiiren nimet | `click`, `rclick`, `mclick`, `wheel.up`, `wheel.down` (luku [8.1](08-syote.md#81-hiiri)) |
@@ -80,6 +80,8 @@ Lyhenteet: *alue* on `area`, ja sen paikalla käyvät myös `pos`, kartalla olev
 | `tag(a: area, n: name)` | `area` | muuttaa | nimeää joukon kaikki ruudut ([RS 6.4](../roguescript/06-ruudut-ja-paikkahaku.md#64-siirtyminen-kartalta-toiselle)) |
 | `entities(in: area = tiles())` | `collection` | kysely | luontijärjestyksessä |
 | `control(e: entity, seat: number = none)` | `entity` | muuttaa | tekee `e`:stä pelaajan; herätys luvun [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin) mukaan; `seat:` tekee `e`:stä istuimen jäsenen ja ohjattavan, ja istuimen on oltava liitetty (luku [6.1.10](06-ajo.md#6110-istuimet-ja-ryhmä)) |
+| `hurry(t: number)` | `none` | muuttaa | aloittaa kiireen: istuimelle, joka ei toimi ajassa `t` (`400ms`, `1s`), ajetaan `game`-lohkon `rest`-komento; uusi kutsu korvaa ajan; ilman `rest`-kenttää käyttöhetken virhe (luku [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin)) |
+| `calm()` | `none` | muuttaa | lopettaa kiireen (luku [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin)) |
 | `travel(e: entity, map: name, at: name = START, align: bool = false)` | `entity` | muuttaa | lähettää `leave`, `depart` ja `arrive` (luku [6.7](06-ajo.md#67-siirtyminen-kartalta-toiselle)); saapumisruutu arvotaan, ellei `align`; nykyinen kartta sallittu; puuttuva nimiö on virhe; siirto tehdään toiminnon lopussa ennen etualan kohtauksia (luku [6.1.7](06-ajo.md#617-toiminto)) |
 
 **Ruutujoukot** (kaikki kyselyjä)
@@ -234,7 +236,7 @@ Sama nimi on myös kahdessa lajissa: `at` (funktio, nimetty parametri ja `game`-
 
 **`remove(e, KOMP)`** poistaa komponentin kenttineen ja käsittelijöineen. Tapahtumaa ei lähetetä. Puuttuvan komponentin poisto ei tee mitään.
 
-- Moottorin komponentin poistolla on vaikutus: `ai` poistaa herätyksen, ellei `e` ole pelaaja tai istuimen jäsen; `seat` irrottaa jäsenen istuimeltaan, ja herätys poistuu, ellei sillä ole `ai`-komponenttia; `timer` poistaa ajastimet; `render`, `sight` ja `light` lakkaavat piirtämästä, näkemästä ja valaisemasta; `revealed` lopettaa piirron näkökentän ulkopuolella.
+- Moottorin komponentin poistolla on vaikutus: `ai` poistaa herätyksen, ellei `e` ole pelaaja tai istuimen jäsen; `seat` irrottaa jäsenen istuimeltaan, ja herätys poistuu, ellei sillä ole `ai`-komponenttia; `render`, `sight` ja `light` lakkaavat piirtämästä, näkemästä ja valaisemasta; `revealed` lopettaa piirron näkökentän ulkopuolella.
 - Jos komponentin kentässä on kokoelma, sen jäsenet tuhotaan kuten `destroy`-kutsussa.
 
 **`add(e, KOMP(…))`** lisää komponentin. Moottori luo sen samoin kuin syntymässä (luku [3.2](03-pelin-tila.md#32-ilmentymän-syntyminen), askeleet 2–5): argumentit ovat ylikirjoitukset, puuttuvat kentät saavat oletusarvon, nopat heitetään ja kokoelmat täytetään.
