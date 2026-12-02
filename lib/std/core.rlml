@@ -73,3 +73,24 @@ command SWITCH() cost 0:
 command SWITCH.PREV() cost 0:
     return SWITCH_BY(-1)
 ```
+
+## Ajastin
+
+> Kierroksia laskeva ajastin (STD 3). Moottorilla ei ole omaa
+> ajastinkomponenttia: ajastin on `turn`-käsittelijä, joten se noudattaa
+> jäädytystä ja aktiivisia karttoja kuten `turn`.
+
+```roguescript
+event TIMER_DONE(e: entity)
+
+component TIMER(left: number, every: number = 0):
+    on turn():
+        self.TIMER.left -= 1
+        if self.TIMER.left > 0:
+            return
+        if self.TIMER.every > 0:
+            self.TIMER.left = self.TIMER.every
+        else:
+            remove(self, TIMER)
+        emit TIMER_DONE(self)
+```

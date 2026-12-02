@@ -76,8 +76,8 @@ const TYPES: &[&str] = &[
     "handle",
 ];
 
-/// Engine components and their fields (D 5.3, D 12.3, M 9.1). `blocks` and
-/// `timer` have their own row forms.
+/// Engine components and their fields (D 5.3, D 12.3, M 9.1). `blocks`
+/// has its own row form.
 pub fn engine_component(name: &str) -> Option<Vec<Field>> {
     let f = Field::new;
     Some(match name {
@@ -109,7 +109,7 @@ pub fn engine_component(name: &str) -> Option<Vec<Field>> {
         "seat" => vec![f("n", "number", None)],
         // a source of a continuous sound: `- sound SOUND.MUSIC_BOX` (D 12.3)
         "sound" => vec![f("kind", "name", None)],
-        "blocks" | "timer" => vec![],
+        "blocks" => vec![],
         _ => return None,
     })
 }
@@ -265,15 +265,17 @@ impl Values<'_> {
         let comp = item.key();
         let args = &item.tokens[1..];
         if names::is_vocabulary(comp) {
+            // the engine's timer went: a timer counting rounds is STD's (STD 3)
+            if comp == "timer" {
+                return Err(
+                    "`timer` is no engine component: a timer counting rounds is `STD.TIMER left N` (STD 3)"
+                        .into(),
+                );
+            }
             let fields = engine_component(comp)
                 .ok_or_else(|| format!("unknown engine component `{comp}`"))?;
             return match comp {
                 "blocks" => self.blocks(args).map(|_| Row {
-                    component: comp.into(),
-                    values: vec![],
-                    given: 0,
-                }),
-                "timer" => Ok(Row {
                     component: comp.into(),
                     values: vec![],
                     given: 0,

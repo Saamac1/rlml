@@ -1,8 +1,8 @@
 //! Background scenes (RS 9.9): timelines beside the turns.
 //!
 //! A `background` scene runs on the game's clock in rounds: its rows run
-//! at round boundaries after the round's events (M 6.1.4 phase 3), and its
-//! tweens' steps are wakes between the actors' (phase 4), each a cell at
+//! at round boundaries after the round's events (M 6.1.4 phase 2), and its
+//! tweens' steps are wakes between the actors' (phase 3), each a cell at
 //! its microstep. Every moment of a scene is an action (M 6.1.7). The
 //! scene is state: its handle, call, `scope`, `bind` and how far its
 //! timeline has run go into a save, and its rows follow again from the
@@ -157,7 +157,7 @@ impl<'m> Runner<'m> {
     }
 
     /// The next game-time tween step of a background scene: its moment and
-    /// the scene's handle (M 6.1.4 phase 4).
+    /// the scene's handle (M 6.1.4 phase 3).
     pub(crate) fn next_background_step(&self) -> Option<(i64, u64)> {
         self.w
             .s

@@ -97,6 +97,23 @@ Alla on alkuperäinen tehtävälista.
 
 ### 1. Kierrosajastin vakiokirjastoon
 
+Tehty 2.12.2026 haarassa `claude/ajastimet-1`:
+- **Vakiokirjasto.** `lib/std/core.rlml` sai komponentin `TIMER(left, every)` ja tapahtuman `TIMER_DONE(e)` speksin (STD 3) koodina.
+- **Moottori.**
+  - `timer` poistui moottorin komponenteista (`fields.rs`, `rs/check.rs`).
+  - Ajon virhe "timers are not supported yet" poistui (`run.rs`).
+  - Vaiheiden numerot koodin kommenteissa vastaavat kolmea vaihetta.
+- **Lataus.** `- timer` entiteetin rivillä on latausvirhe: "`timer` is no engine component: a timer counting rounds is `STD.TIMER left N` (STD 3)".
+- **Testit** (`crates/rlml-core/tests/std_timer.rs`):
+  - kertalaukeava ajastin laukeaa kierroksella 3 ja poistuu
+  - toistuva (`every 2`) laukeaa joka toinen kierros ja jää
+  - jäädytetyn kartan ajastin seisoo
+  - vanha `- timer` -rivi on latausvirhe.
+
+Golden-transkriptit ja Aaltolan läpipeluut eivät muuttuneet.
+
+Alla on alkuperäinen tehtävälista.
+
 - `STD.TIMER` ja `STD.TIMER_DONE`.
 - Ajon `timer`-virhe poistuu, ja `- timer` on latausvirhe.
 - Testi: ajastin laukeaa, toistuu (`every`) ja seisoo jäädytetyllä kartalla.

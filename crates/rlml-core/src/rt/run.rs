@@ -246,7 +246,7 @@ impl<'m> Runner<'m> {
             if maps.is_empty() {
                 return Ok(Status::NoPlayer { rounds: 0 });
             }
-            // phase 4: background tweens' steps are wakes too; they go first
+            // phase 3: background tweens' steps are wakes too; they go first
             // at their moment (M 6.1.4)
             if let Some((at, h)) = self.next_background_step()
                 && at <= self.w.s.game.time
@@ -255,7 +255,7 @@ impl<'m> Runner<'m> {
                 seen(&mut self.w);
                 continue;
             }
-            // phase 4: the wakes of this moment, by sequence number
+            // phase 3: the wakes of this moment, by sequence number
             if let Some((wake, at)) = self.w.s.next_wake_in(&maps)
                 && at <= self.w.s.game.time
             {
@@ -402,17 +402,6 @@ impl<'m> Runner<'m> {
         };
         // every active map's instances, in the maps' load order (M 6.1.10)
         let maps = self.scheduled_maps();
-        for &map in &maps {
-            if self
-                .w
-                .s
-                .entities_on(map)
-                .iter()
-                .any(|&e| self.w.s.get(e).has("timer"))
-            {
-                return Err("timers are not supported yet (M 6.1.4 phase 2)".into());
-            }
-        }
         let mut env = engine_env("turn");
         for &map in &maps {
             env.map = Some(map);
@@ -425,7 +414,7 @@ impl<'m> Runner<'m> {
         env.map = Some(area);
         self.w.emit_to("turn", vec![], &env, Scope::General)?;
         self.end_action()?;
-        // phase 3: the background scenes' rows of this round (M 6.1.4)
+        // phase 2: the background scenes' rows of this round (M 6.1.4)
         self.background_round()
     }
 
