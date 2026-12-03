@@ -165,6 +165,20 @@ Alla on alkuperäinen tehtävälista.
 
 ### 4. Toteutustesti: Kapteeni Aaltola
 
+Tehty 3.12.2026 Kapteeni Aaltolan haarassa `claude/kiire`. Moottoriin ei tarvittu muutoksia.
+- **Muutokset peliin.**
+  - `game`-lohko sai rivin `- rest STD.WAIT`.
+  - Röykkiön viereen laskettu ja sytytetty tynnyri kutsuu `hurry(500ms)`.
+  - Räjähdys kutsuu `calm()`, kun kartalla ei enää pala tynnyreitä.
+  - Sytytyslanka pysyy pelin omana `FUSE`-komponenttina, ja tykin sydän ilman kiirettä.
+- **Läpipeluut.** Kaikki menevät läpi ennallaan, myös `kuoppa-ja-paineaalto`, koska `rlml run` ajaa näppäimet vuoroina.
+- **Kokeiltu sovelluksessa** väliaikaisella testillä, jota ei commitoitu, koska Aaltola on eri repossa. Läpipeluun näppäimet sytytykseen asti, ja sen jälkeen 8 sekuntia ilman painallusta:
+  - Kiire ajoi lepovuorot.
+  - Räjähdys tuli 9 kierroksen päästä, ja paikalleen jäänyt kapteeni lensi paineaallossa.
+  - Kiire loppui räjähdykseen.
+
+Alla on alkuperäinen tehtävälista.
+
 - Räjähdystynnyrin sytytys kutsuu `hurry(500ms)`, ja räjähdys kutsuu `calm()`.
 - Sytytyslanka pysyy kierroksina (`FUSE`) tai siirtyy komponenttiin `STD.TIMER`.
 - `game`-lohko saa rivin `- rest STD.WAIT`.
