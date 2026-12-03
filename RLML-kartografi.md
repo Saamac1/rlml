@@ -364,6 +364,17 @@ Vaiheella on kaksi osaa. Osa 3a ei riipu generoinnista, joten sen voi tehdä het
 
 ### 8a. `rlml mapeditor` ja tekstieditori (RLML)
 
+**Tehty 3.12.2026.**
+- `crates/rlml/src/mapeditor.rs`:
+  - editorin valinta (`--editor` > `RLML_MAPEDITOR` > `kartografi`; `text` on `$VISUAL`, `$EDITOR` tai `vi`)
+  - komennon jako sanoiksi kuten shell
+  - karttaluettelo ilman KARTTA-argumenttia
+  - tekstieditorin kierros: väliaikainen tiedosto, tarkistus koko pelin kanssa muistissa, kysymys `e`/`d`/`s` päätteessä, ja ilman päätettä hylkäys niin, että tiedosto säilyy
+  - kirjoitus vain, jos tiedosto ei muuttunut editoinnin aikana.
+- Generoitu kartta neuvoo generaattoriin. `kartografi` ja `kartografi-term` kertovat vaiheensa ja neuvovat `--editor text`.
+- **Testit:** `crates/rlml/tests/mapeditor.rs` (editorina skripti: yksi rivi muuttuu, rikkinäinen kartta hylätään, muuttamaton ei kirjoita, nimi säilyy, oletus, tuntematon kartta) ja valinnan ja jaon yksikkötestit. Kokeiltu myös Kapteeni Aaltolalla (luettelo ja muuttamaton kartta).
+- **Ohje:** `KEHITYSTYOKALUT.md`.
+
 - **Alikomento:** `rlml mapeditor PROJEKTI [KARTTA] [--editor EDITORI]`. Editori valitaan K11:n mukaan. Editorit `kartografi` ja `kartografi-term` antavat siihen asti virheen, joka kertoo vaiheen ja neuvoo `--editor text`.
 - **Tekstieditori** (K11):
   - Väliaikainen tiedosto tehdään käyttäjän väliaikaishakemistoon.

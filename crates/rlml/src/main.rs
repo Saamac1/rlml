@@ -8,6 +8,8 @@ use std::process::ExitCode;
 use rlml_core::load::{Files, Root};
 use rlml_core::model::Kind;
 
+mod mapeditor;
+
 struct DiskFiles {
     game: PathBuf,
     engine: Option<PathBuf>,
@@ -142,6 +144,7 @@ const USAGE: &str = "usage: rlml check GAME [--lib DIR]
        rlml bench GAME [--seed N] [--keys \"KEY …\" | --keys-file FILE] [--repeat N] [--lib DIR]
        rlml mod export GAME NAME [--dry-run] [--lib DIR]
        rlml mod merge GAME NAME [--dry-run] [--yes] [--lib DIR]
+       rlml mapeditor GAME [MAP] [--editor EDITOR] [--lib DIR]
 
 check loads the game and reports load errors and warnings (M 2).
 run plays a new game without a screen: each key is one player's turn,
@@ -189,6 +192,16 @@ follows the block's last. What cannot be merged so (new definitions,
 RogueScript, rows of the engine's library) is exported as export does.
 The game is loaded with the mod and as merged first; the diff is shown
 and written only when answered y, or with --yes.
+mapeditor edits the game's maps (RLML-kartografi.md K11). The editor is
+--editor, then the RLML_MAPEDITOR environment variable, then kartografi.
+text is $VISUAL, $EDITOR or vi, and any other word is a command, such as
+nano or \"code --wait\". A text editor edits one map: its block (header,
+drawing and the map's sections) opens as a temporary file, and when the
+editor closes, the block is checked with the whole game and written in
+place of the old one; the rest of the file stays as it was. A map with
+errors asks to edit again, discard or save anyway; without a terminal it
+is discarded and kept in the temporary file. Without MAP the maps are
+listed to choose from. kartografi and kartografi-term come later.
 bench plays the keys as run does, --repeat times, without drawing, and
 prints how long loading and playing took. Built with `--features
 stats`, it also prints the interpreter's counters: statements, body
@@ -220,7 +233,20 @@ fn main() -> ExitCode {
     let mut mod_name: Option<String> = None;
     let mut dry_run = false;
     let mut yes = false;
-    if !["check", "run", "play", "replay", "bench", "inspect", "mod"].contains(&command.as_str()) {
+    let mut editor: Option<String> = None;
+    let mut map_name: Option<String> = None;
+    if ![
+        "check",
+        "run",
+        "play",
+        "replay",
+        "bench",
+        "inspect",
+        "mod",
+        "mapeditor",
+    ]
+    .contains(&command.as_str())
+    {
         eprintln!("{USAGE}");
         return ExitCode::from(2);
     }
@@ -293,6 +319,17 @@ fn main() -> ExitCode {
                 breaks.push(args[i + 1].clone());
                 i += 1;
             }
+            "--editor" if command == "mapeditor" && i + 1 < args.len() => {
+                editor = Some(args[i + 1].clone());
+                i += 1;
+            }
+            a if command == "mapeditor"
+                && game.is_some()
+                && map_name.is_none()
+                && !a.starts_with('-') =>
+            {
+                map_name = Some(a.to_string())
+            }
             "--dry-run" if command == "mod" => dry_run = true,
             "--yes" if command == "mod" => yes = true,
             a if command == "mod" && sub.is_none() && !a.starts_with('-') => {
@@ -357,6 +394,17 @@ fn main() -> ExitCode {
         engine,
         user: None,
     };
+    if command == "mapeditor" {
+        let chosen = match mapeditor::choose(editor.as_deref(), |k| std::env::var(k).ok()) {
+            Ok(e) => e,
+            Err(e) => {
+                eprintln!("{e}");
+                return ExitCode::from(2);
+            }
+        };
+        let root = files.game.clone();
+        return mapeditor::run(&files, &root, &main, map_name.as_deref(), chosen);
+    }
     if command == "mod" {
         let Some(name) = mod_name else {
             eprintln!("{USAGE}");

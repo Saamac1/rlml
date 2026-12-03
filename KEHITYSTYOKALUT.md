@@ -228,9 +228,9 @@ break <engine>/lib/std/move.rlml:59 in STD.MOVE (depth 1): dir = east, self = en
 
 `rlml run` kiinnittää breakpointit vasta ensimmäisestä näppäimestä. Siksi `begin`-käsittelijät ajetaan ennen sitä pysähtymättä.
 
-## Karttaeditorit (suunnitteilla)
+## Karttaeditorit
 
-> Tämä luku kuvaa tulevat komennot. Mitään niistä ei ole vielä tehty, ja järjestys on suunnitelmassa [RLML-kartografi.md](RLML-kartografi.md).
+> Tekstieditori toimii jo. Kartografi selaimessa ja terminaalissa sekä `rlml gen` ovat tulossa, ja niiden järjestys on suunnitelmassa [RLML-kartografi.md](RLML-kartografi.md).
 
 Projektin karttoja muokataan komennolla:
 
@@ -242,17 +242,22 @@ Editori valitaan valitsimella `--editor`, sitten ympäristömuuttujalla `RLML_MA
 
 | Editori | Mitä avautuu |
 | --- | --- |
-| `kartografi` | Kartografi selaimessa paikallisen palvelimen kautta: kartat, generaattorit nuppeineen, tulostettavat kartat |
-| `kartografi-term` | Kartografi terminaalissa: karttaeditori ja generaattorit ilman tulostusta |
+| `kartografi` | Kartografi selaimessa paikallisen palvelimen kautta: kartat, generaattorit nuppeineen, tulostettavat kartat (tulossa) |
+| `kartografi-term` | Kartografi terminaalissa: karttaeditori ja generaattorit ilman tulostusta (tulossa) |
 | `text` | `$VISUAL`, `$EDITOR` tai `vi` yhdelle kartalle |
 | muu sana | komento kuten `text`, esimerkiksi `--editor nano` |
 
 **Tekstieditori** toimii kuten `git commit`:
 1. Kartan lohko (otsikko, piirros ja kartan osiot) avataan väliaikaisena tiedostona.
 2. Kun editori suljetaan, kartta tarkistetaan koko pelin kanssa ja kirjoitetaan takaisin vain kartan omille riveille.
-3. Virheellisestä kartasta komento kysyy: muokkaa uudelleen, hylkää vai tallenna silti.
+3. Virheellisestä kartasta komento kysyy: muokkaa uudelleen (`e`), hylkää (`d`) vai tallenna silti (`s`). Ilman päätettä kartta hylätään, ja muokattu lohko jää väliaikaiseen tiedostoon, jonka polku tulostetaan.
 
-Muu tiedosto, kuten RogueScript ja muut kartat, ei muutu. Generoitua karttaa voi kokeilla komennolla `rlml gen PELI KARTTA [--seed S] [--set nuppi=arvo] [--show muuttuja]`.
+```
+$ rlml mapeditor ~/pelit/aaltola DECK --editor nano
+maps/laiva.rlml: wrote map DECK (lines 8-70)
+```
+
+Ilman karttaa komento listaa kartat numeroineen ja kysyy numeron. Generoitua karttaa ei voi muokata tekstinä: komento neuvoo muokkaamaan sen generaattoria. Muu tiedosto, kuten RogueScript ja muut kartat, ei muutu. Uudessa lohkossa on oltava sama kartta samalla nimellä. Jos tiedosto muuttui editoinnin aikana, mitään ei kirjoiteta. Generoitua karttaa voi kokeilla komennolla `rlml gen PELI KARTTA [--seed S] [--set nuppi=arvo] [--show muuttuja]`.
 
 ## Pikaopas
 
@@ -272,3 +277,4 @@ Muu tiedosto, kuten RogueScript ja muut kartat, ei muutu. Generoitua karttaa voi
 | Pysähdykset ilman päätettä | `rlml run PELI --keys "…" --break TIEDOSTO:RIVI` |
 | Modi peliin include-tiedostona | `rlml mod export PELI NIMI [--dry-run]` |
 | Modi peliin pistekorjauksina | `rlml mod merge PELI NIMI [--dry-run] [--yes]` |
+| Kartan muokkaus tekstieditorilla | `rlml mapeditor PELI [KARTTA] --editor text` tai `RLML_MAPEDITOR=nano` |
