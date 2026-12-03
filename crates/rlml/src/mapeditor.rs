@@ -103,7 +103,21 @@ impl Files for Overlay<'_> {
     }
 
     fn list(&self, root: Root, dir: &str) -> Option<Vec<String>> {
-        self.inner.list(root, dir)
+        let mut out = self.inner.list(root, dir);
+        // a new file is listed in its folder, for wildcard includes
+        if root == Root::Game {
+            let (parent, name) = self
+                .path
+                .rsplit_once('/')
+                .unwrap_or(("", self.path.as_str()));
+            if parent == dir.trim_end_matches('/') {
+                let list = out.get_or_insert_with(Vec::new);
+                if !list.iter().any(|n| n == name) {
+                    list.push(name.to_string());
+                }
+            }
+        }
+        out
     }
 }
 
@@ -132,6 +146,7 @@ pub fn run(
     root: &Path,
     main: &str,
     map: Option<&str>,
+    new: Option<NewMap>,
     editor: Editor,
 ) -> ExitCode {
     let cmd = match editor {
@@ -151,6 +166,13 @@ pub fn run(
         }
         Editor::Text(cmd) => cmd,
     };
+    if let Some(new) = new {
+        if map.is_some() {
+            eprintln!("--new makes a map; give either MAP or --new NAME");
+            return ExitCode::from(2);
+        }
+        return create(files, root, main, &new, &cmd);
+    }
     let (maps, report) = carto::project(files, main);
     if report.has_errors() {
         for d in report.errors() {
@@ -223,6 +245,31 @@ pub fn run(
     edit(files, root, main, entry, &cmd)
 }
 
+/// One map to edit: an existing block, or a new map for the end of a file.
+struct Target {
+    /// The game file, relative to the game's folder.
+    file: String,
+    name: String,
+    /// The file's text when the editor opens; empty for a new file.
+    src: String,
+    /// Whether the file was there when the editor opened.
+    existed: bool,
+    /// The block the editor opens with.
+    text: String,
+    new: bool,
+}
+
+impl Target {
+    /// The file's text with the edited block in it.
+    fn compose(&self, edited: &str) -> Result<String, String> {
+        if self.new {
+            carto::add_map(&self.file, &self.src, &self.name, edited)
+        } else {
+            carto::patch_map(&self.file, &self.src, &self.name, edited)
+        }
+    }
+}
+
 fn edit(
     files: &dyn Files,
     root: &Path,
@@ -242,13 +289,108 @@ fn edit(
             return ExitCode::FAILURE;
         }
     };
+    let t = Target {
+        file: entry.file.clone(),
+        name: entry.name.clone(),
+        src,
+        existed: true,
+        text,
+        new: false,
+    };
+    session(files, root, main, &t, cmd)
+}
+
+/// A new map: `--new NAME [--size WxH] [--file PATH]`.
+pub struct NewMap {
+    pub name: String,
+    pub size: (usize, usize),
+    pub file: Option<String>,
+}
+
+fn create(files: &dyn Files, root: &Path, main: &str, new: &NewMap, cmd: &[String]) -> ExitCode {
+    let name = new.name.as_str();
+    if !rlml_core::names::is_name(name) {
+        eprintln!(
+            "`{name}` is not a name: upper-case parts joined with dots, such as CELLAR (D 2.1)"
+        );
+        return ExitCode::from(2);
+    }
+    let (m, report) = rlml_core::check_game(files, main);
+    if report.has_errors() {
+        for d in report.errors() {
+            eprintln!("{d}");
+        }
+        eprintln!("the game has load errors; fix them first, or edit the file itself");
+        return ExitCode::FAILURE;
+    }
+    if let Some(d) = m.defs.get(name) {
+        eprintln!("`{name}` is already a {} in {}:{}", d.kind, d.file, d.line);
+        return ExitCode::FAILURE;
+    }
+    let file = new.file.clone().unwrap_or_else(|| {
+        let base = name.rsplit('.').next().unwrap_or(name).to_lowercase();
+        format!("maps/{base}.rlml")
+    });
+    if file.starts_with('/') || file.split('/').any(|p| p == "..") {
+        eprintln!("--file takes a path in the game's folder, not `{file}`");
+        return ExitCode::from(2);
+    }
+    let path = root.join(&file);
+    let (src, existed) = match std::fs::read_to_string(&path) {
+        Ok(s) => (s, true),
+        Err(_) if !path.exists() => (String::new(), false),
+        Err(e) => {
+            eprintln!("{}: {e}", path.display());
+            return ExitCode::FAILURE;
+        }
+    };
+    let (wall, floor) = carto::wall_and_floor(&m);
+    let text = carto::new_map(name, new.size.0, new.size.1, &wall, &floor);
+    let t = Target {
+        file,
+        name: name.to_string(),
+        src,
+        existed,
+        text,
+        new: true,
+    };
+    // the game must load the file: with the bare template in it, the map
+    // has to be among the game's maps
+    let Ok(out) = t.compose(&t.text) else {
+        eprintln!("{}: cannot add the map", t.file);
+        return ExitCode::FAILURE;
+    };
+    let overlay = Overlay {
+        inner: files,
+        path: t.file.clone(),
+        text: out,
+    };
+    let (maps, _) = carto::project(&overlay, main);
+    if !maps.iter().any(|e| e.name == name) {
+        let dir = t.file.rsplit_once('/').map(|(d, _)| d).unwrap_or("");
+        let hint = if dir.is_empty() {
+            format!("include {}", t.file)
+        } else {
+            format!("include {dir}/*")
+        };
+        eprintln!(
+            "the game does not load {}: add `{hint}` to {main}, or give --file a file it loads",
+            t.file
+        );
+        return ExitCode::FAILURE;
+    }
+    session(files, root, main, &t, cmd)
+}
+
+fn session(files: &dyn Files, root: &Path, main: &str, t: &Target, cmd: &[String]) -> ExitCode {
+    let path = root.join(&t.file);
     let dir = std::env::temp_dir().join(format!("rlml-mapeditor-{}", std::process::id()));
     if let Err(e) = std::fs::create_dir_all(&dir) {
         eprintln!("{}: {e}", dir.display());
         return ExitCode::FAILURE;
     }
-    let tmp = dir.join(format!("{}.rlml.md", entry.name));
-    if let Err(e) = std::fs::write(&tmp, &text) {
+    let tmp = dir.join(format!("{}.rlml.md", t.name));
+    if let Err(e) = std::fs::write(&tmp, &t.text) {
         eprintln!("{}: {e}", tmp.display());
         return ExitCode::FAILURE;
     }
@@ -273,16 +415,17 @@ fn edit(
         let Ok(edited) = std::fs::read_to_string(&tmp) else {
             return keep("the edited map cannot be read");
         };
-        if edited == text {
+        // an unchanged new map is still made: the template was asked for
+        if edited == t.text && !t.new {
             let _ = std::fs::remove_dir_all(&dir);
-            println!("{}: no change", entry.name);
+            println!("{}: no change", t.name);
             return ExitCode::SUCCESS;
         }
         // the edited block in its file, checked with the whole game
-        let checked = carto::patch_map(&entry.file, &src, &entry.name, &edited).and_then(|out| {
+        let checked = t.compose(&edited).and_then(|out| {
             let overlay = Overlay {
                 inner: files,
-                path: entry.file.clone(),
+                path: t.file.clone(),
                 text: out.clone(),
             };
             let (_, report) = rlml_core::check_game(&overlay, main);
@@ -308,8 +451,7 @@ fn edit(
                 match answer {
                     Answer::Edit => continue,
                     Answer::Discard => return keep("the map has errors; nothing was written"),
-                    Answer::Save => match carto::patch_map(&entry.file, &src, &entry.name, &edited)
-                    {
+                    Answer::Save => match t.compose(&edited) {
                         Ok(out) => out,
                         // a block that does not even read as one map is
                         // never written
@@ -322,24 +464,30 @@ fn edit(
             }
         };
         // the file must be as it was when the editor opened
-        match std::fs::read_to_string(&path) {
-            Ok(now) if now == src => {}
-            _ => {
-                return keep(&format!(
-                    "{} changed meanwhile; nothing was written",
-                    entry.file
-                ));
-            }
+        let now = std::fs::read_to_string(&path);
+        let same = match (&now, t.existed) {
+            (Ok(now), true) => *now == t.src,
+            (Err(_), false) => !path.exists(),
+            _ => false,
+        };
+        if !same {
+            return keep(&format!(
+                "{} changed meanwhile; nothing was written",
+                t.file
+            ));
+        }
+        if let Some(parent) = path.parent()
+            && let Err(e) = std::fs::create_dir_all(parent)
+        {
+            return keep(&format!("{}: {e}", parent.display()));
         }
         if let Err(e) = std::fs::write(&path, &out) {
             return keep(&format!("{}: {e}", path.display()));
         }
         let _ = std::fs::remove_dir_all(&dir);
-        let (first, last) = carto::find(&entry.file, &out, &entry.name).unwrap_or((entry.first, 0));
-        println!(
-            "{}: wrote map {} (lines {first}-{last})",
-            entry.file, entry.name
-        );
+        let (first, last) = carto::find(&t.file, &out, &t.name).unwrap_or((0, 0));
+        let verb = if t.new { "added" } else { "wrote" };
+        println!("{}: {verb} map {} (lines {first}-{last})", t.file, t.name);
         return ExitCode::SUCCESS;
     }
 }

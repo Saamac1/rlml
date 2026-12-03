@@ -151,3 +151,98 @@ fn an_unknown_map_lists_the_maps() {
     assert!(err.contains("the game has no map `CELLAR`"), "{err}");
     assert!(err.contains("  HALL"), "{err}");
 }
+
+/// The game with `include maps/*` and one map there.
+fn game_with_maps(name: &str) -> PathBuf {
+    let dir = game(name);
+    let main = GAME.replace("- language fi\n", "- language fi\n\ninclude maps/*\n");
+    std::fs::write(dir.join("game.rlml"), main).unwrap();
+    std::fs::create_dir_all(dir.join("maps")).unwrap();
+    std::fs::write(
+        dir.join("maps/piha.rlml"),
+        "# Piha\n\nmap YARD\n\n```\n###\n#.#\n###\n```\n\nlegend:\n- # WALL\n- . FLOOR\n",
+    )
+    .unwrap();
+    dir
+}
+
+#[test]
+fn a_new_map_goes_to_its_own_file() {
+    let dir = game_with_maps("new");
+    let editor = script(&dir, "true");
+    let (ok, out, err) = rlml(
+        &dir,
+        &["--new", "CELLAR", "--size", "6x4", "--editor", &editor],
+        None,
+    );
+    assert!(ok, "{out}{err}");
+    assert!(
+        out.contains("maps/cellar.rlml: added map CELLAR (lines 1-"),
+        "{out}"
+    );
+    let text = std::fs::read_to_string(dir.join("maps/cellar.rlml")).unwrap();
+    assert_eq!(
+        text,
+        "map CELLAR size 6x4\n\n```\n######\n#....#\n#....#\n######\n```\n\nlegend:\n- # WALL\n- . FLOOR\n"
+    );
+}
+
+#[test]
+fn a_new_map_can_go_to_the_end_of_a_file() {
+    let dir = game_with_maps("append");
+    let before = std::fs::read_to_string(dir.join("maps/piha.rlml")).unwrap();
+    let editor = script(&dir, "sed -i.bak 's/#\\.\\.\\.#/#.#.#/' \"$1\"");
+    let (ok, out, err) = rlml(
+        &dir,
+        &[
+            "--new",
+            "SHED",
+            "--size",
+            "5x3",
+            "--file",
+            "maps/piha.rlml",
+            "--editor",
+            &editor,
+        ],
+        None,
+    );
+    assert!(ok, "{out}{err}");
+    let after = std::fs::read_to_string(dir.join("maps/piha.rlml")).unwrap();
+    assert!(after.starts_with(&before), "the old text stays");
+    assert!(
+        after[before.len()..].starts_with("\nmap SHED size 5x3\n"),
+        "{after}"
+    );
+    assert!(after.contains("#.#.#"), "{after}");
+}
+
+#[test]
+fn a_new_map_needs_a_free_name_and_a_loaded_file() {
+    let dir = game_with_maps("taken");
+    let editor = script(&dir, "true");
+    let (ok, _, err) = rlml(&dir, &["--new", "YARD", "--editor", &editor], None);
+    assert!(!ok);
+    assert!(
+        err.contains("`YARD` is already a map in maps/piha.rlml"),
+        "{err}"
+    );
+    // the game does not load other/
+    let (ok, _, err) = rlml(
+        &dir,
+        &[
+            "--new",
+            "ATTIC",
+            "--file",
+            "other/ullakko.rlml",
+            "--editor",
+            &editor,
+        ],
+        None,
+    );
+    assert!(!ok);
+    assert!(
+        err.contains("the game does not load other/ullakko.rlml: add `include other/*`"),
+        "{err}"
+    );
+    assert!(!dir.join("other").exists());
+}

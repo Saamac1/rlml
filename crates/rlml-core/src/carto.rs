@@ -146,6 +146,103 @@ pub fn patch_map(file: &str, src: &str, name: &str, new_text: &str) -> Result<St
     Ok(out)
 }
 
+/// A new map's block: a floor walled round, `width`×`height` cells, with
+/// the game's wall and floor tiles in its legend (step 8a, a new map).
+pub fn new_map(name: &str, width: usize, height: usize, wall: &str, floor: &str) -> String {
+    let (w, h) = (width.max(3), height.max(3));
+    let mut out = format!("map {name} size {w}x{h}\n\n```\n");
+    for y in 0..h {
+        let row: String = (0..w)
+            .map(|x| {
+                if y == 0 || y == h - 1 || x == 0 || x == w - 1 {
+                    '#'
+                } else {
+                    '.'
+                }
+            })
+            .collect();
+        out.push_str(&row);
+        out.push('\n');
+    }
+    out.push_str(&format!("```\n\nlegend:\n- # {wall}\n- . {floor}\n"));
+    out
+}
+
+/// The tiles a game's maps most often give `#` and `.` in their legends,
+/// or `WALL` and `FLOOR`.
+pub fn wall_and_floor(m: &crate::model::Model) -> (String, String) {
+    let mut counts: std::collections::BTreeMap<(String, String), usize> = Default::default();
+    for def in m.defs.values() {
+        if def.kind != Kind::Map || def.file.starts_with('<') {
+            continue;
+        }
+        let Some(b) = def.block() else { continue };
+        for item in b.sub("legend") {
+            let (Some(ch), Some(tile)) = (item.word(0), item.word(1)) else {
+                continue;
+            };
+            // only a plain tile row: `- # WALL`, not `- . FLOOR with KEY`
+            if (ch == "#" || ch == ".") && item.word(2).is_none() {
+                *counts
+                    .entry((ch.to_string(), tile.to_string()))
+                    .or_default() += 1;
+            }
+        }
+    }
+    let best = |ch: &str, fallback: &str| {
+        counts
+            .iter()
+            .filter(|((c, _), _)| c == ch)
+            .max_by_key(|(_, n)| **n)
+            .map(|((_, t), _)| t.clone())
+            .unwrap_or_else(|| fallback.to_string())
+    };
+    (best("#", "WALL"), best(".", "FLOOR"))
+}
+
+/// `src` (an empty string for a new file) with a new map's block added at
+/// its end after a blank line. The block must be one map named `name`, and
+/// the file must not have it yet.
+pub fn add_map(file: &str, src: &str, name: &str, new_text: &str) -> Result<String, String> {
+    if !src.trim().is_empty() {
+        let parsed = parse(file, src)?;
+        if block(&parsed, name).is_some() {
+            return Err(format!("{file} has a map or prefab `{name}` already"));
+        }
+    }
+    let fresh = parse(file, new_text)?;
+    let blocks: Vec<&RawBlock> = fresh.blocks().collect();
+    if blocks.len() != 1 || fresh.entries.len() != 1 {
+        return Err(format!(
+            "the new text of `{name}` must be one map block and nothing else"
+        ));
+    }
+    let local = name.rsplit('.').next().unwrap_or(name);
+    if blocks[0].kind != "map" || blocks[0].name != local {
+        return Err(format!(
+            "the new text is `{} {}`; it must be `map {local}`",
+            blocks[0].kind, blocks[0].name
+        ));
+    }
+    let eol = if src.contains("\r\n") { "\r\n" } else { "\n" };
+    let mut body: Vec<&str> = new_text.lines().collect();
+    while body.last().is_some_and(|l| l.trim().is_empty()) {
+        body.pop();
+    }
+    let mut out = src.to_string();
+    if !out.is_empty() {
+        if !out.ends_with('\n') {
+            out.push_str(eol);
+        }
+        if !out.ends_with(&format!("{eol}{eol}")) {
+            out.push_str(eol);
+        }
+    }
+    out.push_str(&body.join(eol));
+    out.push_str(eol);
+    Ok(out)
+}
+
 /// The first and last line of `name`'s block in `src`.
 pub fn find(file: &str, src: &str, name: &str) -> Result<(usize, usize), String> {
     let parsed = parse(file, src)?;
@@ -276,6 +373,36 @@ legend:\n\
         let src = SRC.replace('\n', "\r\n");
         let text = map_text("k.rlml", &src, "SHED").unwrap();
         assert_eq!(patch_map("k.rlml", &src, "SHED", &text).unwrap(), src);
+    }
+
+    #[test]
+    fn a_new_map_goes_to_the_end_of_its_file() {
+        let block = new_map("CELLAR", 5, 3, "WALL", "FLOOR");
+        assert_eq!(
+            block,
+            "map CELLAR size 5x3\n\n```\n#####\n#...#\n#####\n```\n\nlegend:\n- # WALL\n- . FLOOR\n"
+        );
+        let out = add_map("k.rlml", SRC, "CELLAR", &block).unwrap();
+        assert!(out.starts_with(SRC));
+        assert_eq!(&out[SRC.len()..], format!("\n{block}"));
+        assert_eq!(find("k.rlml", &out, "CELLAR"), Ok((32, 42)));
+        // a new file is the block alone
+        assert_eq!(add_map("new.rlml", "", "CELLAR", &block).unwrap(), block);
+        assert!(
+            add_map(
+                "k.rlml",
+                SRC,
+                "DOCK",
+                &new_map("DOCK", 3, 3, "WALL", "FLOOR")
+            )
+            .unwrap_err()
+            .contains("has a map or prefab `DOCK` already")
+        );
+        assert!(
+            add_map("k.rlml", SRC, "CELLAR", &block.replace("CELLAR", "ATTIC"))
+                .unwrap_err()
+                .contains("it must be `map CELLAR`")
+        );
     }
 
     #[test]

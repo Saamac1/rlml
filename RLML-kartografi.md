@@ -389,6 +389,25 @@ Vaiheella on kaksi osaa. Osa 3a ei riipu generoinnista, joten sen voi tehdä het
   - Muuttamaton tiedosto ei kirjoita.
   - Valintajärjestys `--editor` > `RLML_MAPEDITOR` > oletus.
 
+**Uusi kartta** (käyttäjän pyyntö 3.12.2026, tehdään ennen vaihetta 8b):
+
+**Tehty 3.12.2026.**
+- Ydin: `carto::new_map`, `carto::wall_and_floor` ja `carto::add_map` (lohko loppuun tyhjän rivin jälkeen, samat rivinvaihdot; nimi ei saa olla tiedostossa).
+- CLI: `--new`, `--size` ja `--file`.
+  - Tarkistetaan nimen muoto ja varaus sekä se, että peli lataa tiedoston. Tarkistus kokeilee pohjaa muistissa, ja uusi tiedosto näkyy jokerin `include`-riville.
+  - Muuttamaton pohja tallennetaan, koska se pyydettiin.
+- **Testit:**
+  - Uusi tiedosto, lisäys olemassa olevan tiedoston loppuun, varattu nimi ja lataamaton tiedosto.
+  - Kokeiltu Kapteeni Aaltolan kopiolla: pohja sai tilet `WALL` ja `PLANKS`, ja `rlml check` meni läpi.
+- `rlml mapeditor PELI --new NIMI [--size LxK] [--file POLKU]` tekee pohjan ja avaa sen samalla kierroksella kuin muokkauksen.
+- **Pohja:** otsikko `map NIMI size LxK`, seinän ympäröimä lattia ja legendi. Seinän ja lattian tilet otetaan pelin karttojen legendeistä: yleisin `#`- ja `.`-merkin tile, tai `WALL` ja `FLOOR`. Oletuskoko on 20×10.
+- **Tiedosto:**
+  - Oletus on `maps/nimi.rlml` pienillä kirjaimilla.
+  - `--file` voi nimetä uuden tai olemassa olevan tiedoston. Olemassa olevaan tiedostoon lohko lisätään loppuun tyhjän rivin jälkeen.
+  - Jos peli ei lataa tiedostoa (ei sopivaa `include`-riviä), mitään ei kirjoiteta, ja komento kertoo, mikä rivi puuttuu.
+- **Tarkistus** koko pelin kanssa kuten muokkauksessa. Jo olemassa oleva nimi on virhe ennen editorin avaamista.
+- **Ydin:** `carto::new_map` (pohja) ja `carto::add_map` (lohko tiedoston loppuun samanlaisin rivinvaihdoin), jotta Kartografin palvelin (8b) käyttää samoja.
+
 ### 8b. Kartografin palvelin (RLML)
 
 - **Käynnistys:** `rlml mapeditor PROJEKTI [KARTTA] [--port N] [--app KANSIO]` oletuseditorilla `kartografi`.

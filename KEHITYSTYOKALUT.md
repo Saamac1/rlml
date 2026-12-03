@@ -257,6 +257,18 @@ $ rlml mapeditor ~/pelit/aaltola DECK --editor nano
 maps/laiva.rlml: wrote map DECK (lines 8-70)
 ```
 
+**Uusi kartta:**
+
+```
+$ rlml mapeditor ~/pelit/aaltola --new CELLAR --size 30x12 --editor nano
+maps/cellar.rlml: added map CELLAR (lines 1-20)
+```
+
+- Editori avautuu pohjalla: seinän ympäröimä lattia ja legendi, jossa ovat pelin karttojen yleisimmät `#`- ja `.`-tilet (muuten `WALL` ja `FLOOR`). Oletuskoko on 20×10.
+- Kartta menee tiedostoon `maps/nimi.rlml`, tai `--file`-valitsimen tiedoston loppuun.
+- Pelin on ladattava tiedosto. Jos `include`-riviä ei ole, mitään ei kirjoiteta, ja komento kertoo puuttuvan rivin.
+- Varattu nimi on virhe ennen kuin editori avautuu.
+
 Ilman karttaa komento listaa kartat numeroineen ja kysyy numeron. Generoitua karttaa ei voi muokata tekstinä: komento neuvoo muokkaamaan sen generaattoria. Muu tiedosto, kuten RogueScript ja muut kartat, ei muutu. Uudessa lohkossa on oltava sama kartta samalla nimellä. Jos tiedosto muuttui editoinnin aikana, mitään ei kirjoiteta. Generoitua karttaa voi kokeilla komennolla `rlml gen PELI KARTTA [--seed S] [--set nuppi=arvo] [--show muuttuja]`.
 
 ## Pikaopas
@@ -278,3 +290,4 @@ Ilman karttaa komento listaa kartat numeroineen ja kysyy numeron. Generoitua kar
 | Modi peliin include-tiedostona | `rlml mod export PELI NIMI [--dry-run]` |
 | Modi peliin pistekorjauksina | `rlml mod merge PELI NIMI [--dry-run] [--yes]` |
 | Kartan muokkaus tekstieditorilla | `rlml mapeditor PELI [KARTTA] --editor text` tai `RLML_MAPEDITOR=nano` |
+| Uusi kartta | `rlml mapeditor PELI --new NIMI [--size LxK] [--file POLKU]` |

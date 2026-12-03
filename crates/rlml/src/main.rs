@@ -144,7 +144,7 @@ const USAGE: &str = "usage: rlml check GAME [--lib DIR]
        rlml bench GAME [--seed N] [--keys \"KEY …\" | --keys-file FILE] [--repeat N] [--lib DIR]
        rlml mod export GAME NAME [--dry-run] [--lib DIR]
        rlml mod merge GAME NAME [--dry-run] [--yes] [--lib DIR]
-       rlml mapeditor GAME [MAP] [--editor EDITOR] [--lib DIR]
+       rlml mapeditor GAME [MAP | --new NAME [--size WxH] [--file PATH]] [--editor EDITOR] [--lib DIR]
 
 check loads the game and reports load errors and warnings (M 2).
 run plays a new game without a screen: each key is one player's turn,
@@ -201,7 +201,10 @@ editor closes, the block is checked with the whole game and written in
 place of the old one; the rest of the file stays as it was. A map with
 errors asks to edit again, discard or save anyway; without a terminal it
 is discarded and kept in the temporary file. Without MAP the maps are
-listed to choose from. kartografi and kartografi-term come later.
+listed to choose from. --new NAME makes a map: a walled floor of --size
+(20x10) with the game's wall and floor tiles opens in the editor and
+goes to the end of --file, by default maps/name.rlml, which the game
+must load. kartografi and kartografi-term come later.
 bench plays the keys as run does, --repeat times, without drawing, and
 prints how long loading and playing took. Built with `--features
 stats`, it also prints the interpreter's counters: statements, body
@@ -235,6 +238,9 @@ fn main() -> ExitCode {
     let mut yes = false;
     let mut editor: Option<String> = None;
     let mut map_name: Option<String> = None;
+    let mut new_map: Option<String> = None;
+    let mut new_size: (usize, usize) = (20, 10);
+    let mut new_file: Option<String> = None;
     if ![
         "check",
         "run",
@@ -323,6 +329,30 @@ fn main() -> ExitCode {
                 editor = Some(args[i + 1].clone());
                 i += 1;
             }
+            "--new" if command == "mapeditor" && i + 1 < args.len() => {
+                new_map = Some(args[i + 1].clone());
+                i += 1;
+            }
+            "--size" if command == "mapeditor" && i + 1 < args.len() => {
+                let size = args[i + 1]
+                    .split_once('x')
+                    .and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?)))
+                    .filter(|&(w, h): &(usize, usize)| {
+                        (3..=1000).contains(&w) && (3..=1000).contains(&h)
+                    });
+                match size {
+                    Some(s) => new_size = s,
+                    None => {
+                        eprintln!("--size takes WxH, each 3 to 1000, such as 20x10");
+                        return ExitCode::from(2);
+                    }
+                }
+                i += 1;
+            }
+            "--file" if command == "mapeditor" && i + 1 < args.len() => {
+                new_file = Some(args[i + 1].clone());
+                i += 1;
+            }
             a if command == "mapeditor"
                 && game.is_some()
                 && map_name.is_none()
@@ -403,7 +433,16 @@ fn main() -> ExitCode {
             }
         };
         let root = files.game.clone();
-        return mapeditor::run(&files, &root, &main, map_name.as_deref(), chosen);
+        let new = new_map.map(|name| mapeditor::NewMap {
+            name,
+            size: new_size,
+            file: new_file.clone(),
+        });
+        if new.is_none() && new_file.is_some() {
+            eprintln!("--file goes with --new");
+            return ExitCode::from(2);
+        }
+        return mapeditor::run(&files, &root, &main, map_name.as_deref(), new, chosen);
     }
     if command == "mod" {
         let Some(name) = mod_name else {
