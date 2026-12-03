@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 3.12.2026 (muodot ja nimet):** generaattorin apufunktiot saarten, korkeuksien, jokien ja nimettyjen alueiden tekemiseen (luku [8.4](08-generointi.md#84-kentät)).
+
 **Muutokset 3.12.2026 (generointi ajossa):** generaattorin otsikon `attempts`, `best`, `else` ja `seed`, rivit `require` ja `prefer` sekä varatut sanat `require` ja `prefer` (luvut [2.4](02-yleinen-syntaksi.md#24-varatut-sanat-ja-paikalliset-nimet) ja [8.5](08-generointi.md#85-yritykset-ja-ehdot)). Parametrin väli `in a..b` työkalujen säätimille (luku [2.5](02-yleinen-syntaksi.md#25-parametrit-ja-argumentit)). Tyyppi `field` (luku [2.6](02-yleinen-syntaksi.md#26-tyypit)). Vakiokirjaston algoritmit ovat nyt moottorin ytimiä pienillä nimillä, ja uudet kenttäytimet, avaimet ja tilen indeksi kentästä (luvut [8.1](08-generointi.md#81-generaattorit), [8.3](08-generointi.md#83-ytimet) ja [8.4](08-generointi.md#84-kentät)). Kielioppi (luku [12](12-kielioppi.md)).
 
 **Muutokset 2.12.2026 (ajastimet):** `timer`-komponentin tapahtumat eivät ole enää avoin kysymys, koska komponentti poistettiin moottorista (luku [13](13-avoimet-kysymykset.md)). Kierroksia laskeva ajastin on vakiokirjaston `STD.TIMER`, ja kiire on moottorin kutsu `hurry` (moottoridokumentti, luku [6.1.2](../moottori/06-ajo.md#612-toimijat-ja-ajoitin)).

@@ -288,7 +288,7 @@ areas:
 - **Osittainen päällekkäisyys.** Jos kaksi aluetta jakaa ruutuja mutta kumpikaan ei ole toisen sisällä eivätkä ruudut ole samat, lataus varoittaa, eikä kummastakaan tule toisen vanhempaa.
 - **Tarkin alue.** Ruudun tarkin alue on pienin alue, johon ruutu kuuluu. Tasatilanteessa voittaa alue, jonka ensimmäinen `areas:`-rivi on myöhempänä; perivän kartan omat rivit ovat pohjan rivien jälkeen. Esimerkiksi tilarivi näyttää tarkimman alueen (*Vaaravuori*) tai koko polun (*Norsusaari › Vaaravuori*).
 - **Paikkahaku.** Alueen nimi kelpaa paikkahaun kohteeksi ja ankkuriksi (luku [8.8](#88-paikkahaku-at-near-ja-from)): `at VAARAVUORI` on alueen ruudut, ja `at FLOOR near NORSUSAARI 2` on lattiat enintään kahden ruudun päässä saaresta.
-- **Näkyvä nimi** on kielitiedostossa avaimella `<KARTTA>.<ALUE>.NAME` (luku [10](10-tekstit.md)), ja alueen nimen piirtäminen kuuluu tyylitiedostoon (luku [9.6](09-ulkoasu.md#96-paperikartta-paper)).
+- **Näkyvä nimi** on kielitiedostossa avaimella `<KARTTA>.<ALUE>.NAME` (luku [10](10-tekstit.md)), ja alueen nimen piirtäminen kuuluu tyylitiedostoon (luku [9.6](09-ulkoasu.md#96-paperikartta-paper)). Generaattori voi luoda alueita ja antaa niille näkyvän nimen (`name_area`, RogueScript, luku [8.4](../roguescript/08-generointi.md#84-kentät)); kielitiedoston avain voittaa generaattorin tekstin.
 - **Perivä kartta** saa pohjan alueet, ja sen omat `areas:`-rivit lisätään niihin (luku [8.10](#810-perivä-kartta-extends)).
 - **Prefabissa** `areas:` on toistaiseksi latausvirhe, koska saman prefabin kaksi sijoitusta toisivat saman alueen kahteen paikkaan (luku [13](13-avoimet-kysymykset.md)).
 

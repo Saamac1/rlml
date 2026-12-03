@@ -483,6 +483,24 @@ Ytimet kirjoittavat vain generoitavaan karttaan, ja niiden alueet ja kentät ova
   - Joet käsitellään järjestyksessä, ja `count`-väli arvotaan ensin.
   - Joki käyttää kartan omia koordinaatteja, joten se ei jatku lehdeltä toiselle.
 
+**Muodot ja nimet:**
+
+- **`components(a)`** jakaa alueen yhtenäisiin osiin 4-naapurustossa kuten `region`. Osat järjestetään koon mukaan suurimmasta alkaen, ja tasatilanteessa ensin se, jonka ensimmäinen ruutu on lukujärjestyksessä aiemmin.
+- **`quantile(f, a, p)`** järjestää alueen ruutujen arvot kasvavasti ja ottaa arvon indeksistä (n − 1) · p / 100. Arvo luetaan prosenttina (luku [6.5.2](#652-kentät)).
+- **`downhill(from, f, until)`** alkaa ruudusta `from`.
+  - Askel menee kahdeksasta naapurista siihen, jonka arvo on pienin ja pienempi kuin nykyisen ruudun. Tasatilanteessa naapurit käydään järjestyksessä `north`, `northeast`, `east`, `southeast`, `south`, `southwest`, `west`, `northwest`.
+  - Reitti päättyy, kun pienempää naapuria ei ole tai kun askel osuu `until`-alueeseen. Osuva ruutu kuuluu reittiin.
+  - Tulos on reitti järjestyksessä lähtöruutu mukaan lukien.
+- **`bounds(a)`** on pienin suorakaide, joka sisältää alueen.
+- **`cells(size, key)`** käy läpi maailman solut (GX, GY), joiden `size` × `size` -alue osuu kartalle, lukujärjestyksessä.
+  - Solun piste on (GX · size + ox, GY · size + oy), kun h = `cell(K, GX, GY)`, ox = (h:n bitit 48–63) mod size ja oy = (h:n bitit 32–47) mod size.
+  - Kartalle osuvat pisteet palautetaan kartan koordinaateissa.
+  - Sama avain antaa saman pisteen naapurilehdelläkin, joten saaret ja muut solukohtaiset piirteet jatkuvat lehtirajan yli.
+- **`name_area(a, n, exact, text)`** lisää kartalle nimetyn alueen `n` ([D 8.11](../dataformaatit/08-kartat-ja-prefabit.md#811-nimetyt-alueet-areas)).
+  - Ilman `exact`-argumenttia alue on `bounds(a)`. `exact` lisää yhden suorakaiteen jokaista vaakasuoraa ruutujaksoa kohden, joten alue on täsmälleen `a`.
+  - Saman nimen uusi kutsu lisää rivejä samaan alueeseen.
+  - `text` on alueen näkyvä nimi, jota käytetään, kun kielitiedostossa ei ole avainta `<KARTTA>.<ALUE>.NAME`. Teksti tallentuu kartan tilaan.
+
 **Kulku:**
 
 - **`passable(for: n)`** on ruudut, joiden tilet eivät estä liikettä liikkujalle `n`:

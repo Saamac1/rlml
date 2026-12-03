@@ -81,7 +81,14 @@ fn errors(body: &str) -> Vec<String> {
 
 #[test]
 fn a_generator_with_attempts_conditions_and_fields_checks() {
-    let e = errors("trees = sprinkle(tiles() - water, share: 30%, density: damp, spaced: true)");
+    let e = errors(
+        "trees = sprinkle(tiles() - water, share: 30%, density: damp, spaced: true)\n    \
+         for isle in components(tiles() - water):\n        \
+         name_area(isle, ISLE, text: \"Saari\")\n    \
+         top = damp.above(quantile(damp, tiles(), 90%))\n    \
+         peaks = cells(12, key: \"peaks\")\n    \
+         flow = downhill(peaks[0], damp, until: water)",
+    );
     assert!(e.is_empty(), "{e:#?}");
 }
 

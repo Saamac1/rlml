@@ -1410,7 +1410,7 @@ impl Body<'_> {
         let second = args.len() > 1 && std::ptr::eq(a, &args[1]);
         let is_name = matches!(a.value.kind, ExprKind::Name { .. });
         let label = (f == "label" && first)
-            || (f == "tag" && second)
+            || (["tag", "name_area"].contains(&f) && (second || named("n")))
             || (["travel", "spawn"].contains(&f) && named("at"))
             || (f == "tile" && named("label"));
         let mode = (["ray", "movement"].contains(&f) && named("mode"))
@@ -1437,7 +1437,7 @@ impl Body<'_> {
             return Ty::Unknown;
         };
         // a random kernel's key: `key:` or the local name assigned (M 6.5.1)
-        if ["value_noise", "sprinkle", "river"].contains(&w)
+        if ["value_noise", "sprinkle", "river", "cells"].contains(&w)
             && !args.iter().any(|(n, _)| n.as_deref() == Some("key"))
             && self.keyed != Some(pos)
         {

@@ -197,6 +197,12 @@ query lerp(a: percent, b: percent, t: percent) -> percent
 query lerp(a: number, b: number, t: percent) -> number
 query sprinkle(a: area, share: percent, [density: field], [spaced: bool], [key: text]) -> area generator
 query river(count: number|range, [width: range], [wander: percent], [from: dir], [key: text]) -> area generator
+query components(a: area) -> list area
+query quantile(f: field, a: area, p: percent) -> percent
+query downhill(from: pos, f: field, [until: area]) -> area
+query bounds(a: area) -> area
+query cells(size: number, [key: text]) -> list pos generator
+changes name_area(a: area, n: label, [exact: bool], [text: text]) -> none generator
 
 # Kohtaukset ja tallennus
 changes start(k: scene, [scope: name], [bind: entity|collection]) -> handle

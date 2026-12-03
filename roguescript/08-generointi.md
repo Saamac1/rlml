@@ -134,6 +134,17 @@ generator MARSH(wet: percent = 55%, trees: percent = 40%) size 64x30:
 | `sprinkle(a, share, density:, spaced: false, key:)` | `area` | jokainen alueen ruutu todennäköisyydellä `share`, kerrottuna kentän `density` arvolla; `spaced` jättää valittujen väliin vähintään yhden ruudun |
 | `river(count, width: 1..1, wander: 50%, from: north, key:)` | `area` | joet reunalta `from` vastakkaiselle reunalle; `wander` on sivuaskeleen todennäköisyys rivillä |
 
+Muotoja ja nimiä varten on lisäksi:
+
+| Funktio | Tulos | Merkitys |
+| --- | --- | --- |
+| `components(a)` | `list area` | alueen yhtenäiset osat suurimmasta alkaen, esimerkiksi saaret |
+| `quantile(f, a, p)` | `percent` | kentän arvo, jota osuus `p` alueen ruuduista ei ylitä; saaren ylimmät 10 % ovat `f.above(quantile(f, saari, 90%)) and saari` |
+| `downhill(from, f, until:)` | `area` | jyrkimmän laskun reitti, esimerkiksi joki vuorelta mereen |
+| `bounds(a)` | `area` | rajaava suorakaide |
+| `cells(size, key:)` | `list pos` | yksi arvottu piste jokaista maailman `size` × `size` -solua kohden; saarten keskipisteet, jotka jatkuvat lehtirajan yli |
+| `name_area(a, NIMI, exact: false, text: "…")` | — | nimetty alue (dataformaatit, luku [8.11](../dataformaatit/08-kartat-ja-prefabit.md#811-nimetyt-alueet-areas)); `text` on näkyvä nimi, jos kielitiedostossa ei ole sitä |
+
 - **Saman kentän ruudut.** Kentät ja alueet kuuluvat generoitavalle kartalle. Kahden eri kokoisen kartan kenttää ei voi yhdistää.
 - **Avain.** Satunnainen ydin (`value_noise`, `sprinkle` ja `river`) saa satunnaisuutensa avaimesta, ei generoinnin virrasta. Avain on sen paikallisen nimen nimi, johon tulos sijoitetaan (`wetness` yllä), tai argumentti `key: "…"`. Ilman kumpaakaan kutsu on latausvirhe. Avaimen ansiosta yhden kerroksen muutos ei sekoita muiden kerrosten arvontaa, ja sama avain antaa saman kohinan kaikkialla (moottoridokumentti, luku [6.5.1](../moottori/06-ajo.md#651-siemen-ja-yritykset)).
 - **Maailman koordinaatit.** `value_noise` ja `sprinkle` laskevat arvon ruudun maailman koordinaatista, joten atlaksen naapurilehdet jatkavat samaa maastoa, kun ne generoidaan samalla siemenellä (moottoridokumentti, luku [6.5.2](../moottori/06-ajo.md#652-kentät)). Kohinan arvoväli on kiinteä, joten kenttää ei venytetä kartan omalle välille. Venytys tehdään vain pyydettäessä (`normalize`).

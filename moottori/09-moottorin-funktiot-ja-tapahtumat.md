@@ -27,7 +27,7 @@ Kaikki moottorin nimet ovat pieniä.
 | satunnaisuus | `choose`, `shuffled`, `pick`, `chance` |
 | pakat ja taulut | `draw`, `peek`, `put`, `add`, `reset`, `copy`, `shuffle`; taululle vain `draw` ja `spawn` |
 | kyselyt | `min`, `max`, `distance`, `nearest`, `sees`, `blocks`, `tile_of`, `tile_original`, `hears`, `heard`, `adjacent`, `ray`, `text_of`, `seats`, `seat_of`, `members`, `active`, `controlled`, `leashed`, `in_view`, `view_width`, `view_height` |
-| generointi | `carve`, `footprint`, `stamp`, `external`, `scatter`, `scatter_tiles`, `smooth`, `rooms`, `connect`, `place`, `passable`, `reach`, `value_noise`, `gradient`, `field_of`, `blend`, `invert`, `curve`, `hump`, `normalize`, `above`, `below`, `between`, `lerp`, `sprinkle`, `river` (luku [6.5](06-ajo.md#65-generointi)) |
+| generointi | `carve`, `footprint`, `stamp`, `external`, `scatter`, `scatter_tiles`, `smooth`, `rooms`, `connect`, `place`, `passable`, `reach`, `value_noise`, `gradient`, `field_of`, `blend`, `invert`, `curve`, `hump`, `normalize`, `above`, `below`, `between`, `lerp`, `sprinkle`, `river`, `components`, `quantile`, `downhill`, `bounds`, `cells`, `name_area` (luku [6.5](06-ajo.md#65-generointi)) |
 | kohtaukset | `start`, `stop`, `say`, `log` |
 | esitys | `play`, `pan`, `shake`, `fade`, `light`, `fly`, `reveal`, `today` |
 | tallennus | `checkpoint`, `rollback`, `autosave`, `delete_save` |
@@ -181,7 +181,7 @@ Pakan `.count` on kenttä, ei kutsu. Esto ja maasto (kyselyjä): blocks(p: alue,
 | `passable(for: name\|entity = none)` | `area` | kysely; ruudut, joihin liikkujan määrittely tai entiteetti voi astua: liikkumistapa, `through`-joukko ja tilejen esto; ilman `for`-argumenttia ruudut, joiden tile ei estä liikettä |
 | `reach(from: area, for: name\|entity = none)` | `area` | kysely; `passable`-ruudut, joihin pääsee alueesta askelin kahdeksaan suuntaan, kulmasääntö mukaan lukien (luku [6.5.3](06-ajo.md#653-ytimet)) |
 
-**Kentät** (kyselyjä; `value_noise`, `sprinkle` ja `river` vain generaattorissa, ja ne vaativat avaimen, [RS 8.4](../roguescript/08-generointi.md#84-kentät); algoritmit luvussa [6.5.3](06-ajo.md#653-ytimet))
+**Kentät** (kyselyjä paitsi `name_area`; `value_noise`, `sprinkle`, `river` ja `cells` vain generaattorissa, ja ne vaativat avaimen, [RS 8.4](../roguescript/08-generointi.md#84-kentät); algoritmit luvussa [6.5.3](06-ajo.md#653-ytimet))
 
 | Kutsu | Paluu | Huomiot |
 | --- | --- | --- |
@@ -200,6 +200,12 @@ Pakan `.count` on kenttä, ei kutsu. Esto ja maasto (kyselyjä): blocks(p: alue,
 | `lerp(a: percent, b: percent, t: percent)` | `percent` | myös luvuille: `lerp(a: number, b: number, t: percent) -> number` |
 | `sprinkle(a: area, share: percent, density: field = none, spaced: bool = false, key: text)` | `area` | ruuduittainen arvonta avaimesta |
 | `river(count: number\|range, width: range = 1..1, wander: percent = 50%, from: dir = north, key: text)` | `area` | avaimen oma virta |
+| `components(a: area)` | `list area` | yhtenäiset osat (4-naapurusto) suurimmasta pienimpään |
+| `quantile(f: field, a: area, p: percent)` | `percent` tai `none` | kentän arvo, jota alueen ruuduista osuus `p` ei ylitä; tyhjä alue `none` |
+| `downhill(from: pos, f: field, until: area = none)` | `area` | jyrkimmän laskun reitti järjestyksessä; päättyy kuoppaan tai `until`-alueeseen |
+| `bounds(a: area)` | `area` | rajaava suorakaide; tyhjä alue antaa tyhjän |
+| `cells(size: number, key: text)` | `list pos` | vain generaattorissa; yksi arvottu piste jokaista maailman `size` × `size` -solua kohden |
+| `name_area(a: area, n: name, exact: bool = false, text: text = none)` | `none` | muuttaa; vain generaattorissa; nimetty alue ([D 8.11](../dataformaatit/08-kartat-ja-prefabit.md#811-nimetyt-alueet-areas)) |
 
 `region` on ruutujoukkojen kysely (yllä), ja generaattorit käyttävät sitä usein. Generoinnin ehdot ja mittarit ovat vakiokirjastoa ([STD 10](../vakiokirjasto/10-generointi.md)).
 

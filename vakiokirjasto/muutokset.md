@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 3.12.2026 (biomit ja merikartta):** valinnainen moduuli `lib/std/biomes.rlml` ja sen rajapinta: ilmastokentät, `BIOME_OF`, maalarit, generaattorit, `STD.WORLD`, tilet ja piirteet (luvut [1.3](01-rajaus-periaatteet-ja-lataus.md#13-lataus-ja-moduulit) ja [10.3](10-generointi.md#103-biomit-ja-merikartta)).
+
 **Muutokset 3.12.2026 (generointi ajossa):** generointialgoritmit siirtyivät moottorin ytimiksi, ja luvun [10](10-generointi.md) koodi on nyt niiden normatiivinen kuvaus. Uudet ehdot ja mittarit `REACHABLE`, `TILE_SHARE`, `PATH_LENGTH` ja `DEAD_ENDS`.
 
 **Muutokset 2.12.2026 (ajastin):** komponentti `TIMER(left, every)` ja tapahtuma `TIMER_DONE(e)` korvaavat moottorin poistetun `timer`-komponentin (luvut [3](03-komponentit-ja-oletuspelaaja.md) ja [4](04-tapahtumat.md)).

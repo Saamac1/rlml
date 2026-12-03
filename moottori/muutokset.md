@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 3.12.2026 (muodot ja nimet):** generoinnin funktiot `components`, `quantile`, `downhill`, `bounds`, `cells` ja `name_area` (luvut [6.5.3](06-ajo.md#653-ytimet), [9.1](09-moottorin-funktiot-ja-tapahtumat.md#91-sanasto) ja [9.3](09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot)).
+
 **Muutokset 3.12.2026 (generointi ajossa):**
 - Generoinnin siemen, yritykset, avaimet ja ruudun tiiviste (luku [6.5.1](06-ajo.md#651-siemen-ja-yritykset)). Generointi ei enää käytä pelin virtaa suoraan: `seed stream` nostaa siitä yhden luvun, ja `seed key(…)` ei nosta mitään.
 - Kenttien kiintopisteesitys ja maailman koordinaatit (luku [6.5.2](06-ajo.md#652-kentät)).

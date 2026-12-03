@@ -228,6 +228,32 @@ break <engine>/lib/std/move.rlml:59 in STD.MOVE (depth 1): dir = east, self = en
 
 `rlml run` kiinnittää breakpointit vasta ensimmäisestä näppäimestä. Siksi `begin`-käsittelijät ajetaan ennen sitä pysähtymättä.
 
+## Karttaeditorit (suunnitteilla)
+
+> Tämä luku kuvaa tulevat komennot. Mitään niistä ei ole vielä tehty, ja järjestys on suunnitelmassa [RLML-kartografi.md](RLML-kartografi.md).
+
+Projektin karttoja muokataan komennolla:
+
+```
+rlml mapeditor PROJEKTI [KARTTA] [--editor EDITORI]
+```
+
+Editori valitaan valitsimella `--editor`, sitten ympäristömuuttujalla `RLML_MAPEDITOR`, ja oletus on `kartografi`:
+
+| Editori | Mitä avautuu |
+| --- | --- |
+| `kartografi` | Kartografi selaimessa paikallisen palvelimen kautta: kartat, generaattorit nuppeineen, tulostettavat kartat |
+| `kartografi-term` | Kartografi terminaalissa: karttaeditori ja generaattorit ilman tulostusta |
+| `text` | `$VISUAL`, `$EDITOR` tai `vi` yhdelle kartalle |
+| muu sana | komento kuten `text`, esimerkiksi `--editor nano` |
+
+**Tekstieditori** toimii kuten `git commit`:
+1. Kartan lohko (otsikko, piirros ja kartan osiot) avataan väliaikaisena tiedostona.
+2. Kun editori suljetaan, kartta tarkistetaan koko pelin kanssa ja kirjoitetaan takaisin vain kartan omille riveille.
+3. Virheellisestä kartasta komento kysyy: muokkaa uudelleen, hylkää vai tallenna silti.
+
+Muu tiedosto, kuten RogueScript ja muut kartat, ei muutu. Generoitua karttaa voi kokeilla komennolla `rlml gen PELI KARTTA [--seed S] [--set nuppi=arvo] [--show muuttuja]`.
+
 ## Pikaopas
 
 | Tehtävä | Komento tai näppäin |

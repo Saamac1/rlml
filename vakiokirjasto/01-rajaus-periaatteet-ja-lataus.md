@@ -30,10 +30,13 @@ Peli ottaa koko STD:n mukaan rivillä `include lib/std.rlml`. Rivin kannattaa ol
 | `lib/std/exits.rlml` | `EXIT`, `TAKE_EXIT`, `USE_EXIT`, `EXIT_STEP`, `EXIT_CELL`, `TRAVEL_GROUP`, `TRAVEL_ALONE`, `EXIT.LEAVE_OTHERS`, `GROUP_ARRIVAL` | core, ai |
 | `lib/std/adjacency.rlml` | `ADJACENT`, `APART` ja niiden käsittelijät | – |
 | `lib/std/sound.rlml` | äänilajit ja kuulemisen viestit | – |
-| `lib/std/gen.rlml` | generointialgoritmit (luku [10](10-generointi.md)) | – |
+| `lib/std/gen.rlml` | generoinnin ehdot ja mittarit (luku [10](10-generointi.md)) | – |
+| `lib/std/biomes.rlml` | biomit, merikartta, niiden tilet ja tyylit (luku [10.3](10-generointi.md#103-biomit-ja-merikartta)); ei kuulu pakettiin `lib/std.rlml` | gen |
 | `lib/std/text/fi.rlml`, `en.rlml` | STD:n tekstit (luku [9](09-aanet-viestit-ja-tekstit.md)) | – |
 
 Moduuli ottaa tarvitsemansa moduulit itse mukaan, ja sama tiedosto latautuu vain kerran. `move` tarvitsee combat-moduulin, koska törmäys palauttaa jatkokomennon `ATTACK`, ja sound-moduulin, koska askel pitää ääntä `SOUND.STEP` tai `SOUND.SNEAK`. STD:n omien tilejen ASCII-tyylirivit ovat tiedostossa `lib/std/ascii.rlml`, jonka `lib/std.rlml` ottaa mukaan.
+
+**Valinnainen moduuli.** `lib/std/biomes.rlml` tuo maaston tilejä (`STD.WATER`, `STD.FOREST.conifer` …), joita pelillä on usein omasta takaa. Siksi paketti `lib/std.rlml` ei ota sitä mukaan, vaan peli ottaa sen omalla `include`-rivillään. Peli voi vaihtaa biomin tilen omaansa antamalla sen maalarin parametrina tai korvaamalla tilen (`override`, luku [11](11-korvaaminen.md)).
 
 ---
 

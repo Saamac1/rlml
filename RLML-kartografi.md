@@ -214,13 +214,28 @@ Kukin vaihe on oma committinsa omassa repossaan ja jättää testit vihreiksi. R
 
 ### 0. Speksi (RLML, Termplate)
 
+**Tehty 3.12.2026.**
+- **RLML:**
+  - STD 10.3: biomien ja merikartan rajapinta (ilmasto, `BIOME_OF`, maalarit, generaattorit, `STD.WORLD`, tilet ja piirteet). Koodi tulee vaiheessa 2.
+  - STD 1.3: valinnainen moduuli `lib/std/biomes.rlml`.
+  - RS 8.4, M 6.5.3 ja M 9.3: vaiheen 1 lisäfunktiot `components`, `quantile`, `downhill`, `bounds`, `cells` ja `name_area` algoritmeineen. Signatuurit ja tarkistus ovat jo koodissa.
+  - D 8.11: generaattorin alueet ja näkyvä nimi.
+  - D 9.6: kuvasymbolit (`symbol` kuvatiedostoin, `anchor`, `scale`, `density`), Kartografin jo piirtämät lajit, biomien lajit ja työkalun oletustyyli.
+  - `KEHITYSTYOKALUT.md`: luku "Karttaeditorit (suunnitteilla)".
+  - Muutoslokit.
+- **Termplate** (haara `claude/canvas`): `canvas` (luku 5.2), veto (`drag`, luku 9.1), `adjust … step N then TOIMINTO` (luku 7), tapahtuma `paint` (luku 14.3), testitilan veto (luku 14.4) sekä `Canvas` ja `Cells` (luku 16).
+- **Poikkeamat:**
+  - Avoin kysymys 1 (generoidut nimet) ratkaistiin suosituksen mukaan: `name_area(…, text:)`, ja kielitiedosto voittaa.
+  - Säätimiin ei tarvita desimaaleja, koska nupit ovat prosentteja: `adjust WET 0..100 step 5`.
+  - Parametrin väli tehtiin jo generoinnin vaiheessa 0.
+
 **RLML:**
 - **Uusi STD-luku "Biomit ja merikartta":**
   - `lib/std/biomes.rlml`, ilmastokentät ja `BIOME_OF`
   - maalarit ja generaattorit sekä `ISLANDS`
   - tilet ja paperityyli.
 - **STD 1:** valinnainen include voi tuoda tilejä.
-- **RS 8:** `name_area(alue, NIMI)` ja kielitekstit (avoin kysymys 1).
+- **RS 8:** `name_area(alue, NIMI, text:)` ja kielitekstit: kielitiedosto voittaa generaattorin tekstin.
 - **RS 2:** parametrin väli on tehty generoinnin vaiheessa 0 (`rivers: number in 0..3 = 1`, `percent` ilman väliä on 0–100 %).
 - **D 9.6:** paperityylin kuvarivit `symbol`, `anchor`, `scale` ja `density`.
 - **KEHITYSTYOKALUT.md:** luku karttaeditoreista: `rlml mapeditor`, `--editor`, `RLML_MAPEDITOR`, Kartografi selaimessa ja terminaalissa sekä tekstieditori.
@@ -477,9 +492,8 @@ Koko on suhteellinen: S on noin yhden aiemman vaiheen kokoinen (esim. ajastimien
 
 ## Avoimet kysymykset
 
-1. **Generoidut nimet.** Ajossa generoitu kartta ei voi kirjoittaa kielitiedostoa. Suositus: `name_area(a, N, text: "…")` tallentaa tekstin kartan tilaan, ja kielitiedoston rivi voittaa sen. Muokkausaikana Kartografi kirjoittaa tekstin kielitiedostoon.
-2. **Kartografin upotus.** Toimiiko `rlml mapeditor` oletuseditorilla ilman Kartografin checkoutia (`include_dir`)? Suositus: ensin `--app`, ja upotus tehdään, kun muoto vakiintuu. Terminaaliversion Termplate-tiedosto upotetaan heti, koska se on RLML:n repossa.
-3. **Lehti kerrallaan ajossa.** Generoidaanko `STD.WORLD` myöhemmin myös ajossa lehti kerrallaan atlassuunnitelman jälkeen? Siitä tehdään oma suunnitelma.
+1. **Kartografin upotus.** Toimiiko `rlml mapeditor` oletuseditorilla ilman Kartografin checkoutia (`include_dir`)? Suositus: ensin `--app`, ja upotus tehdään, kun muoto vakiintuu. Terminaaliversion Termplate-tiedosto upotetaan heti, koska se on RLML:n repossa.
+2. **Lehti kerrallaan ajossa.** Generoidaanko `STD.WORLD` myöhemmin myös ajossa lehti kerrallaan atlassuunnitelman jälkeen? Siitä tehdään oma suunnitelma.
 
 ## Ei tässä suunnitelmassa
 
