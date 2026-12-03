@@ -1,0 +1,450 @@
+# Biomit, merikartta ja Kartografi – toteutusohje
+
+Tämä on ohje Claude Codelle. Se kertoo, miten:
+- STD saa biomit ja merikartan
+- Kartografi (`~/repos/kartografi`) käyttää niitä RLML:n wasm-moduulin kautta
+- Kartografista tulee itsenäinen selainsovellus, jossa on omat kuvat ja helppo palojen lisäys
+- Kartografi generoi saumattoman biomiatlaksen
+- Kartografilla muokataan RLML-projektin karttoja paikallisesti selaimessa ja terminaalissa.
+
+Suunnitelma rakentuu [generointisuunnitelman](RLML-generointi.md) päälle, josta tarvitaan generoidun kartan lataus, primitiivit, ytimet, `field` ja `rlml gen` (vaiheet 0–4 ja 6). Pohjana ovat commitit:
+- RLML `a8249fe`
+- Kartografi `97b4242`
+- Termplate `bebd8e3`, johon RLML on nyt lukittu.
+
+## Tavoite
+
+1. **Biomit ja merikartta STD:ssä.** Karttasyntetisaattorin suo, taiga ja tuhkaerämaa sekä Kartografin saaristomerikartta ovat STD:n RogueScript-koodia valinnaisessa `include`-tiedostossa.
+2. **Kartografi käyttää samoja generaattoreita kuin peli.** Kartografi ajaa ne RLML:n wasm-moduulilla, joten editorissa generoitu kartta on bittitarkka pelin generoiman kanssa. Nupit ovat generaattorin parametreja, ja skooppi näyttää generaattorin muuttujat.
+3. **Saumaton biomiatlas.** Kartografi generoi atlaksen, jossa biomit vaihtuvat ilmaston mukaan ja liittyvät toisiinsa ilman saumoja. Atlas jaetaan lehdiksi, kun se tallennetaan.
+4. **Itsenäinen web-Kartografi.** Julkaistu PWA on sekä RLML:n esittely että karttageneraattori:
+   - Symbolit ovat vaihdettavia SVG- tai PNG-kuvia.
+   - Uuden palan lisää dialogilla.
+   - Kartalla voi kävellä RLML-pelinä.
+5. **Paikallinen Kartografi.** `rlml kartografi PROJEKTI` avaa projektin kartat muokattaviksi selaimessa ja kirjoittaa muutokset projektin tiedostoihin. Varatienä julkaistu PWA voi avata projektikansion selaimen kansio-oikeudella.
+6. **Terminaali-Kartografi.** `rlml kartografi --term PROJEKTI` tarjoaa karttasyntetisaattorin ja karttaeditorin Termplatella ilman SVG-tulostusta.
+7. **Ei uutta päällekkäisyyttä.** Kartan näkymä (vieritys, kursori, hiiri ja sivellin) on Termplaten yhteinen perusosa. Sitä käyttävät sekä terminaali-Kartografi että RLML:n pelinäkymä.
+
+## Päätökset (käyttäjän päätös 3.12.2026)
+
+**K1. Kartografi ajaa RLML:n wasmia.**
+- Kartografi lataa `rlml-web`-paketin wasm-moduulin ja kutsuu sen rajapintaa (vaihe 3).
+- Kartografin JS-generaattori (`src/generator.js`) poistetaan, kun STD tekee saman.
+- Kartografi saa rakennusvaiheen vain wasm-tiedoston kopiointiin. Muu koodi pysyy tavallisina skripteinä.
+- `file://`-osoitteessa wasm ei lataudu. Silloin generointi ei ole käytettävissä, mutta muokkaus toimii kuten nyt.
+
+**K2. Biomien tilet ovat valinnaisessa includessa.**
+- `lib/std/biomes.rlml` määrittelee biomien tilet, tilejoukot, ascii-glyfit ja paperityylin STD-nimiavaruudessa.
+- Peli ottaa sen käyttöön `include`-rivillä. Ydin-STD ei sisällä sitä, joten ydin ei tunne tilejä.
+- Peli voi vaihtaa tilen omaansa `override`-rivillä tai antaa biomifunktiolle tilen parametrina. Kaikilla tileparametreilla on oletus.
+
+**K3. Atlas generoidaan ensin muokkausaikana.**
+- Kartografi generoi koko atlaksen yhtenä isona karttana ja jakaa sen lehdiksi tallennettaessa, kuten se tekee jo piirretylle atlakselle (D 8.12).
+- Biomit lasketaan silti maailman koordinaattien kentistä (generointisuunnitelman P5), jotta lehti kerrallaan generointi ajossa onnistuu myöhemmin.
+
+**K4. Paikallinen käyttö kahdella tavalla.**
+- Ensisijainen tapa on `rlml kartografi PROJEKTI`: paikallinen palvelin, joka tarkistaa tallennukset ja ajaa generaattorit natiivisti.
+- Varatienä julkaistu PWA avaa kansion File System Access -rajapinnalla (Chrome ja Edge), ja tarkistus ja generointi ajetaan wasmilla.
+
+**K5. Symbolit ovat kuvastossa.**
+- Jokaisella piirtotyypillä on symboli: sisäänrakennettu piirtofunktio tai käyttäjän kuva.
+  - SVG piirretään vektorina.
+  - PNG upotetaan tulosteeseen data-URI:na (`<image>`).
+- Symbolilla on ankkuri, skaalaus (kiinteä tai alueen koon mukaan) ja vaihtoehtoiset kuvat. Vaihtoehdoista arvotaan yksi kuhunkin kohtaan.
+- Sisäänrakennetun symbolin voi viedä SVG-tiedostoksi muokattavaksi ja tuoda takaisin. Palautus tuo alkuperäisen takaisin.
+- Projektissa kuvat ovat tiedostoja, joihin paperityyli viittaa (D 9.6). Itsenäisessä PWA:ssa ne ovat selaimen tallennuksessa ja kulkevat kartaston viennissä.
+
+**K6. Piirto määräytyy datasta.**
+- Nimeen perustuva päättely (`typeOf`: WATER, FOREST …) korvataan tyylin riveillä.
+- Kartografin nykyiset oletukset ovat sisäänrakennettu paperityyli, ja projektin tyyli voittaa ne.
+- Uuden palan dialogi kirjoittaa legendan rivin ja tyylin rivin.
+
+**K7. Kävele kartalla.** Web-Kartografi avaa kartan RLML-pelinä samalla wasmilla. Kartta saa pelaajan, aloituspaikan ja STD:n liikkeen, joten Kartografi esittelee myös moottoria.
+
+**K8. Terminaaliversio Termplatella.**
+- `rlml kartografi --term` käyttää Termplaten moottoria Rust-isännän kautta (`termplate_core::host::Host`).
+- Valikot, lomakkeet ja nupit ovat Termplate-tiedostossa.
+- Generointi, tarkistus ja tallennus tehdään samassa prosessissa ilman koprosessia.
+
+**K9. Kartan näkymä on Termplaten yhteinen perusosa.**
+- Termplate-core saa `canvas`-perusosan: näkymä isompaan solukenttään, vieritys, kursori, hiiren osumat, veto ja sivellin. Solujen sisällön antaa kutsuja.
+- `rlml-app` piirtää kartta-alueensa sen kautta ja pitää itse RLML:n säännöt:
+  - kameran seuraustavat (M 7.1)
+  - näkyvyyden ja muistin
+  - glyfit.
+- Valikoiden ja näppäinkontekstien yhdistäminen on myöhempi, oma työnsä (ks. Ei tässä suunnitelmassa). Siihen asti uutta valikko-ominaisuutta ei tehdä kumpaankaan erikseen.
+
+**K10. Ydin omistaa tiedostomuodon.**
+- `rlml-core` kertoo, missä tiedostossa ja millä riveillä kukin kartta on, ja korvaa kartan rivit uusilla (`patch_map`).
+- Rajapinta tarjotaan kaikille kolmelle käyttäjälle: palvelimelle, wasmille ja terminaaliversiolle.
+- Kartografin JS-jäsennin jäsentää vain yhden kartan lohkon. Sen ei tarvitse tuntea RogueScript-lohkoja, kerroksellisia legendejä eikä muita nykyisen RLML:n rakenteita.
+
+## Malli
+
+### Ilmasto ja biomit
+
+Biomiatlas tehdään kolmesta yhteisestä kentästä, jotka lasketaan maailman koordinaateista:
+
+| Kenttä | Lähde | Mihin |
+| --- | --- | --- |
+| `height` | `value_noise` + saarisolut (merikartta) | meri, ranta, kukkulat ja vuoret |
+| `cold` | pohjois–eteläsuuntainen `gradient`, korkeus ja kohina | lumi, jää ja taiga |
+| `wet` | `value_noise` ja etäisyys mereen (`distance`) | suo, metsä ja aavikko |
+
+- **Biomin valinta.** `STD.BIOME_OF(cold, wet, height)` palauttaa jokaiselle biomille alueen (Whittaker-tyyppinen taulukko). Pienen mittakaavan kohina tekee rajasta rosoisen.
+- **Biomi on maalari, ei generaattori.**
+  ```roguescript
+  fn STD.BIOME.MARSH(area: area, height: field, wet: field, trees: number = .4, reeds: number = .5)
+  ```
+  Kaikki biomit lukevat samoja kenttiä, joten vesi, rannat ja joet jatkuvat biomirajan yli.
+- **Siirtymävyöhyke.** Rajan molemmin puolin on kapea vyöhyke (`near(raja, 2)`), jossa kummankin biomin kasvillisuus harvenee `sprinkle`-funktiolla.
+- **Erilliset generaattorit.** Jokaisella biomilla on myös oma generaattori (esim. `generator STD.MARSH_MAP(…) size 64x30`). Karttasyntetisaattorin kolme patchia ovat näitä.
+
+### Merikartta
+
+`STD.BIOME.ISLANDS` on Kartografin nykyisen generaattorin piirteet RogueScriptinä:
+- **Saaret.** Saaristosolut sijoitetaan hajautettuun ruudukkoon maailman koordinaateissa, jolloin jokaisella solulla on saaren keskipiste. Ne yhdistetään kohinaan.
+- **Maasto.**
+  - Vuoret ja kukkulat saaren korkeuden persentiileistä.
+  - Rantakalliot ja hiekkarannat kohinan pätkinä.
+  - Palmut etelärannoille, metsät ja pensaikot.
+- **Joet** kulkevat vuorilta alamäkeen mereen.
+- **Piirteet:**
+  - aarre pääsaaren sisämaahan
+  - kylät joen varteen
+  - rauniot ylängölle
+  - kraken syvimpään kohtaan.
+- **Nimetyt alueet.** Saaret, vuoristo ja syvänne saavat alueet (D 8.11). Nimet arvotaan parametrina annetusta listasta.
+
+### Ytimen rajapinta
+
+`rlml-core` tarjoaa nämä toiminnot natiivisti (`rlml`-CLI ja palvelin), wasmina (`rlml-web`) ja Rust-kutsuina (terminaaliversio):
+
+| Toiminto | Tekee |
+| --- | --- |
+| `project(files) -> maps` | kartat tiedostoittain: nimi, koko, tiedosto ja rivit (K10) |
+| `map_text(files, map) -> text` | kartan lohko tekstinä (D 8.1) |
+| `patch_map(file_text, map, new_text) -> file_text` | korvaa kartan rivit; muu tiedosto pysyy tavulleen samana |
+| `check(files) -> diagnostics` | latauksen virheet ja varoitukset |
+| `generate(files, generator, args, seed, origin, want_locals) -> { map, areas, texts, warnings, locals }` | generointi; `map` on karttateksti, `locals` paikalliset `field`- ja `area`-muuttujat skooppia varten |
+
+### Kuvasto
+
+Paperityylin rivi viittaa kuvaan (D 9.6:n laajennus):
+
+```
+tiles.glyphs paper
+- KRAKEN    symbol kuvat/kraken.svg anchor bottom scale area
+- FOREST    symbol kuvat/kuusi-1.svg kuvat/kuusi-2.svg density 1
+- VOLCANO   symbol builtin volcano scale area
+```
+
+| Osa | Merkitys |
+| --- | --- |
+| `symbol` | yksi tai useampi kuva. `builtin NIMI` on Kartografin piirtofunktio. |
+| `anchor` | `bottom` (oletus), `center` tai `x,y` kuvan omissa koordinaateissa |
+| `scale` | `fixed` (oletus, ruudun koko) tai `area` (kasvaa yhtenäisen alueen mukana kuten nyt tulivuori ja luola) |
+| `density` | symboleja ruutua kohden, kuten metsissä nyt |
+
+**Vienti.** Sisäänrakennettu symboli piirretään vertailukoossa (ruutu = 32 yksikköä) SVG-tiedostoksi. Ankkuri ja skaalaus kirjoitetaan `data-rlml-*`-attribuutteina, jotka tuonti lukee.
+
+### Termplaten `canvas`
+
+```
+panel EDITOR
+mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+
+legend:
+- m canvas $MAP ansi cursor ROW COL brush BRUSH then PAINT
+```
+
+- **Solut.** Jokainen merkki on solu, ja `MAP`:n rivi on kartan rivi. Kenttä on näkymä kartan päälle, ja se vierii niin, että kursori pysyy näkyvissä.
+- **Piirto.** Hiiren veto ja `paint`-näppäin ajavat `then`-toiminnon jokaiselle siveltimen alle tulevalle solulle. Koprosessitilassa ne lähettävät tapahtuman `paint PANEELI RIVI SARAKE`.
+- **Rust-rajapinta.** `termplate_core::canvas::Canvas` (siirtymä, kursori, sivellin, osumat ja veto) ja trait `Cells` (solun merkki ja tyyli). Näin `rlml-app` antaa solut suoraan maailmasta rakentamatta merkkijonoja.
+- **Desimaalisäätö.** Lisäksi tarvitaan `adjust WET 0..1 step .05` ja toiminto, joka ajetaan arvon muuttuessa (`on change`).
+
+## Speksi (lähtökohta)
+
+**RLML:**
+- D 8.11–8.12: nimetyt alueet ja atlas.
+- D 9.6: paperityyli.
+- STD 1: STD:n rajaus.
+- RS 8: generaattori.
+- Generointisuunnitelma: ytimet ja P1–P6.
+
+**Termplate** (`~/repos/termplate/termplate.md`):
+- Luku 5.1: ruudukko.
+- Luku 7: `adjust`.
+- Luku 14: ajomallit ja testitila.
+- Luku 16: `Host`.
+
+RLML käyttää jo Termplaten `frame`-, `layout`-, `style`- ja `keys`-moduuleja, `panel::detect`-funktiota ja `termplate-term`-cratea. Valikot (`rlml-app/src/menu.rs`), paneelien täyttö (`panel.rs`) ja näppäinkontekstit (`input.rs`) ovat RLML:n omia.
+
+**Kartografi:**
+- `src/rlml.js` jäsentää ja kirjoittaa kokonaisia tiedostoja.
+- `src/renderer.js` piirtää symbolit koodissa: `S.volcano`, `S.skull` ja kraken-lonkerot.
+- `src/rlml.js` päättelee palan tyypin nimestä (`typeOf`).
+- Esimerkit ovat RLML 0.3 -muotoa.
+- Kapteeni Aaltolan nykyinen peli (`~/repos/kapteeni-aaltola/roguelike`) on nykymuotoa.
+
+## Vaiheet
+
+Kukin vaihe on oma committinsa omassa repossaan ja jättää testit vihreiksi. Repo on merkitty vaiheen otsikkoon. Suositeltu järjestys on luvussa [Arvio vaiheittain](#arvio-vaiheittain).
+
+### 0. Speksi (RLML, Termplate)
+
+**RLML:**
+- **Uusi STD-luku "Biomit ja merikartta":**
+  - `lib/std/biomes.rlml`, ilmastokentät ja `BIOME_OF`
+  - maalarit ja generaattorit sekä `ISLANDS`
+  - tilet ja paperityyli.
+- **STD 1:** valinnainen include voi tuoda tilejä.
+- **RS 8:** `name_area(alue, NIMI)` ja kielitekstit (avoin kysymys 2).
+- **RS 2:** parametrin väli `wet: number in 0..1 = .55`.
+- **D 9.6:** paperityylin kuvarivit `symbol`, `anchor`, `scale` ja `density`.
+- **KEHITYSTYOKALUT.md:** luku Kartografista, `rlml kartografi`- ja `--term`-komennoista.
+
+**Termplate:** `canvas` (luku 5), desimaalinen `adjust` ja `on change` (luku 7), tapahtuma `paint` (luku 14.3) ja testitilan veto (`mouse drag X Y X2 Y2`).
+
+### 1. Lisäytimet (RLML)
+
+Biomit ja merikartta tarvitsevat ytimiä, joita generointisuunnitelman vaihe 4 ei tuo. Ne tehdään samoilla säännöillä (P2, P3, P5):
+
+| Ydin | Tulos | Tarve |
+| --- | --- | --- |
+| `components(a: area) -> list area` | yhtenäiset osat kokojärjestyksessä | saaret, pääsaari |
+| `f.quantile(a: area, p: percent) -> number` | kentän persentiili alueella | vuoret ja kukkulat |
+| `downhill(from: pos, f: field, until: area) -> area` | jyrkimmän laskun reitti | joet |
+| `a.bounds -> area` | rajaava suorakaide | nimetyt alueet |
+| `cells(size:, key:) -> list pos` | hajautettu pisteruudukko maailman koordinaateissa | saaristosolut |
+| `name_area(a: area, n: name)` | nimetty alue | saaret, salit |
+
+Testit: testivektorit kuten generointisuunnitelman vaiheessa 4.
+
+### 2. `lib/std/biomes.rlml` (RLML)
+
+- **Sisältö:**
+  - tilet, tilejoukot ja ascii-glyfit
+  - paperityyli Kartografin nykyisille tyypeille ja uusille tyypeille (suo, lumi, laava …)
+  - ilmastokentät ja `BIOME_OF`
+  - maalarit MARSH, TAIGA, ASHLANDS ja ISLANDS
+  - erilliset generaattorit ja `STD.WORLD`.
+- **Testit** (`tests/std_biomes.rs`):
+  - golden-kartat
+  - `STD.REACHABLE` ja tilejen osuudet karttasyntetisaattorin mittareiden mukaan
+  - **saumatesti:** 2×2-lehden maailma yhtenä karttana ja neljä lehteä erikseen omilla `origin`-arvoillaan tuottavat samat kentät ja biomit.
+
+### 3. Ytimen rajapinta (RLML)
+
+Vaiheella on kaksi osaa. Osa 3a ei riipu generoinnista, joten sen voi tehdä heti.
+
+**3a. Tiedostomuoto** (K10):
+- `project`, `map_text`, `patch_map` ja `check` tehdään `rlml-core`en.
+- `patch_map` korvaa kartan otsikon, piirroksen ja osiot `legend:`, `areas:`, `at:` ja `vars:` ja jättää muut rivit tavulleen ennalleen.
+- **Testit:**
+  - Kiertotesti: jokainen tiedosto hakemistoista `esimerkit/` ja `~/repos/kapteeni-aaltola/roguelike` kulkee `map_text` → `patch_map` muuttumattomana.
+  - Yhden ruudun muutos muuttaa yhden rivin.
+
+**3b. Generointi:**
+- `gen::run(model, generator, args, seed, origin, want_locals)` jaetaan `rlml gen`-komennon kanssa. `rlml gen --json` tulostaa saman rakenteen kuin wasm.
+
+**Molemmat wasmiin:**
+- `rlml-web` saa `#[wasm_bindgen]`-funktiot, joille tiedostot annetaan JSON-objektina kuten pelin paketissa (`bundle.rs`).
+- Paketin koko mitataan. Tarvittaessa tehdään kevyempi ominaisuus `--features carto`, josta esitys jää pois.
+- **Testi:** sama tulos natiivisti ja wasmissa (`wasm-pack test --node`).
+
+### 4. Kartografi: generointi wasmilla (Kartografi)
+
+- **Wasmin kopiointi.** `tools/build-rlml.sh RLML_REPO` kopioi wasm-paketin ja STD:n tiedostot hakemistoon `vendor/rlml/`, ja `tools/build-sw.js` lisää ne välimuistiin.
+- **Uusi kartta → Generoi:**
+  - generaattorilista
+  - nupit parametrien välien mukaan
+  - uudelleengenerointi jokaisella säädöllä
+  - skooppi paikallisille muuttujille.
+- **Generoi atlas:**
+  - `STD.WORLD` generoidaan koko atlaksen kokoisena, ja tulos jaetaan lehdiksi nykyisellä atlaskoodilla.
+  - Alueet tulevat atlaksen tai lehtien `areas:`-riveiksi, ja nimet kielitiedostoon.
+- **JS-generaattorit poistuvat.**
+  - `generate` poistuu, kun `STD.BIOME.ISLANDS` kattaa sen piirteet. Testi vertaa piirteiden olemassaoloa.
+  - `generateCave` korvataan STD:n luolalla.
+- **Testit:** generointi Nodessa wasmilla ja atlaksen jako. UI-testi: nupin säätö muuttaa karttaa.
+
+### 5. Kartografi: datapohjainen piirto ja uusi pala (Kartografi)
+
+- **Tyyli datana.**
+  - `typeOf` ja `tiles.js`:n `DEFAULTS` siirretään sisäänrakennetuksi paperityyliksi (`src/default-style.rlml.md`).
+  - Piirtäjä lukee tyypin, täytön ja symbolin tyylistä, ja projektin tyylin rivi voittaa oletuksen.
+- **Uusi pala -dialogi** (Kartan muokkaus -välilehti) kysyy:
+  - tilen nimen (muunnelma ja indeksi sallittuja, D 7.1)
+  - merkin, jonka ehdotus on ensimmäinen vapaa
+  - piirtoluokan (vesi, maa, lattia, seinä, ovi, portaat)
+  - täytön (ei, vaakaviivat, pisteet)
+  - symbolin kuvastosta (vaihe 6) ja tiheyden
+  - nimen selitteeseen.
+
+  Dialogi kirjoittaa legendan rivin ja tyylin rivin, ja olemassa olevan palan voi avata samaan dialogiin.
+- **Uudet piirtotyypit** biomeille: suo, kaislikko, lumi, jää, tunturi, laava, tuhka ja kivikko.
+- **Testit:** nykyiset renderöintitestit tuottavat saman SVG:n datapohjaisella tyylillä. Uusi pala piirtyy ja tallentuu.
+
+### 6. Kartografi: kuvasto (Kartografi)
+
+- **Kuvasto-välilehti** näyttää symbolit: sisäänrakennetut ja ladatut, ankkuri, skaalaus ja vaihtoehdot.
+- **Lataus.** Tiedostovalinta tai vedä ja pudota, SVG tai PNG.
+  - SVG puhdistetaan: skriptit, `on*`-attribuutit ja ulkoiset viittaukset poistetaan.
+  - PNG muunnetaan data-URI:ksi.
+- **Vienti ja paluu.**
+  - Sisäänrakennettu tai ladattu symboli viedään SVG-tiedostoksi `data-rlml-*`-attribuutein.
+  - Muokattu tiedosto tuodaan takaisin samalle symbolille.
+  - Palauta oletus poistaa korvauksen.
+- **Tallennus.**
+  - Projektitilassa (vaihe 9) kuvat ovat tiedostoja hakemistossa `kuvat/`, ja tyyli viittaa niihin.
+  - Itsenäisessä PWA:ssa kuvat ovat IndexedDB:ssä, ja kartaston vienti on zip, jossa ovat RLML-tiedostot ja kuvat. Zip luetaan myös takaisin.
+- **Piirto.** SVG-symboli upotetaan `<symbol>`/`<use>`-parina, ja PNG `<image>`-elementtinä. Tulostus ja PNG-vienti toimivat kuten nyt.
+- **Testit:**
+  - kraken korvattuna SVG:llä ja PNG:llä
+  - vienti → tuonti on tunnistettavasti sama kuin oletus
+  - haitallinen SVG puhdistuu.
+
+### 7. Kartografi: kävele kartalla (Kartografi, RLML)
+
+- **RLML:** `rlml-web` saa tilan, joka käynnistää pelin yhdestä kartasta:
+  - Pelin runko luodaan muistissa: `game` ja `start KARTTA`, `include lib/std.rlml`, STD:n oletuspelaaja ja ascii-glyfit.
+  - Aloituspaikka on `START`, tai jos sitä ei ole, ensimmäinen kuljettava ruutu.
+- **Kartografi:** painike Kävele kartalla avaa pelin omaan näkymäänsä nykyisellä web-pelin koodilla (`main.js`, `worker.js`). Paluu tuo takaisin editoriin.
+- **Testi:** Nodessa käynnistetty peli liikkuu kartalla, ja kartta ei muutu.
+
+### 8. `rlml kartografi PROJEKTI` (RLML)
+
+- **Alikomento:** `rlml kartografi PROJEKTI [--port N] [--app KANSIO]`.
+- **Sovelluksen kansio** on `--app`, ympäristömuuttuja `RLML_KARTOGRAFI` tai `../kartografi`.
+- **Palvelin:**
+  - kuuntelee vain osoitetta 127.0.0.1
+  - käynnistyksessä arvottu tunnus on osoitteessa ja jokaisessa pyynnössä
+  - polut rajataan projektikansioon
+  - kirjoitus sallitaan vain `.rlml`-, `.md`-, `.svg`- ja `.png`-tiedostoihin
+  - komento avaa selaimen.
+- **Rajapinta** on vaiheen 3 toiminnot HTTP:nä:
+
+| Pyyntö | Tekee |
+| --- | --- |
+| `GET /api/project` | `project` |
+| `GET /api/map?name=` | `map_text` |
+| `PUT /api/map?name=` | `patch_map` ja kirjoitus, jos tiedosto ei ole muuttunut lukemisen jälkeen (`If-Match`) |
+| `GET`/`PUT /api/file?path=` | kuvat ja tyylitiedostot |
+| `POST /api/check` | `check` muutokset mukaan lukien |
+| `POST /api/gen` | `generate` |
+
+- **Testit:** väliaikainen projekti, polun pako (`../`), tunnukseton pyyntö ja vanhentunut `If-Match`.
+
+### 9. Kartografi: projektitila (Kartografi)
+
+- **`src/project.js`** tarjoaa toiminnot `list`, `readMap`, `writeMap`, `readFile`, `writeFile`, `check` ja `gen`. Toteutuksia on kaksi:
+  - palvelin (vaihe 8)
+  - File System Access, jossa wasm hoitaa `patch_map`-, `check`- ja `gen`-kutsut.
+- **Tiedosto-välilehti** näyttää projektin kartat tiedostoittain, ja kartan valinta avaa sen editoriin.
+- **Tallennus.** Editori muokkaa kartan lohkoa, ja tallennus lähettää sen `patch_map`-kutsulle. Tyylin ja kielitiedoston rivit kulkevat samoin.
+- **Tarkistus.** Tallennus ajaa ensin `check`-kutsun. Virheellistä karttaa ei tallenneta ilman vahvistusta.
+- **Vanhat esimerkit** muunnetaan nykymuotoon. Vanhan muodon luku säilyy.
+- **Testit:** UI-testi palvelinta vasten. Kapteeni Aaltolan laiturin muutos näkyy `git diff`issä yhtenä rivinä.
+
+### 10. Termplate: `canvas` (Termplate)
+
+- `termplate_core::canvas`:
+  - `Canvas`-tila: siirtymä, kursori, sivellin, veto ja osumat
+  - `Cells`-trait
+  - vieritys, joka pitää kursorin näkyvissä marginaalin verran.
+- **Panel-kenttä** `canvas` (malli edellä): hiiren veto, `paint`-näppäin, `then`-toiminto ja `paint`-tapahtuma koprosessille.
+- **`adjust`** saa desimaaliaskeleen ja `on change` -toiminnon.
+- **Testit:** testitilan veto, vieritys reunalla, sivellin 1–5 ja `examples/paint`, pieni piirto-ohjelma.
+- **Julkaisu:** RLML:n lukko nostetaan tähän committiin vasta vaiheessa 11.
+
+### 11. `rlml-app`: kartta-alue `canvas`in kautta (RLML)
+
+- **`draw.rs`:n kartta-alue käyttää `Canvas`ia:**
+  - siirtymä, rajaus ja hiiren osumat
+  - kamera (M 7.1) laskee halutun siirtymän ja antaa sen `Canvas`ille
+  - solut tulevat `Cells`-toteutuksesta, joka lukee näkymän, muistin ja glyfit.
+- **Katselukursori** (`cursor.rs`) käyttää `Canvas`in kursoria.
+- **Termplaten lukko** nostetaan samassa commitissa.
+- **Testit:**
+  - kaikki golden-transkriptit pysyvät tavulleen samoina
+  - `rlml bench` ei hidastu (nyt noin 0,30 ms painallusta kohden)
+  - Kapteeni Aaltolan playthrough-testit.
+
+### 12. Terminaali-Kartografi (RLML)
+
+- **Rakenne.** Uusi crate `crates/rlml-carto`, joka riippuu `rlml-core`sta, `termplate-core`sta ja `termplate-term`istä.
+  - `kartografi.termplate` upotetaan binääriin.
+  - Rust-isäntä toteuttaa `Host`-traitin. Lausekkeet ovat muuttujaviittauksia ja isännän nimettyjä funktioita, eikä shelliä ajeta.
+- **Näkymät:**
+  - projektin kartat
+  - editori (`canvas`, paletti legendistä, sivellin, kumoa)
+  - generaattori: valinta, nupit `adjust`-säätiminä, siemen, skooppi `canvas`issa ja Generoi atlas.
+- **Tallennus** käyttää vaiheen 3 `patch_map`- ja `check`-toimintoja suoraan.
+- **Komento:** `rlml kartografi --term PROJEKTI`.
+- **Testit:** `termplate render` -askeltiedostot: avaa kartta, maalaa, tallenna, generoi ja säädä nuppia.
+
+### 13. Toteutustesti
+
+- **Kapteeni Aaltola selaimessa:** `rlml kartografi ~/repos/kapteeni-aaltola/roguelike` avataan, laiturille lisätään laatikko, ja `git diff` näyttää vain sen rivin. Playthrough-testit menevät läpi.
+- **Kapteeni Aaltola terminaalissa:** sama muutos tehdään `--term`-versiolla.
+- **Biomiatlas:**
+  - Kartografissa generoidaan 3×2-lehden `STD.WORLD`-atlas, jossa on suota, taigaa, tuhkaa ja saaristoa.
+  - Atlas tallennetaan hakemistoon `esimerkit/maailma`, ja `rlml check` menee läpi.
+  - Lehdillä voi kävellä yksi kerrallaan.
+- **Itsenäinen PWA:**
+  - Asennuksen jälkeen ilman verkkoa: generointi, kävely ja kuvaston kraken omana PNG:nä tulosteessa.
+  - Kansio-oikeudella avattu projekti tallentuu.
+
+## Arvio vaiheittain
+
+Koko on suhteellinen: S on noin yhden aiemman vaiheen kokoinen (esim. ajastimien vaihe 1), M kaksi tai kolme kertaa sen kokoinen ja L sitä suurempi.
+
+| Vaihe | Koko | Riippuu | Suurin riski | Mitä vaihe todistaa |
+| --- | --- | --- | --- | --- |
+| 0 Speksi | M | – | Termplaten ja RLML:n speksit voivat erkaantua | rajapinnat ennen koodia |
+| 1 Lisäytimet | M | generointi 0–4 | `downhill` ja `quantile` kiintopisteessä tasapelitilanteissa | ytimien laajennettavuus |
+| 2 Biomit | L | 1 | taiteellinen viritys vie aikaa, eikä mittari kerro, onko tulos kaunis | saumattomuus ja ilmastomalli |
+| 3a Tiedostomuoto | M | – | kartan rivien rajaus (mihin kartta päättyy) monimutkaisissa tiedostoissa | Kartografi ei tarvitse koko RLML-jäsennintä |
+| 3b Generointi | S | generointi 6 | wasm-paketin koko | sama tulos kaikkialla |
+| 4 Kartografi: generointi | M | 2, 3b | rakennusvaihe Kartografiin, jossa sitä ei ole ollut | K1 |
+| 5 Datapohjainen piirto | M | – | nykyisten SVG-tulosteiden on pysyttävä samoina | K6 |
+| 6 Kuvasto | M | 5 | SVG:n puhdistus ja ankkurien yhtenäisyys eri lähteistä | K5 |
+| 7 Kävele kartalla | S | 3 | aloituspaikka ja kulkukelpoisuus ilman pelin omaa dataa | K7 |
+| 8 Palvelin | S | 3a | turvallisuus: polut, tunnus ja kirjoitusoikeus | K4 |
+| 9 Projektitila | M | 8 (3a wasmina varatielle) | kaksi tallennustapaa samalla rajapinnalla | paikallinen editori |
+| 10 Termplate `canvas` | M | 0 | rajapinnan on sovittava sekä RLML:lle että editorille | K9 |
+| 11 `rlml-app` siirto | M | 10 | piirron pienet erot rikkovat golden-transkriptit | ei päällekkäisyyttä |
+| 12 Terminaali-Kartografi | L | 3, 10 (11 suositeltava ensin) | Termplaten lausekkeet Rust-isännällä ja valikkojen kypsyys | K8 |
+| 13 Toteutustesti | S | kaikki | – | koko ketju |
+
+**Havainnot:**
+- **Kolme erillistä ketjua.** Paikallinen editori (3a → 8 → 9), generointi (generointisuunnitelma → 1 → 2 → 3b → 4) ja terminaali (10 → 11 → 12) etenevät toisistaan riippumatta. Web-version omat vaiheet 5–7 voi tehdä minkä tahansa niistä rinnalla.
+- **K10 poistaa suunnitelman suurimman riskin.** Alkuperäisessä versiossa Kartografin JS-jäsentimen olisi pitänyt oppia nykyinen RLML ja kirjoittaa tiedostoja tavulleen oikein. Kun ydin rajaa kartan rivit ja korvaa ne, JS käsittelee vain yhden kartan lohkon. Sama koodi palvelee palvelinta, wasmia ja terminaaliversiota.
+- **Pisin riippuvuus on generointisuunnitelma.** Sen vaiheet 0–4 ovat yhdessä suurempia kuin mikään tämän suunnitelman vaihe. Biomeja ei voi aloittaa ennen niitä, mutta editorin, kuvaston ja `canvas`in voi.
+- **Vaihe 2 on vaikein arvioida.** Saumattomuuden ja mittarit voi testata, kauneutta ei. Karttasyntetisaattorin parametrit ovat hyvä lähtökohta, ja Kartografin nupit (vaihe 4) helpottavat viritystä. Siksi vaiheesta 2 kannattaa tehdä ensin yksi biomi ja siirtymä läpi koko ketjun ennen muita.
+- **Vaihe 11 on ainoa, joka koskee pelien toimintaa.** Golden-transkriptit ja Aaltolan testit vahtivat sitä. Jos ero syntyy, kartta-alue siirretään ensin vain hiiren osumien osalta.
+- **Vaihe 12 on suurin uusi koodi.** Se on myös ensimmäinen Rust-isäntä Termplatelle. Jos Termplaten moottori tarvitsee isännältä enemmän kuin luku 16 kuvaa, se kirjataan Termplaten speksiin eikä kierretä RLML:n puolella.
+- **Kartografin repossa ei ole CI:tä.** Vaiheiden 4–7 ja 9 testit ajetaan käsin (`npm test` ja `npm run test:ui`). CI kannattaa lisätä vaiheen 4 yhteydessä, kun wasm tulee mukaan.
+
+**Suositeltu järjestys:**
+1. **0 → 3a → 8 → 9:** paikallinen editori Kapteeni Aaltolalle on heti hyödyllinen eikä odota generointia.
+2. **5 → 6:** web-version kuvasto ja palat.
+3. **Generointisuunnitelma 0–4 ja 6 → 1 → 2 (ensin yksi biomi) → 3b → 4 → 7:** generointi ja esittely.
+4. **10 → 11 → 12:** terminaaliversio.
+5. **13.**
+
+## Avoimet kysymykset
+
+1. **Parametrin välin syntaksi.** `wet: number in 0..1 = .55` vai `wet: 0..1 = .55`? Suositus: ensimmäinen.
+2. **Generoidut nimet.** Ajossa generoitu kartta ei voi kirjoittaa kielitiedostoa. Suositus: `name_area(a, N, text: "…")` tallentaa tekstin kartan tilaan, ja kielitiedoston rivi voittaa sen. Muokkausaikana Kartografi kirjoittaa tekstin kielitiedostoon.
+3. **Kartografin upotus.** Toimiiko `rlml kartografi` ilman Kartografin checkoutia (`include_dir`)? Suositus: ensin `--app`, ja upotus tehdään, kun muoto vakiintuu. Terminaaliversion Termplate-tiedosto upotetaan heti, koska se on RLML:n repossa.
+4. **Lehti kerrallaan ajossa.** Generoidaanko `STD.WORLD` myöhemmin myös ajossa lehti kerrallaan atlassuunnitelman jälkeen? Siitä tehdään oma suunnitelma.
+
+## Ei tässä suunnitelmassa
+
+- **Valikoiden ja näppäinkontekstien yhdistäminen.** Valikkopino, `hide when` ja `disabled when`, `final`, `open X stack` sekä kontekstipino on nyt toteutettu sekä Termplateen että `rlml-app`iin (`menu.rs`, `input.rs`). Ne siirretään Termplate-coreen niin, että lausekkeet arvioidaan `Host`-traitin kautta, ja `rlml-app` ottaa ne käyttöön vähitellen. Tästä tehdään oma suunnitelma.
+- Ajonaikainen atlaksen generointi lehti kerrallaan ja atlaksen kulku pelissä (RLML-atlas.md).
+- Laivojen generaattori.
+- Karttasyntetisaattorin oman maalauslohkon käyttöliittymä. Kartografissa maalaus on generaattorin koodia.
