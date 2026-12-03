@@ -449,6 +449,23 @@ Vaiheella on kaksi osaa. Osa 3a ei riipu generoinnista, joten sen voi tehdä het
 
 ### 9. Kartografi: projektitila (Kartografi)
 
+**Tehty 3.12.2026** (palvelinversio).
+- **`src/project.js`:**
+  - `blockDoc` jäsentää kartan lohkon Kartografin kartastoksi. Kartta, jonka otsikossa on muita määreitä tai jonka piirros ei ole aidassa, avataan vain luettavaksi.
+  - `patchBlock` muuttaa lohkon tekstistä vain sen, mikä muuttui: piirroksen rivit, otsikon koon sekä legendin ja alueiden rivit. Säilyneet legendin rivit pysyvät sellaisinaan.
+  - Palvelimen rajapinnan asiakas.
+- **Tiedosto-välilehden Projekti-osio:** kartat tiedostoittain, avaus (myös `#map=NIMI`), Tallenna projektiin (myös yläpalkissa ja `Ctrl+S`, piste tallentamattomista muutoksista), virheet, tallennus virheistä huolimatta ja uusi kartta.
+- Projektin karttaa ei tallenneta selaimen kartastoon.
+- **Testit:**
+  - `tests/project.test.js`: yksikkötestit.
+  - `RLML_BIN` ja `RLML_GAMES` ajavat saman oikeaa palvelinta vasten. Kaikki 13 esimerkkien ja Kapteeni Aaltolan karttaa ovat muokattavia, palaavat muuttumattomina, ja yhden ruudun muutos on yksi rivi.
+  - Selaimessa (headless Firefox puppeteer-corella) avaus, tallennus (tiedostossa muuttui yksi rivi), uusi kartta ja ei sivuvirheitä.
+- **Ei vielä:**
+  - Varatie File System Access tarvitsee wasmin (vaihe 4).
+  - Paperityylin ja kielitiedoston rivit projektiin.
+  - Vanhojen esimerkkien muunnos.
+  - Projektitilan testi `tests/ui`-kansioon: tällä koneella ei ole Puppeteerin Chromea.
+
 - **`src/project.js`** tarjoaa toiminnot `list`, `readMap`, `writeMap`, `readFile`, `writeFile`, `check` ja `gen`. Toteutuksia on kaksi:
   - palvelin (vaihe 8b)
   - File System Access, jossa wasm hoitaa `patch_map`-, `check`- ja `gen`-kutsut.
