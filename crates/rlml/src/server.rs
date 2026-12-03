@@ -660,9 +660,12 @@ pub fn run(files: &dyn Files, root: &Path, main: &str, setup: Setup) -> ExitCode
     if let Some(m) = &setup.map {
         url.push_str(&format!("#map={m}"));
     }
-    println!("Kartografi: {url}");
-    println!("ctrl+c stops the server");
-    let _ = std::io::stdout().flush();
+    // a closed stdout (a tool that read the address and went) must not
+    // stop the server: println! would panic on the broken pipe
+    let mut out = std::io::stdout().lock();
+    let _ = write!(out, "Kartografi: {url}\nctrl+c stops the server\n");
+    let _ = out.flush();
+    drop(out);
     if setup.open {
         open_browser(&url);
     }

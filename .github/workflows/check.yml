@@ -1,6 +1,7 @@
-# Formatting check on every branch and pull request: the code is in
-# rustfmt's default style (cargo fmt --all). A ruleset on main can
-# require this check, so unformatted code does not get into main.
+# Formatting and tests on every branch and pull request: the code is in
+# rustfmt's default style (cargo fmt --all), and the workspace's tests
+# pass. A ruleset on main requires the fmt job, so unformatted code does
+# not get into main; the test job shows failing tests before a merge.
 name: Check
 
 on:
@@ -19,3 +20,19 @@ jobs:
 
       - name: Formatting
         run: cargo fmt --all -- --check
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      # gilrs, the terminal's pad reader, needs udev to build natively
+      - name: System libraries
+        run: sudo apt-get update && sudo apt-get install -y libudev-dev
+
+      - name: Tests
+        run: cargo test --workspace

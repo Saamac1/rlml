@@ -36,6 +36,8 @@ legend:
 
 struct Served {
     child: Child,
+    /// The server's stdout, kept open as a terminal would be.
+    _out: Option<BufReader<std::process::ChildStdout>>,
     port: u16,
     token: String,
     dir: PathBuf,
@@ -70,9 +72,8 @@ fn serve(name: &str) -> Served {
         .spawn()
         .unwrap();
     let mut line = String::new();
-    BufReader::new(child.stdout.take().unwrap())
-        .read_line(&mut line)
-        .unwrap();
+    let mut out = BufReader::new(child.stdout.take().unwrap());
+    out.read_line(&mut line).unwrap();
     // Kartografi: http://127.0.0.1:PORT/?token=TOKEN
     let url = line
         .trim()
@@ -83,6 +84,7 @@ fn serve(name: &str) -> Served {
     let (port, token) = rest.split_once("/?token=").unwrap();
     Served {
         child,
+        _out: Some(out),
         port: port.parse().unwrap(),
         token: token.to_string(),
         dir,
@@ -331,4 +333,19 @@ fn files_stay_in_the_game_and_writes_take_only_some_kinds() {
     assert_eq!(status, 200);
     let (status, _, _) = http(&s, "POST", "/api/gen", &[("Cookie", &c)], "");
     assert_eq!(status, 501);
+}
+
+/// A tool may read the address and close the server's stdout: the server
+/// goes on. A broken pipe once stopped it, and the requests that waited
+/// were reset.
+#[test]
+fn a_closed_stdout_does_not_stop_the_server() {
+    let mut s = serve("stdout");
+    s._out = None;
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    let c = cookie(&s);
+    for _ in 0..3 {
+        let (status, _, _) = http(&s, "GET", "/api/project", &[("Cookie", &c)], "");
+        assert_eq!(status, 200);
+    }
 }
