@@ -4,6 +4,7 @@
 //! it is tested with the rest of the workspace.
 
 pub mod bundle;
+pub mod carto;
 pub mod cells;
 pub mod game;
 pub mod keys;

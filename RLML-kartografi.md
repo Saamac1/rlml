@@ -275,6 +275,19 @@ Testit: testivektorit kuten generointisuunnitelman vaiheessa 4.
 Vaiheella on kaksi osaa. Osa 3a ei riipu generoinnista, joten sen voi tehdä heti.
 
 **3a. Tiedostomuoto** (K10):
+
+**Tehty 3.12.2026.**
+- **Ydin:** `rlml-core/src/carto.rs`.
+  - `project(files, main)` listaa pelin omien tiedostojen kartat ja prefabit tiedostoineen, riveineen ja kokoineen. Generoidut kartat ovat lajia `generated` ilman rivejä. Moottorin ja pelaajan tiedostot jäävät pois.
+  - `map_text` ja `find` rajaavat lohkon otsikosta viimeiseen piirroksen riviin, sulkevaan aitaan, riviin tai osioon. Ympäröivät kommentit kuuluvat tiedostolle.
+  - `patch_map` vaatii, että uusi teksti on yksi samanlajinen ja -niminen lohko. Se säilyttää muun tiedoston ja rivinvaihdot (myös CRLF).
+  - Tarkistus on nykyinen `check_game`.
+- **Wasm:** `rlml-web/src/carto.rs` palauttaa tulokset JSON-muodossa ja on testattavissa natiivisti. `wasm.rs` saa funktiot `carto_project`, `carto_check`, `carto_map_text` ja `carto_patch_map`. Paketti annetaan samassa muodossa kuin `game.json`.
+- **Testit:**
+  - Yksikkötestit.
+  - `tests/carto.rs`: jokainen esimerkkipelin kartta palaa muuttumattomana, ja yhden ruudun muutos muuttaa yhden rivin.
+  - `RLML_CARTO_GAMES=~/repos/kapteeni-aaltola/roguelike` ajaa saman Kapteeni Aaltolalle, ja se menee läpi.
+- **Ei vielä:** wasm-testi Nodella (`wasm-pack test`) tehdään vaiheessa 3b, kun generointikin tulee mukaan.
 - `project`, `map_text`, `patch_map` ja `check` tehdään `rlml-core`en.
 - `patch_map` korvaa kartan otsikon, piirroksen ja osiot `legend:`, `areas:`, `at:` ja `vars:` ja jättää muut rivit tavulleen ennalleen.
 - **Testit:**

@@ -1,6 +1,7 @@
 //! RLML loader: parsing, loading and load-time checks (M 2). No I/O: files
 //! come through [`load::Files`].
 
+pub mod carto;
 pub mod check;
 pub mod devmod;
 pub mod error;

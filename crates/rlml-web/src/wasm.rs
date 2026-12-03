@@ -264,3 +264,41 @@ impl WebGame {
             .collect()
     }
 }
+
+// ---- map editing for Kartografi (RLML-kartografi.md K10) ----
+
+/// The bundle's game maps and load report as JSON:
+/// `{"maps": [{name, kind, file, first, last, width, height}], "diagnostics": [...]}`.
+#[wasm_bindgen]
+pub fn carto_project(bundle: JsValue) -> Result<String, JsValue> {
+    let (files, main) = carto_files(&bundle)?;
+    Ok(crate::carto::project(&files, &main))
+}
+
+/// The bundle's load and check report as JSON: `[{level, file, line, message}]`.
+#[wasm_bindgen]
+pub fn carto_check(bundle: JsValue) -> Result<String, JsValue> {
+    let (files, main) = carto_files(&bundle)?;
+    Ok(crate::carto::check(&files, &main))
+}
+
+/// The block of map `name` in a file's text.
+#[wasm_bindgen]
+pub fn carto_map_text(file: &str, src: &str, name: &str) -> Result<String, JsValue> {
+    rlml_core::carto::map_text(file, src, name).map_err(err)
+}
+
+/// The file's text with the block of map `name` replaced by `text`; the
+/// rest of the file stays as it was.
+#[wasm_bindgen]
+pub fn carto_patch_map(file: &str, src: &str, name: &str, text: &str) -> Result<String, JsValue> {
+    rlml_core::carto::patch_map(file, src, name, text).map_err(err)
+}
+
+fn carto_files(bundle: &JsValue) -> Result<(rlml_core::load::MemFiles, String), JsValue> {
+    let main = Reflect::get(bundle, &JsValue::from_str("main"))?
+        .as_string()
+        .unwrap_or_else(|| "game.rlml".into());
+    let files = crate::bundle::files(tree(bundle, "game")?, tree(bundle, "engine")?);
+    Ok((files, main))
+}
