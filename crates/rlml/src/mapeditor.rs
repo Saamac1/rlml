@@ -88,10 +88,10 @@ pub fn split(cmd: &str) -> Result<Vec<String>, String> {
 
 /// The game's files with one file read from memory: a check sees the map
 /// as edited before it is written.
-struct Overlay<'a> {
-    inner: &'a dyn Files,
-    path: String,
-    text: String,
+pub(crate) struct Overlay<'a> {
+    pub inner: &'a dyn Files,
+    pub path: String,
+    pub text: String,
 }
 
 impl Files for Overlay<'_> {
@@ -150,13 +150,8 @@ pub fn run(
     editor: Editor,
 ) -> ExitCode {
     let cmd = match editor {
-        Editor::Kartografi => {
-            eprintln!(
-                "the editor `kartografi` is not here yet (RLML-kartografi.md step 8b); \
-                 --editor text edits one map in a text editor"
-            );
-            return ExitCode::from(2);
-        }
+        // `main` serves Kartografi itself (server.rs)
+        Editor::Kartografi => unreachable!("Kartografi is served before"),
         Editor::KartografiTerm => {
             eprintln!(
                 "the editor `kartografi-term` is not here yet (RLML-kartografi.md step 12); \

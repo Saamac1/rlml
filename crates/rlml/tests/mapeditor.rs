@@ -131,14 +131,11 @@ fn the_block_keeps_its_name() {
 }
 
 #[test]
-fn kartografi_is_the_default_and_comes_later() {
+fn kartografi_is_the_default_and_needs_its_folder() {
     let dir = game("default");
-    let (ok, _, err) = rlml(&dir, &["HALL"], None);
+    let (ok, _, err) = rlml(&dir, &["HALL", "--app", "/nonexistent/kartografi"], None);
     assert!(!ok);
-    assert!(
-        err.contains("the editor `kartografi` is not here yet"),
-        "{err}"
-    );
+    assert!(err.contains("no Kartografi here"), "{err}");
     assert!(err.contains("--editor text"), "{err}");
 }
 

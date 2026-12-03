@@ -410,6 +410,22 @@ Vaiheella on kaksi osaa. Osa 3a ei riipu generoinnista, joten sen voi tehdä het
 
 ### 8b. Kartografin palvelin (RLML)
 
+**Tehty 3.12.2026.**
+- `crates/rlml/src/server.rs`: oma pieni HTTP/1.1-palvelin ilman riippuvuuksia, yksi pyyntö kerrallaan ja `Connection: close`.
+- **Suojaus:**
+  - Tunnus on osoitteessa, ja sivu saa sen evästeenä (`HttpOnly`, `SameSite=Strict`).
+  - `Host` tarkistetaan DNS-rebindingin varalta.
+  - Polut rajataan, ja kirjoitus sallitaan vain `.rlml`-, `.md`-, `.svg`- ja `.png`-tiedostoihin.
+- **Rajapinta:**
+  - `project`, `map` (GET, PUT `If-Match`-tiivisteellä, POST uudelle kartalle), `template`, `file` (GET `ETag`-otsakkeella, PUT `If-Match`- tai `If-None-Match: *` -otsakkeella), `check` ja `gen` (501).
+  - `dry=1` tarkistaa kirjoittamatta, ja `force=1` kirjoittaa virheistä huolimatta.
+  - Kartan tarkistus käyttää samaa muistikerrosta kuin tekstieditori.
+- **Ydin:** JSON-muunnokset siirrettiin `rlml-core::carto`on, ja `rlml-web` käyttää niitä.
+- `--new` kuuluu tekstieditorille. Kartografi tekee uudet kartat sivullaan rajapinnan kautta.
+- **Testit:** `crates/rlml/tests/server.rs` (tunnus ja eväste, vieras `Host`, kartan luku ja kirjoitus, vanhentunut tiiviste, rikkinäinen kartta, kuivaharjoitus, uusi kartta, varattu nimi, lataamaton tiedosto, tiedostojen rajaus ja kirjoitettavat lajit), polkujen, dekoodauksen ja tiivisteen yksikkötestit.
+- Kokeiltu oikealla Kartografilla ja Kapteeni Aaltolalla: sivu ja `src/main.js` latautuvat, ja `/api/project` listaa kartat.
+- **Ei vielä:** Kartografin sivu ei käytä rajapintaa. Se on vaihe 9.
+
 - **Käynnistys:** `rlml mapeditor PROJEKTI [KARTTA] [--port N] [--app KANSIO]` oletuseditorilla `kartografi`.
 - **Sovelluksen kansio** on `--app`, ympäristömuuttuja `RLML_KARTOGRAFI` tai `../kartografi`.
 - **Palvelin:**

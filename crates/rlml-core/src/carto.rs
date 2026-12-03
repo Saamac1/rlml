@@ -8,7 +8,7 @@
 //! header to the last of them (D 8.1). Comments and prose around the block
 //! belong to the file, not to the map.
 
-use crate::error::Report;
+use crate::error::{Level, Report};
 use crate::load::{Files, Root};
 use crate::model::Kind;
 use crate::syntax::{self, RawBlock};
@@ -299,6 +299,78 @@ fn span(b: &RawBlock, lines: &[&str]) -> (usize, usize) {
         }
     }
     (b.line, last)
+}
+
+// ---- JSON for tools: Kartografi's page and the local server ----
+
+/// A JSON string literal.
+pub fn json_str(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+pub fn entry_json(m: &MapEntry) -> String {
+    format!(
+        "{{\"name\":{},\"kind\":{},\"file\":{},\"first\":{},\"last\":{},\"width\":{},\"height\":{}}}",
+        json_str(&m.name),
+        json_str(&m.kind),
+        json_str(&m.file),
+        m.first,
+        m.last,
+        m.width,
+        m.height
+    )
+}
+
+/// The report as `[{"level","file","line","message"}]`.
+pub fn diagnostics_json(r: &Report) -> String {
+    let rows: Vec<String> =
+        r.0.iter()
+            .map(|d| {
+                let level = if d.level == Level::Error {
+                    "error"
+                } else {
+                    "warning"
+                };
+                format!(
+                    "{{\"level\":\"{level}\",\"file\":{},\"line\":{},\"message\":{}}}",
+                    json_str(&d.file),
+                    d.line,
+                    json_str(&d.message)
+                )
+            })
+            .collect();
+    format!("[{}]", rows.join(","))
+}
+
+/// `{"maps": [...], "diagnostics": [...]}` for the game's own maps.
+pub fn project_json(files: &dyn Files, main: &str) -> String {
+    let (maps, report) = project(files, main);
+    let maps: Vec<String> = maps.iter().map(entry_json).collect();
+    format!(
+        "{{\"maps\":[{}],\"diagnostics\":{}}}",
+        maps.join(","),
+        diagnostics_json(&report)
+    )
+}
+
+/// The load and check report of the game as it is in `files`.
+pub fn check_json(files: &dyn Files, main: &str) -> String {
+    let (_, report) = crate::check_game(files, main);
+    diagnostics_json(&report)
 }
 
 #[cfg(test)]

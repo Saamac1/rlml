@@ -9,6 +9,7 @@ use rlml_core::load::{Files, Root};
 use rlml_core::model::Kind;
 
 mod mapeditor;
+mod server;
 
 struct DiskFiles {
     game: PathBuf,
@@ -144,7 +145,8 @@ const USAGE: &str = "usage: rlml check GAME [--lib DIR]
        rlml bench GAME [--seed N] [--keys \"KEY …\" | --keys-file FILE] [--repeat N] [--lib DIR]
        rlml mod export GAME NAME [--dry-run] [--lib DIR]
        rlml mod merge GAME NAME [--dry-run] [--yes] [--lib DIR]
-       rlml mapeditor GAME [MAP | --new NAME [--size WxH] [--file PATH]] [--editor EDITOR] [--lib DIR]
+       rlml mapeditor GAME [MAP | --new NAME [--size WxH] [--file PATH]] [--editor EDITOR]
+                [--port N] [--app DIR] [--no-open] [--lib DIR]
 
 check loads the game and reports load errors and warnings (M 2).
 run plays a new game without a screen: each key is one player's turn,
@@ -204,7 +206,14 @@ is discarded and kept in the temporary file. Without MAP the maps are
 listed to choose from. --new NAME makes a map: a walled floor of --size
 (20x10) with the game's wall and floor tiles opens in the editor and
 goes to the end of --file, by default maps/name.rlml, which the game
-must load. kartografi and kartografi-term come later.
+must load.
+kartografi serves Kartografi's files (--app, RLML_KARTOGRAFI or
+kartografi next to this workspace) and an API on the game's maps at
+http://127.0.0.1:PORT (--port, by default a free one), and opens the
+address in the browser unless --no-open. The address holds a token; the
+server writes only the game's .rlml, .md, .svg and .png files, and a map
+only after the whole game is checked with it. kartografi-term comes
+later.
 bench plays the keys as run does, --repeat times, without drawing, and
 prints how long loading and playing took. Built with `--features
 stats`, it also prints the interpreter's counters: statements, body
@@ -241,6 +250,9 @@ fn main() -> ExitCode {
     let mut new_map: Option<String> = None;
     let mut new_size: (usize, usize) = (20, 10);
     let mut new_file: Option<String> = None;
+    let mut port: u16 = 0;
+    let mut app: Option<PathBuf> = None;
+    let mut open = true;
     if ![
         "check",
         "run",
@@ -349,6 +361,21 @@ fn main() -> ExitCode {
                 }
                 i += 1;
             }
+            "--port" if command == "mapeditor" && i + 1 < args.len() => {
+                match args[i + 1].parse() {
+                    Ok(n) => port = n,
+                    Err(_) => {
+                        eprintln!("--port takes a port number");
+                        return ExitCode::from(2);
+                    }
+                }
+                i += 1;
+            }
+            "--app" if command == "mapeditor" && i + 1 < args.len() => {
+                app = Some(PathBuf::from(&args[i + 1]));
+                i += 1;
+            }
+            "--no-open" if command == "mapeditor" => open = false,
             "--file" if command == "mapeditor" && i + 1 < args.len() => {
                 new_file = Some(args[i + 1].clone());
                 i += 1;
@@ -433,6 +460,27 @@ fn main() -> ExitCode {
             }
         };
         let root = files.game.clone();
+        if chosen == mapeditor::Editor::Kartografi {
+            if new_map.is_some() {
+                eprintln!(
+                    "--new goes with a text editor; Kartografi makes new maps on its own page"
+                );
+                return ExitCode::from(2);
+            }
+            let Some(app) = server::app_dir(app) else {
+                eprintln!(
+                    "no Kartografi found: give --app DIR or RLML_KARTOGRAFI, or use --editor text"
+                );
+                return ExitCode::from(2);
+            };
+            let setup = server::Setup {
+                port,
+                app,
+                map: map_name.clone(),
+                open,
+            };
+            return server::run(&files, &root, &main, setup);
+        }
         let new = new_map.map(|name| mapeditor::NewMap {
             name,
             size: new_size,

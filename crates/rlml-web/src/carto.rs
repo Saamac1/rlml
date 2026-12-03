@@ -3,78 +3,18 @@
 //! the page reads them with `JSON.parse`. The wasm glue only passes the
 //! bundle's files and the strings through.
 
-use rlml_core::carto::{self, MapEntry};
-use rlml_core::error::{Level, Report};
 use rlml_core::load::MemFiles;
 
-/// A JSON string literal.
-pub fn json_str(s: &str) -> String {
-    let mut out = String::with_capacity(s.len() + 2);
-    out.push('"');
-    for c in s.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
-            c => out.push(c),
-        }
-    }
-    out.push('"');
-    out
-}
-
-fn entry(m: &MapEntry) -> String {
-    format!(
-        "{{\"name\":{},\"kind\":{},\"file\":{},\"first\":{},\"last\":{},\"width\":{},\"height\":{}}}",
-        json_str(&m.name),
-        json_str(&m.kind),
-        json_str(&m.file),
-        m.first,
-        m.last,
-        m.width,
-        m.height
-    )
-}
-
-/// The report as `[{"level","file","line","message"}]`.
-pub fn diagnostics(r: &Report) -> String {
-    let rows: Vec<String> =
-        r.0.iter()
-            .map(|d| {
-                let level = if d.level == Level::Error {
-                    "error"
-                } else {
-                    "warning"
-                };
-                format!(
-                    "{{\"level\":\"{level}\",\"file\":{},\"line\":{},\"message\":{}}}",
-                    json_str(&d.file),
-                    d.line,
-                    json_str(&d.message)
-                )
-            })
-            .collect();
-    format!("[{}]", rows.join(","))
-}
+pub use rlml_core::carto::{diagnostics_json as diagnostics, json_str};
 
 /// `{"maps": [...], "diagnostics": [...]}` for the game's own maps.
 pub fn project(files: &MemFiles, main: &str) -> String {
-    let (maps, report) = carto::project(files, main);
-    let maps: Vec<String> = maps.iter().map(entry).collect();
-    format!(
-        "{{\"maps\":[{}],\"diagnostics\":{}}}",
-        maps.join(","),
-        diagnostics(&report)
-    )
+    rlml_core::carto::project_json(files, main)
 }
 
 /// The load and check report of the game as it is in `files`.
 pub fn check(files: &MemFiles, main: &str) -> String {
-    let (_, report) = rlml_core::check_game(files, main);
-    diagnostics(&report)
+    rlml_core::carto::check_json(files, main)
 }
 
 #[cfg(test)]

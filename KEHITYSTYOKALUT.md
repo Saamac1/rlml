@@ -230,7 +230,7 @@ break <engine>/lib/std/move.rlml:59 in STD.MOVE (depth 1): dir = east, self = en
 
 ## Karttaeditorit
 
-> Tekstieditori toimii jo. Kartografi selaimessa ja terminaalissa sekä `rlml gen` ovat tulossa, ja niiden järjestys on suunnitelmassa [RLML-kartografi.md](RLML-kartografi.md).
+> Tekstieditori ja Kartografin paikallinen palvelin toimivat jo. Kartografin sivu ei vielä käytä palvelinta projektin karttoihin (vaihe 9), ja terminaaliversio ja `rlml gen` ovat tulossa. Järjestys on suunnitelmassa [RLML-kartografi.md](RLML-kartografi.md).
 
 Projektin karttoja muokataan komennolla:
 
@@ -242,7 +242,7 @@ Editori valitaan valitsimella `--editor`, sitten ympäristömuuttujalla `RLML_MA
 
 | Editori | Mitä avautuu |
 | --- | --- |
-| `kartografi` | Kartografi selaimessa paikallisen palvelimen kautta: kartat, generaattorit nuppeineen, tulostettavat kartat (tulossa) |
+| `kartografi` | Kartografi selaimessa paikallisen palvelimen kautta: kartat, generaattorit nuppeineen, tulostettavat kartat (palvelin toimii, sivun projektitila tulossa) |
 | `kartografi-term` | Kartografi terminaalissa: karttaeditori ja generaattorit ilman tulostusta (tulossa) |
 | `text` | `$VISUAL`, `$EDITOR` tai `vi` yhdelle kartalle |
 | muu sana | komento kuten `text`, esimerkiksi `--editor nano` |
@@ -256,6 +256,22 @@ Editori valitaan valitsimella `--editor`, sitten ympäristömuuttujalla `RLML_MA
 $ rlml mapeditor ~/pelit/aaltola DECK --editor nano
 maps/laiva.rlml: wrote map DECK (lines 8-70)
 ```
+
+**Kartografin palvelin.** Oletuseditori käynnistää paikallisen palvelimen:
+
+```
+$ rlml mapeditor ~/pelit/aaltola DECK
+Kartografi: http://127.0.0.1:40263/?token=…#map=DECK
+ctrl+c stops the server
+```
+
+- Kartografin kansio on `--app`, ympäristömuuttuja `RLML_KARTOGRAFI` tai `kartografi` RLML-repon vieressä.
+- `--port` valitsee portin (oletus on vapaa portti), ja `--no-open` jättää selaimen avaamatta.
+- **Suojaus:**
+  - Palvelin kuuntelee vain osoitetta 127.0.0.1.
+  - Osoitteen tunnus on ainoa pääsy, ja sivu saa sen evästeenä.
+  - Palvelin kirjoittaa vain pelin `.rlml`-, `.md`-, `.svg`- ja `.png`-tiedostoja.
+  - Kartta kirjoitetaan vasta, kun koko peli on tarkistettu sen kanssa, ja vain jos tiedosto on yhä sellainen kuin se luettiin.
 
 **Uusi kartta:**
 
