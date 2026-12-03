@@ -320,6 +320,18 @@ Vaiheella on kaksi osaa. Osa 3a ei riipu generoinnista, joten sen voi tehdä het
 
 ### 5. Kartografi: datapohjainen piirto ja uusi pala (Kartografi)
 
+**Tehty 3.12.2026.**
+- **Sisäänrakennettu paperityyli** on tiedostossa `src/style-default.js`: merikartan sekä luolan ja laivan `tiles.glyphs paper` -rivit RLML-tekstinä.
+  - Suunnitelman `.rlml.md`-tiedosto vaihtui JS-tiedostoon, koska `file://`-sivu ei voi ladata tiedostoja.
+  - Rivit jäsennetään Kartografin omalla `parseStyle`-funktiolla.
+- **Merikartan laji** (`kindOf`): pelin tai kartaston rivi, sitten oletusrivi, kummassakin ensin `with`-kohteet ja sitten tile. Nimiavaruus ohitetaan. Viimeisenä on vanha nimen osiin perustuva arvaus (`guessKind`), joka on piirtäjän oma valinta D 9.6:n mukaan.
+- Luolan ja laivan `DEFAULTS` ja `ENTITY` tulevat oletusriveistä. Rivi ilman lajia antaa vain määreet.
+- **Kaikki 17 vertailukarttaa** (esimerkit ja generoidut) tuottavat tavulleen saman SVG:n kuin ennen.
+- **Biomien lajit:** suo, kaislikko, lumi, jää, tunturi, kivikko, laava ja tuhka. Niillä on symbolit, selitemerkit ja editorin värit.
+- **Uusi pala -dialogi** (Kartan muokkaus): tile, merkki, laji sekä luolassa ja laivassa kuvio ja symboli, koriste, muokkaus ja merkin vaihto. Ytimessä `setPiece` ja `pieceOf`. Tyylin rivi kirjoitetaan vain, kun piirtotapa eroaa oletuksesta.
+- **Testit:** lajin haku, uusi pala, luolan pala. Selaimessa (headless Firefox) palan lisäys ja muokkaus ilman sivuvirheitä.
+- **Ei vielä:** projektitilassa tyylin rivi ei tallennu projektiin (vaihe 9:n rajaus). Dialogi kertoo sen.
+
 - **Tyyli datana.**
   - `typeOf` ja `tiles.js`:n `DEFAULTS` siirretään sisäänrakennetuksi paperityyliksi (`src/default-style.rlml.md`).
   - Piirtäjä lukee tyypin, täytön ja symbolin tyylistä, ja projektin tyylin rivi voittaa oletuksen.
