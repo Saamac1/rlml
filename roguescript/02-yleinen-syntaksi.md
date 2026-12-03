@@ -40,7 +40,7 @@ component POISONED(turns: number = 5, damage: dice = 1d2):
 
 Paikallinen nimi on muuttuja, parametri tai silmukan muuttuja. Se kirjoitetaan pienillä, ja se ei saa olla varattu sana. Varatut sanat ovat suljettu luettelo:
 
-- **avainsanat:** `component`, `event`, `on`, `before`, `after`, `as`, `priority`, `when`, `hide`, `disabled`, `fn`, `present`, `query`, `command`, `cost`, `from`, `aim`, `ai`, `generator`, `map`, `transient`, `generate`, `size`, `scene`, `timeline`, `background`, `realtime`, `track`, `loop`, `mark`, `always`, `if`, `elif`, `else`, `for`, `in`, `where`, `repeat`, `while`, `break`, `match`, `choice`, `emit`, `wait`, `confirm`, `open`, `return`, `cancel`, `has`, `no`, `is`, `and`, `or`, `not`, `namespace`, `override`, `extends`
+- **avainsanat:** `component`, `event`, `on`, `before`, `after`, `as`, `priority`, `when`, `hide`, `disabled`, `fn`, `present`, `query`, `command`, `cost`, `from`, `aim`, `ai`, `generator`, `require`, `prefer`, `map`, `transient`, `generate`, `size`, `scene`, `timeline`, `background`, `realtime`, `track`, `loop`, `mark`, `always`, `if`, `elif`, `else`, `for`, `in`, `where`, `repeat`, `while`, `break`, `match`, `choice`, `emit`, `wait`, `confirm`, `open`, `return`, `cancel`, `has`, `no`, `is`, `and`, `or`, `not`, `namespace`, `override`, `extends`
 - **kontekstinimet:** `self`, `holder`, `actor`, `it`, `player`, `players`, `game`, `map`, `camera`, `profile`
 - **arvot:** `true`, `false`, `none`, `all`, suunnat (`north` …) ja suhteelliset suunnat (`front` …)
 
@@ -50,11 +50,12 @@ Säännöt:
 - Muut moottorin nimet eivät ole varattuja. Paikallinen nimi saa olla sama kuin moottorin funktio tai kenttä, koska funktio kutsutaan suluilla ja kenttä haetaan polusta.
 - Tyyppien nimet ovat omassa nimiavaruudessaan, joten `dir: dir`, `deck: deck`, `table: table` ja `list: list name` ovat sallittuja.
 - Nimetyn argumentin nimi saa olla varattu sana (`in:`, `size:`), koska kaksoispiste erottaa sen.
-- **Kontekstisanat.** `map`, `ai` ja `from` ovat avainsanoja vain yhdessä paikassa ja muualla nimiä. `map` ja `ai` aloittavat määrittelyn (`map X generate`, `ai HUNTER:`), ja `from` on parametrin lähde (`potion: entity from actor.PACK.items`). Lausekkeessa `map` on kontekstinimi, `ai` moottorin komponentti (`self.ai.behavior`, `has ai`) ja `from(…)` moottorin funktio. Paikallisena nimenä ne ovat silti latausvirheitä. Parametrin lähde `count` (luku [7.1](07-komennot-ja-tekoaly.md#71-komennot)) on avainsana vain lähteen paikalla, joten se kelpaa myös paikalliseksi nimeksi ja kentäksi (`.count`, `ROOMS(count: 6..10)`).
+- **Kontekstisanat.** `map`, `ai` ja `from` ovat avainsanoja vain yhdessä paikassa ja muualla nimiä. `map` ja `ai` aloittavat määrittelyn (`map X generate`, `ai HUNTER:`), ja `from` on parametrin lähde (`potion: entity from actor.PACK.items`). Lausekkeessa `map` on kontekstinimi, `ai` moottorin komponentti (`self.ai.behavior`, `has ai`) ja `from(…)` moottorin funktio. Paikallisena nimenä ne ovat silti latausvirheitä. Generaattorin otsikon sanat `attempts`, `best`, `seed`, `stream` ja `key` (luku [8.5](08-generointi.md#85-yritykset-ja-ehdot)) ovat avainsanoja vain otsikossa, joten ne kelpaavat paikallisiksi nimiksi. Parametrin lähde `count` (luku [7.1](07-komennot-ja-tekoaly.md#71-komennot)) on avainsana vain lähteen paikalla, joten se kelpaa myös paikalliseksi nimeksi ja kentäksi (`.count`, `rooms(count: 6..10)`).
 
 ## 2.5 Parametrit ja argumentit
 
 - Parametrit ovat suluissa, ja niillä on tyyppi ja valinnainen oletus: `(target: entity, amount: number = 1)`.
+- **Parametrin väli.** `number`- tai `percent`-parametrilla voi olla väli ennen oletusta: `(rivers: number in 0..3 = 1)`. Väli on suljettu ja vakio. Se ei rajaa kutsua, vaan kertoo työkaluille säätimen ääripäät, kuten generaattorin nupit Kartografissa ja `rlml gen --set` -valitsimessa. `percent`-parametrin säädin on ilman väliä 0–100 %. Väli muussa kuin `number`- tai `percent`-parametrissa on latausvirhe.
 - Argumentit annetaan paikan tai nimen mukaan: `HURT(goblin, 5)` tai `HURT(goblin, amount: 5)`. Nimetyt argumentit tulevat paikallisten jälkeen.
 - Tekstin parametrit annetaan isoilla nimillä (`TARGET: target`) ja moottorin parametrit pienillä (`speaker: kitten`).
 
@@ -76,6 +77,7 @@ Säännöt:
 | `pos` | kartan ruutu `pos(5, 3)` |
 | `bool` | `true` tai `false` |
 | `area` | ruutujoukko (luku [6](06-ruudut-ja-paikkahaku.md)) |
+| `field` | kartan kokoinen arvokenttä, jonka arvot ovat 0–100 % (alla ja luku [8.4](08-generointi.md#84-kentät)) |
 | `command` | komento arvona (luvut [2.8](#28-ison-nimen-kutsu) ja [7.2](07-komennot-ja-tekoaly.md#72-tekoäly)) |
 | `scene` | kohtaus arvona (luvut [2.8](#28-ison-nimen-kutsu) ja [9](09-kohtaukset-ja-aikajanat.md)) |
 | `component` | komponentti arvona, esimerkiksi `add`-kutsulle (luku [2.8](#28-ison-nimen-kutsu)) |
@@ -103,7 +105,7 @@ Säännöt:
 - **Entiteettijoukkona.** Lista entiteettikahvoista (`list entity`) käy `collection`-parametrin ja -paluuarvon paikalle, koska kyselyn tulosjoukko on kahvojen joukko eikä sijainti. Entiteetti siirretään kokoelmakenttään vain `spawn`- tai `move`-kutsulla.
 - **Kenttänä.** Komponentin kenttä `list T [N] [sort [KENTTÄ] [desc]]` pitää listan enintään `N` jäsenen mittaisena ja järjestyksessä. `sort` järjestää lisäyksen jälkeen jäsenet arvon mukaan tai komponenttiarvon kentän mukaan, ja täysi lista pudottaa järjestyksessä viimeisen. Ilman `sort`-sanaa täysi lista pudottaa vanhimman. Lista kuuluu pelin tilaan ja tallennukseen (dataformaatit, luku [5.1](../dataformaatit/05-komponentit-ja-entiteetit.md#51-komponentit)).
 
-**Väli.** `range` on kokonaislukuväli, päät mukaan lukien. Toisin kuin noppa, väli ei heitä itseään luettaessa: se pysyy arvona, kunnes `choose` arpoo siitä luvun (`want = choose(count)`, luku [8.3](08-generointi.md#83-vakiokirjaston-generointi)). Luku ei muutu väliksi, koska `near` tulkitsee luvun N välinä 0..N, joten `range`-parametri vaatii välin (`ROOMS(count: 6..6)`). Avoimen välin `a..` saa käyttää vain hakevasti, kuten datan tilevälit (dataformaatit, luku [7.4](../dataformaatit/07-tilet-maastokerrokset-tilejoukot-ja-ominaisuudet.md#74-hakeva-ja-tuottava-paikka)):
+**Väli.** `range` on kokonaislukuväli, päät mukaan lukien. Toisin kuin noppa, väli ei heitä itseään luettaessa: se pysyy arvona, kunnes `choose` arpoo siitä luvun (`want = choose(count)`, vakiokirjasto, luku [10](../vakiokirjasto/10-generointi.md)). Luku ei muutu väliksi, koska `near` tulkitsee luvun N välinä 0..N, joten `range`-parametri vaatii välin (`rooms(count: 6..6)`). Avoimen välin `a..` saa käyttää vain hakevasti, kuten datan tilevälit (dataformaatit, luku [7.4](../dataformaatit/07-tilet-maastokerrokset-tilejoukot-ja-ominaisuudet.md#74-hakeva-ja-tuottava-paikka)):
 
 - **Hakeva käyttö** sallii avoimen välin: `in` (`d in 5..`), `match`-kohta (`10..:`), `near`-etäisyys (`near(self, 2..)`) ja tilen indeksi haussa (`WATER.4..`).
 - **Tuottava käyttö** vaatii molemmat päät: `choose`, `for`, `pick` ja `shuffled`. Avoin väli niissä on latausvirhe, kun väli on vakio, ja muuten käyttöhetken virhe.
@@ -116,6 +118,12 @@ Datan sijaintia `5,3` ei kirjoiteta RogueScriptissä, koska pilkku erottaa argum
 **Sanakirja.** `dict AVAIN ARVO` on avain–arvo-taulu. Avain on `entity`, `name` tai `number`, ja arvo mikä tahansa tyyppi paitsi kokoelma, pakka tai sanakirja. `{}` on tyhjä sanakirja. `d[k]` lukee arvon, ja puuttuva avain antaa `none` ilman varoitusta. `d[k] = v`, `+=` ja `-=` kirjoittavat, `k in d` testaa avaimen, `remove(d, k)` poistaa sen, `.count` on koko, `d.keys` on avainten lista lisäysjärjestyksessä, ja `for k in d` käy avaimet samassa järjestyksessä. Kuollut kahva pysyy avaimena, kunnes se poistetaan. Komponentin kenttänä sanakirja kuuluu pelin tilaan ja tallennukseen (dataformaatit, luku [5.1](../dataformaatit/05-komponentit-ja-entiteetit.md#51-komponentit)).
 
 **Nimiö.** `label` on kartan paikallinen nimi (dataformaatit, luvut [5.1](../dataformaatit/05-komponentit-ja-entiteetit.md#51-komponentit) ja [8.5](../dataformaatit/08-kartat-ja-prefabit.md#85-nimiöt-ryhmät-ja-johtimet)). Lataus ei ratkaise sitä yleisellä nimenhaulla, vaan tarkistaa sen kohdekartasta, kun kartta on tiedossa.
+
+**Kenttä.** `field` on kartan kokoinen ruudukko arvoja 0–100 %. Sen tuottavat ja muokkaavat kenttäytimet, kuten `value_noise`, `gradient` ja `blend`, ja maskiksi sen tekevät `above`, `below` ja `between` (luku [8.4](08-generointi.md#84-kentät)). Kenttä on generoinnin välitulos:
+
+- `f[p]` lukee ruudun arvon prosenttina. Ruutu kartan ulkopuolella antaa `none`.
+- Kenttä on arvo eikä tilaa. Sijoitus kopioi sen. Komponentin kentän tyyppinä se on latausvirhe, ja sijoitus kartan muuttujaan on käyttöhetken virhe.
+- Moottori pitää arvot 16-bittisinä kokonaislukuina 0–65535, joten tulos on sama kaikissa toteutuksissa (moottoridokumentti, luku [6.5.2](../moottori/06-ajo.md#652-kentät)).
 
 **Ääni.** `sound` on kuultu ääni (moottoridokumentti, luku [6.8](../moottori/06-ajo.md#68-äänet-ja-kuuleminen)). Sen kentät ovat vain luettavia: `.kind` on äänilaji, `.at` lähteen ruutu, `.source` lähde-entiteetti tai `none` ja `.level` kuultu taso. Tekoäly voi siis mennä ääntä kohti näkemättä lähdettä: `heard(self).first.at`.
 

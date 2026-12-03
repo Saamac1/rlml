@@ -16,33 +16,34 @@ Nämä ovat demon ja speksin vertailun suosituksia. Käyttäjä hyväksyi P1, P2
 **P1. Patch on generaattori.** Demon moduulirivi `- water threshold in damp above WET(.8..5)` on RogueScriptissä sijoitus:
 
 ```roguescript
-generator MARSH(wet: number = .55, trees: number = .4, reeds: number = .5) size 64x30:
-    damp = mix(value_noise(scale: 11, octaves: 3), value_noise(scale: 4), .25)
-    moss = damp.where(lerp(.62, .3, wet)..)
-    water = damp.where(lerp(.8, .5, wet)..)
-    deep = damp.where(lerp(.92, .64, wet)..)
-    reedbed = sprinkle(near(water, 1) - water, share: lerp(0, 70%, reeds))
-    birches = sprinkle(tiles() - moss - water, share: lerp(0, 85%, trees),
-                       density: curve(damp, hump: 0.12..0.42), spaced: true)
+generator MARSH(wet: percent = 55%, trees: percent = 40%, reeds: percent = 50%) size 64x30:
+    wetness = value_noise(scale: 11, octaves: 3)
+    relief = value_noise(scale: 4)
+    damp = blend(wetness, relief, 25%)
+    moss = damp.above(lerp(62%, 30%, wet))
+    water = damp.above(lerp(80%, 50%, wet))
+    deep = damp.above(lerp(92%, 64%, wet))
+    reedbed = sprinkle(near(water, 1) - water, share: lerp(0%, 70%, reeds))
+    birches = sprinkle(tiles() - moss - water, share: lerp(0%, 85%, trees), density: hump(damp, 12%, 42%), spaced: true)
     start = edge(west).choose()
     exit = edge(east).choose()
-    trail = path(start, exit, cost: [deep: none, water: 5, moss: 1, reedbed: 2, birches: 6])
-    carve(tiles(), GRASS, variant: value_noise(scale: 4))
-    carve(moss, MOSS, variant: damp)
+    trail = path(start, exit, cost: max(field_of(water, 40%), field_of(birches, 50%)), avoid: deep)
+    carve(tiles(), GRASS.1..3, by: relief)
+    carve(moss, MOSS.1..3, by: damp)
     carve(reedbed, REED)
-    carve(water, WATER, variant: damp)
+    carve(water, WATER.1..3, by: damp)
     carve(deep, DEEP)
     carve(birches, BIRCH)
-    carve(trail and at(WATER or MOSS or REED), BOARD)
-    carve(trail - at(BOARD), TRAIL)
+    carve(trail and (water or moss or reedbed), BOARD)
+    carve(trail - water - moss - reedbed, TRAIL)
     tile(start, STAIR.up, label: START)
     tile(exit, STAIR.down, label: EXIT)
-    require STD.REACHABLE(label(START), label(EXIT), for: WALKER)
-    require STD.TILE_SHARE(WATER or DEEP, within: 8%..45%)
+    require STD.REACHABLE(label(START), label(EXIT), mover: WALKER)
+    require STD.TILE_SHARE(at(WATER) or at(DEEP), min: 8%, max: 45%)
 ```
 
 - Demon `switch` on `if`. Kaksoispari `frozen`/`thawed` on `if`/`else`.
-- Nupit ovat parametreja. Demon nupin alue `kn('WET', .62, .3)` on `lerp(.62, .3, wet)`, ja peli voi kytkeä parametrin pelin tilaan (`depth`).
+- Nupit ovat parametreja. RLML:n luvut ovat kokonaislukuja, joten nupit ovat `percent`-parametreja. Demon nupin alue `kn('WET', .62, .3)` on `lerp(62%, 30%, wet)`, ja peli voi kytkeä parametrin pelin tilaan (`depth`).
 - Kehitystyökalu (vaihe 6) näyttää generaattorin paikallisen muuttujan kenttänä tai maskina. Se vastaa demon skooppia.
 
 **P2. Satunnaisuus kutsukohtaisesti.**
@@ -51,9 +52,9 @@ generator MARSH(wet: number = .55, trees: number = .4, reeds: number = .5) size 
 - Näin yhden parametrin säätö ei sekoita muiden kerrosten arvontaa, kuten demossa. RogueScriptin oma `chance` ja `choose` käyttävät edelleen generaattorin virtaa järjestyksessä.
 
 **P3. Kentän luvut ovat kiintopistettä.**
-- `field` on kartan kokoinen ruudukko lukuja 0–1, tallennettuna kokonaislukuina 0–65535.
+- `field` on kartan kokoinen ruudukko arvoja 0–100 %, tallennettuna kokonaislukuina 0–65535.
 - Ytimet laskevat kokonaisluvuilla, joten TUI ja wasm tuottavat bitilleen saman kartan, eikä liukulukujen järjestystä tarvitse kuvata speksissä.
-- RogueScriptissä kentän arvo luetaan lukuna 0–1 (`damp[p]`), ja vertailut käyttävät samaa asteikkoa.
+- RogueScriptissä kentän arvo luetaan prosenttina (`damp[p]`), ja kynnykset ovat prosentteja. RLML:ssä ei ole desimaalilukuja.
 
 **P4. Nimet eivät törmää.**
 - Kohina on `value_noise`, koska `noise` on moottorin äänifunktio.
@@ -96,6 +97,32 @@ generator MARSH(wet: number = .55, trees: number = .4, reeds: number = .5) size 
 Järjestys on 0 → 1 → 2 → 3 → 4 → 5 → 6 → 7. Kukin vaihe on oma committinsa ja jättää testit vihreiksi. Vaiheiden 1–3 jälkeen luolasto on pelattavissa nykyisillä STD-algoritmeilla. Vaiheet 4–5 tuovat demon mallin.
 
 ### 0. Speksi
+
+**Tehty 3.12.2026.**
+- **Speksi:**
+  - RS 2.4–2.6: `require` ja `prefer` varattuina sanoina, parametrin väli `in a..b` ja tyyppi `field`.
+  - RS 8.1–8.5: ytimet, kentät, yritykset ja ehdot.
+  - M 6.5.1–6.5.3: siemen ja yritykset, kenttien kiintopiste ja ytimien algoritmit.
+  - M 9.1 ja 9.3: sanasto, funktiot ja `path` painoineen.
+  - STD 10: ehdot ja mittarit, ja entinen koodi ytimien kuvauksena.
+  - D 7.1: tilen indeksi kentästä.
+  - Muutoslokit.
+- **Koodi:**
+  - Jäsennin ja tarkistus tuntevat otsikon `attempts`/`best`/`else`/`seed`, rivit `require`/`prefer`, parametrin välin, tyypin `field` (indeksi antaa prosentin) ja satunnaisten ytimien avainsäännön.
+  - Uusien funktioiden signatuurit ovat tiedostossa `rs/sigs.rs`. Ajo antaa niistä virheen "not supported yet".
+  - STD:n ehdot ovat tiedostossa `lib/std/gen.rlml`.
+  - Testit: `tests/gen_syntax.rs`.
+- **Poikkeamat suunnitelmasta:**
+  - Kentän arvo on prosentti, koska RLML:n luvut ovat kokonaislukuja.
+  - `f.where(väli)` on `above`/`below`/`between`.
+  - `mix` on `blend`, koska M 4.1 käyttää nimeä `mix` sekoitusfunktiolle.
+  - Kumpu on oma ytimensä `hump`.
+  - `distance`-kenttä ja `count_around` jäivät pois: `gradient(from:)` kattaa etäisyyden, ja `smooth` naapurilaskennan.
+  - `path`-funktion hinnat ovat kenttä (`cost: field`, yhdistelmät `field_of` ja `max`) ja esteet alue (`avoid`).
+  - Tilen indeksi valitaan indeksivälistä: `carve(a, GRASS.1..3, by: f)`.
+  - Siemenen avaimet ovat lausekkeita, jotta `game.DEPTH.now` kelpaa.
+  - Lisäksi `passable` ja `reach` ovat nyt moottorin kyselyjä, ja STD:n ehtojen liikkujaparametri on `mover`, koska `for` on varattu sana.
+  - Testivektorit tehdään vaiheissa 3 ja 4, kun ytimet lasketaan.
 
 - Kirjataan päätökset P1–P6 ja luonnoksen päätökset 27.11.2026, joita tämä suunnitelma toteuttaa:
   - **RS 8.1:** `require`, `prefer`, `attempts N`, `else best | KARTTA`, `seed stream | key(…)` generaattorin otsikossa ja rungossa.
@@ -150,22 +177,22 @@ Järjestys on 0 → 1 → 2 → 3 → 4 → 5 → 6 → 7. Kukin vaihe on oma co
 
 | Ydin | Tulos | Kuvaus |
 | --- | --- | --- |
-| `value_noise(scale:, octaves: 1, key:)` | field | arvokohina hilasta, smoothstep-interpolointi kokonaisluvuin, oktaavit puolittuvalla painolla; arvoväli kiinteä |
-| `gradient(dir: north\|south\|east\|west)` | field | lineaarinen 0–1 kartan yli |
-| `gradient(from: area, radius:)` | field | 1 − etäisyys/säde, Chebyshev tai euklidinen (`metric:`) |
-| `distance(a: area, for:)` | field | etäisyyskartta alueesta (Dijkstra), skaalattuna `max:`-arvoon |
-| `count_around(a: area, r: 1)` | field | naapurilaskenta (luonnoksen esimerkki) |
-| `mix(a, b, w)`, `lerp(a, b, t)` | field / number | sekoitus; `lerp` toimii myös luvuilla nuppien alueisiin |
-| `curve(f, step: lo..hi)`, `curve(f, hump: lo..hi)` | field | demon porras ja kumpu |
+| `value_noise(scale, octaves: 1, key:)` | field | arvokohina hilasta, pehmeä porras kokonaisluvuin, oktaavit puolittuvalla painolla; arvoväli kiinteä |
+| `gradient(dir)` | field | lineaarinen 0–100 % kartan yli |
+| `gradient(from: area, radius, euclid: false)` | field | 100 % − etäisyys/säde, Chebyshev tai euklidinen |
+| `field_of`, `blend`, `invert`, `min`, `max`, `lerp` | field / percent / number | yhdistelmät; `lerp` nuppien alueisiin |
+| `curve(f, lo, hi)`, `hump(f, lo, hi, width:)` | field | demon porras ja kumpu |
 | `normalize(f, in: area = tiles())` | field | venytys alueen omalle välille, vain pyydettäessä (P5) |
-| `f.where(väli)` | area | demon `threshold` |
-| `sprinkle(a, share:, density: field, spaced: false, key:)` | area | demon maskin `scatter`; järjestys kirjataan speksiin |
-| `river(count:, width:, wander:, key:)` | area | demon joki, suunta parametrina |
-| `edge(dir)` | area | kartan reunarivi, `path`-päätepisteille |
+| `f.above(p)`, `f.below(p)`, `f.between(lo, hi)` | area | demon `threshold` |
+| `sprinkle(a, share:, density:, spaced: false, key:)` | area | demon maskin `scatter` |
+| `river(count, width:, wander:, from:, key:)` | area | demon joki |
+| `passable(for:)`, `reach(from:, for:)` | area | STD:n ehtoja varten |
 
-- **`path(a, b, cost: [alue: hinta, …])`**: painotettu reitinhaku, jossa `none` on este. Ilman `cost`-argumenttia `path` toimii kuten nyt. Päätepisteet ovat argumentteja, eikä `path` aseta nimiöitä (demon puute).
-- **`carve(alue, TILE, variant: f)`** valitsee indeksin kentästä (D 7.1). Ilman `variant`-argumenttia tile on sellaisenaan.
-- **Kutsukohtainen siemen (P2).** Satunnaisen ytimen siemen on hash(kartan siemen, yritys, avain). Avain on sijoituksen kohteen nimi tai `key:`. Tarkistus varoittaa, jos kahdella satunnaisella kutsulla on sama avain.
+Algoritmit ovat M 6.5.3:ssa.
+
+- **`path(a, b, cost: f, avoid: alue)`**: painotettu reitinhaku (M 9.3). Ilman `cost`-argumenttia `path` toimii kuten nyt. Päätepisteet ovat argumentteja, eikä `path` aseta nimiöitä (demon puute).
+- **`carve(alue, TILE.1..3, by: f)`** valitsee indeksin kentästä (D 7.1, M 6.5.3).
+- **Kutsukohtainen siemen (P2).** Satunnaisen ytimen siemen on M 6.5.1:n K. Lataus vaatii avaimen jo nyt (vaihe 0).
 - **Testit:**
   - Ytimien testivektorit (vaihe 0).
   - Kahden naapurikartan `value_noise` täsmää reunalla, kun niiden sijainnit ovat vierekkäin.

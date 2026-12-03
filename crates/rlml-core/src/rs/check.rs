@@ -84,6 +84,9 @@ struct Body<'a> {
     tiles: &'a mut BTreeSet<String>,
     /// Examples: an undefined upper-case name is `Unknown`, not an error.
     lenient: bool,
+    /// The position of a call whose value a statement assigns to a local
+    /// name: a keyed kernel there takes the name as its key (M 6.5.1).
+    keyed: Option<Pos>,
 }
 
 /// Checks every RogueScript body; returns the tiles the logic names.
@@ -157,6 +160,7 @@ fn check_decl(
             errors: vec![],
             tiles: &mut *tiles,
             lenient,
+            keyed: None,
         };
         f(&mut b);
         for e in b.errors {
@@ -166,7 +170,13 @@ fn check_decl(
     };
     match &item.kind {
         ItemKind::Component { fields, handlers } => {
-            run(Ctx::Function, false, &mut |b| b.params(fields));
+            run(Ctx::Function, false, &mut |b| {
+                b.params(fields);
+                // a field is a value of generation, not state (RS 2.6)
+                for f in fields.iter().filter(|f| f.ty.to_string() == "field") {
+                    b.error(f.pos, format!("`{}`: a `field` is not state and cannot be a component's field (RS 2.6)", f.name));
+                }
+            });
             for h in handlers {
                 // a component's handlers see its fields by name (RS 3.1)
                 run(
@@ -257,8 +267,20 @@ fn check_decl(
             }
         }),
         ItemKind::Ai { body } => run(Ctx::Ai, true, &mut |b| b.body(body)),
-        ItemKind::Generator { params, body, .. } => run(Ctx::Generator, false, &mut |b| {
+        ItemKind::Generator {
+            params,
+            body,
+            tries,
+            ..
+        } => run(Ctx::Generator, false, &mut |b| {
             b.params(params);
+            // `seed key(…)` is read when the generation starts (RS 8.5)
+            for k in tries.key.iter().flatten() {
+                let t = b.expr(k);
+                if matches!(t, Ty::Field | Ty::Area | Ty::Deck | Ty::Collection(_)) {
+                    b.error(k.pos, format!("`seed key(…)` takes numbers, percents, names and texts, not a `{t}` (RS 8.5)"));
+                }
+            }
             b.body(body);
         }),
         ItemKind::Map { generate, .. } => run(Ctx::Function, false, &mut |b| {
@@ -341,6 +363,15 @@ impl Body<'_> {
             self.locals.insert(p.name.clone(), ty.clone());
             if let Some(d) = &p.default {
                 self.expr(d);
+            }
+            // `in a..b` is a tool's range for a number or percent (RS 2.5)
+            if let Some(w) = &p.within {
+                let wt = self.expr(w);
+                let ranged = matches!(ty, Ty::Number | Ty::Percent);
+                let literal = matches!(&w.kind, ExprKind::Range(_, Some(_)));
+                if !ranged || !literal {
+                    self.error(p.pos, format!("`{} in …` takes a closed range such as `1..5` or `0%..100%` for a `number` or `percent` parameter, not `{w}` ({wt})", p.name));
+                }
             }
             match &p.source {
                 Some(Source::From(e)) | Some(Source::Ask(Some(e))) => {
@@ -464,7 +495,11 @@ impl Body<'_> {
                         self.error(s.pos, format!("{what} does not change the game's state; `{target}` is not a local name of its own (M 9.2)"));
                     }
                 }
+                if let (ExprKind::Word(_), AssignOp::Set) = (&target.kind, op) {
+                    self.keyed = Some(value.pos);
+                }
                 let vt = self.expr(value);
+                self.keyed = None;
                 match (&target.kind, op) {
                     (ExprKind::Word(w), AssignOp::Set) => self.bind(s.pos, w, vt),
                     (ExprKind::Word(w), AssignOp::Add) => {
@@ -631,6 +666,33 @@ impl Body<'_> {
             StmtKind::Cancel => {
                 if !matches!(self.ctx, Ctx::Handler { before: true }) {
                     self.error(s.pos, "`cancel` belongs to a `before` handler (RS 4)");
+                }
+            }
+            StmtKind::Require(e) | StmtKind::Prefer(e) => {
+                let word = if matches!(s.kind, StmtKind::Require(_)) {
+                    "require"
+                } else {
+                    "prefer"
+                };
+                if self.ctx != Ctx::Generator {
+                    self.error(s.pos, format!("`{word}` belongs to a generator (RS 8.5)"));
+                }
+                let t = self.expr(e);
+                let ok = if word == "require" {
+                    types::fits(&t, &Ty::Bool)
+                } else {
+                    types::fits(&t, &Ty::Number) || types::fits(&t, &Ty::Percent)
+                };
+                if !ok {
+                    let want = if word == "require" {
+                        "a `bool`"
+                    } else {
+                        "a `number` or `percent`"
+                    };
+                    self.error(
+                        s.pos,
+                        format!("`{word}` takes {want}, not a `{t}` (RS 8.5)"),
+                    );
                 }
             }
             StmtKind::Call(e) => {
@@ -977,6 +1039,8 @@ impl Body<'_> {
                 match at {
                     Ty::List(m) => *m,
                     Ty::Dict(_, v) => *v,
+                    // a field's value at a cell (RS 2.6)
+                    Ty::Field => Ty::Percent,
                     _ => Ty::Unknown,
                 }
             }
@@ -1372,6 +1436,13 @@ impl Body<'_> {
             }
             return Ty::Unknown;
         };
+        // a random kernel's key: `key:` or the local name assigned (M 6.5.1)
+        if ["value_noise", "sprinkle", "river"].contains(&w)
+            && !args.iter().any(|(n, _)| n.as_deref() == Some("key"))
+            && self.keyed != Some(pos)
+        {
+            self.error(pos, format!("`{w}` needs a key: assign it to a local name (`wet = {w}(…)`) or give `key: \"…\"` (M 6.5.1)"));
+        }
         if w == "external" && self.ctx != Ctx::Generator {
             self.error(pos, "`external` is allowed only in a generator (M 9.3)");
         }

@@ -44,6 +44,8 @@ pub enum Ty {
     Handle,
     Camera,
     Light,
+    /// A map-sized field of values 0–100 % (RS 2.6, M 6.5).
+    Field,
     Sound,
     Label,
     /// `today()` (M 9.3).
@@ -141,6 +143,7 @@ fn words_to_ty(
         "handle" => Some(Ty::Handle),
         "camera" => Some(Ty::Camera),
         "light" => Some(Ty::Light),
+        "field" => Some(Ty::Field),
         "label" => Some(Ty::Label),
         "sound" => Some(Ty::Sound),
         "date" => Some(Ty::Date),
@@ -280,6 +283,7 @@ impl fmt::Display for Ty {
             Ty::Handle => "handle",
             Ty::Camera => "camera",
             Ty::Light => "light",
+            Ty::Field => "field",
             Ty::Sound => "sound",
             Ty::Label => "label",
             Ty::Date => "date",

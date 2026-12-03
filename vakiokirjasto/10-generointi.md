@@ -2,20 +2,42 @@
 
 # 10. Generointi
 
-Generointialgoritmit ovat STD:tä, ja niiden koodi on tässä luvussa. Ne käyttävät moottorin primitiivejä (`carve`, `tile`, `region`, `footprint`, `stamp`) ja pelin satunnaisvirtaa.
+Generoinnin algoritmit ovat moottorin ytimiä (RogueScript, luku [8.3](../roguescript/08-generointi.md#83-ytimet), ja moottoridokumentti, luku [6.5.3](../moottori/06-ajo.md#653-ytimet)). STD:ssä ovat generoinnin ehdot ja mittarit, joita generaattori käyttää `require`- ja `prefer`-riveillä (RogueScript, luku [8.5](../roguescript/08-generointi.md#85-yritykset-ja-ehdot)). Luvun lopussa on ytimien entinen RogueScript-koodi, joka kuvaa niiden satunnaisuuden käytön.
 
-| Funktio | Tekee |
+## 10.1 Ehdot ja mittarit
+
+| Kysely | Palauttaa |
 | --- | --- |
-| `SCATTER_TILES(t, share, area)` | muuttaa ruudut tileksi `t` todennäköisyydellä `share` |
-| `SMOOTH(floor, wall, area)` | yksi solukkoautomaatin kierros |
-| `ROOMS(count, width, height, area) -> list area` | huoneet, jotka eivät mene päällekkäin; ei kaiva |
-| `CONNECT(floor, with)` | yhdistää lattia-alueet L-käytävillä |
-| `PLACE(p, area) -> area` | painaa prefabin kohtaan, johon se mahtuu |
-| `FLOOR_AROUND(p, floor)`, `FITS(p, spot, area)` | apukyselyt |
+| `REACHABLE(a, b, mover: name = none) -> bool` | pääseekö alueesta `a` alueeseen `b` liikkujan `mover` tavalla (`reach`) |
+| `TILE_SHARE(h: area, min: percent = 0%, max: percent = 100%) -> bool` | onko alueen osuus kartasta välillä `min`–`max` |
+| `PATH_LENGTH(a, b) -> number` | lyhimmän reitin askeleet alueesta `a` alueeseen `b`, tai 0 ilman reittiä |
+| `DEAD_ENDS(floor: name) -> number` | `floor`-ruudut, joilla on kahdeksasta naapurista vain yksi `floor`-ruutu |
 
-Koodi on normatiivinen: toinen toteutus saa kirjoittaa sen toisin, mutta sen on käytettävä satunnaisvirtaa samassa järjestyksessä (luku [1.1](01-rajaus-periaatteet-ja-lataus.md#11-mikä-std-on)). Entinen `NOISE` on nyt `SCATTER_TILES`, jotta se ei sekoitu moottorin äänifunktioon `noise`. Joukon parametri on nimeltään `area`, koska `in` on varattu sana (RogueScript, luku [2.4](../roguescript/02-yleinen-syntaksi.md#24-varatut-sanat-ja-paikalliset-nimet)).
+Ehdot ovat tavallisia kyselyjä, joten moottori ei tiedä niiden merkitystä. Peli voi korvata ehdon (`override`, luku [11](11-korvaaminen.md)) tai kirjoittaa omansa. Generaattorissa ei vielä ole pelaajaa, joten `mover` ottaa liikkujan määrittelyn nimen, esimerkiksi `WALKER`.
 
 ```roguescript
+namespace STD
+
+query REACHABLE(a: area, b: area, mover: name = none) -> bool:
+    return (b and reach(a, for: mover)).count > 0
+
+query TILE_SHARE(h: area, min: percent = 0%, max: percent = 100%) -> bool:
+    cells = tiles().count
+    return h.count * 100 >= cells * min and h.count * 100 <= cells * max
+
+query PATH_LENGTH(a: area, b: area) -> number:
+    return path(a, b).count
+
+query DEAD_ENDS(floor: name) -> number:
+    cells = at(floor)
+    return (cells where ((near(it, 1) - it) and cells).count == 1).count
+```
+
+## 10.2 Ytimien entinen koodi
+
+Ytimet `scatter_tiles`, `smooth`, `rooms`, `connect` ja `place` olivat ennen STD:n funktioita `SCATTER_TILES`, `SMOOTH`, `ROOMS`, `CONNECT` ja `PLACE`. Alla oleva koodi on niiden normatiivinen kuvaus: toteutus saa laskea toisin, mutta sen on käytettävä generoinnin virtaa samassa järjestyksessä. Isot nimet ovat latausvirheitä, jotka neuvovat pienen nimen. Entinen `NOISE` on `scatter_tiles`, jotta se ei sekoitu moottorin äänifunktioon `noise`.
+
+```text
 namespace STD
 
 fn SCATTER_TILES(t: name, share: percent, area: area = tiles()):

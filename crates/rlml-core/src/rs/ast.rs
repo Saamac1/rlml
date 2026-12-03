@@ -171,6 +171,10 @@ pub enum StmtKind {
     Open(Expr),
     Return(Option<Expr>),
     Cancel,
+    /// `require COND` in a generator: false rejects the attempt (RS 8.5).
+    Require(Expr),
+    /// `prefer SCORE` in a generator: adds to the attempt's score (RS 8.5).
+    Prefer(Expr),
     Call(Expr),
 }
 
@@ -226,9 +230,30 @@ pub enum Source {
 pub struct Param {
     pub name: String,
     pub ty: Type,
+    /// `in a..b`: the range a tool offers for the parameter (RS 2.5).
+    pub within: Option<Expr>,
     pub default: Option<Expr>,
     pub source: Option<Source>,
     pub pos: Pos,
+}
+
+/// A generator's attempts and seed (RS 8.5).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Tries {
+    /// `attempts N`; `None` is one attempt.
+    pub attempts: Option<u32>,
+    /// `best N`: accepted attempts to compare by their `prefer` score.
+    pub best: Option<u32>,
+    /// `else best` or `else MAP` when every attempt is rejected.
+    pub otherwise: Option<Otherwise>,
+    /// `seed key(…)`; `None` is `seed stream`.
+    pub key: Option<Vec<Expr>>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Otherwise {
+    Best,
+    Map(String),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -348,6 +373,8 @@ pub enum ItemKind {
     Generator {
         params: Vec<Param>,
         size: Option<(u32, u32)>,
+        /// `attempts N`, `best N`, `else best|MAP` and `seed …` (RS 8.5).
+        tries: Tries,
         body: Vec<Stmt>,
     },
     Map {

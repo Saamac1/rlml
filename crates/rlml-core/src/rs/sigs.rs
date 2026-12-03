@@ -110,7 +110,7 @@ query from(a: area, d: number, s: dir|side) -> area
 query rect(k: pos, size: size) -> area
 query rect(k: pos, width: number, height: number) -> area
 query line(a: area, b: area) -> area
-query path(a: area, b: area, [for: entity]) -> area
+query path(a: area, b: area, [for: entity], [cost: field], [avoid: area]) -> area
 query label(n: label) -> area
 query edge(s: dir) -> area
 query pos(x: number, y: number) -> pos
@@ -149,6 +149,8 @@ present fly(tile: name, route: area, speed: time) -> none
 # Kyselyt
 query min(a: number, b: number) -> number
 query max(a: number, b: number) -> number
+query min(a: field, b: field) -> field
+query max(a: field, b: field) -> field
 query distance(a: area, b: area) -> number
 query nearest(j: set, a: area) -> member
 query sees(a: entity, b: area) -> bool
@@ -165,11 +167,36 @@ query view_height() -> number
 query text_of(key: name, …) -> text query_or_present
 
 # Generointi
-changes carve(a: area, t: name, [layer: name], [from: area]) -> none
+changes carve(a: area, t: name|collection name, [layer: name], [from: area], [by: field]) -> none
 query footprint(p: name, at: pos) -> area
 changes stamp(p: name, at: pos) -> none
 changes external(program: text, …) -> bool generator
 changes scatter(x: name|card|deck|table, count: number|range|dice, in: area) -> collection
+changes scatter_tiles(t: name, share: percent, [area: area]) -> none generator
+changes smooth(floor: name, wall: name, [area: area]) -> none generator
+query rooms(count: range, width: range, height: range, [area: area]) -> list area generator
+changes connect(floor: name, [with: name]) -> none generator
+changes place(p: name, [area: area]) -> area generator
+query passable([for: name|entity]) -> area
+query reach(from: area, [for: name|entity]) -> area
+
+# Kentät (M 6.5.3)
+query value_noise(scale: number, [octaves: number], [key: text]) -> field generator
+query gradient(dir: dir) -> field
+query gradient(from: area, radius: number, [euclid: bool]) -> field
+query field_of(a: area, v: percent) -> field
+query blend(a: field, b: field, w: percent) -> field
+query invert(f: field) -> field
+query curve(f: field, lo: percent, hi: percent) -> field
+query hump(f: field, lo: percent, hi: percent, [width: percent]) -> field
+query normalize(f: field, [in: area]) -> field
+query above(f: field, p: percent) -> area
+query below(f: field, p: percent) -> area
+query between(f: field, lo: percent, hi: percent) -> area
+query lerp(a: percent, b: percent, t: percent) -> percent
+query lerp(a: number, b: number, t: percent) -> number
+query sprinkle(a: area, share: percent, [density: field], [spaced: bool], [key: text]) -> area generator
+query river(count: number|range, [width: range], [wander: percent], [from: dir], [key: text]) -> area generator
 
 # Kohtaukset ja tallennus
 changes start(k: scene, [scope: name], [bind: entity|collection]) -> handle

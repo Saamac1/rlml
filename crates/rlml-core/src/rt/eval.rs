@@ -467,6 +467,13 @@ impl World<'_> {
                 return Ok(Some(Flow::Done(v)));
             }
             StmtKind::Cancel => return Ok(Some(Flow::Cancel)),
+            StmtKind::Require(_) | StmtKind::Prefer(_) => {
+                return Err(self.rt_err(
+                    env,
+                    s.pos,
+                    "`require` and `prefer` belong to generators, which are not supported yet",
+                ));
+            }
             StmtKind::Call(e) => {
                 self.eval(e, env)?;
             }

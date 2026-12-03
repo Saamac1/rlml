@@ -81,7 +81,7 @@ legend:
 
 `vars:` on alilohko kartan omille muuttujille (`- DANGER 2`). Muuttujat ovat isoja nimiä, ja niiden arvot ovat kartan alkuarvoja. Puuttuva muuttuja on 0, kuten puuttuva kenttä. Kirjastojen käyttämät muuttujat (esimerkiksi syvyys `DEPTH`) ovat samanlaisia muuttujia. Generoidun kartan muuttujat asettaa generaattori.
 
-**Tyypit.** Muuttujan arvo voi olla mitä tahansa komponentin kentän tyyppiä (luku [5.1](05-komponentit-ja-entiteetit.md#51-komponentit)) kokoelmia lukuun ottamatta, myös alue (`area`) ja lista. Datassa tyyppi päätellään arvon muodosta kuten vakioissa, ja generaattori päättelee sen ensimmäisestä sijoituksesta. Myöhempi eri tyyppinen sijoitus on virhe. Puuttuvan muuttujan luku antaa 0 lukuna, tyhjän listan listana ja muuten `none`. Generaattori voi tallentaa esimerkiksi huoneiden listan (`map.ROOMS = ROOMS(…)`, RogueScript luku [8.1](../roguescript/08-generointi.md#81-generaattorit)), ja alue säilyttää karttansa.
+**Tyypit.** Muuttujan arvo voi olla mitä tahansa komponentin kentän tyyppiä (luku [5.1](05-komponentit-ja-entiteetit.md#51-komponentit)) kokoelmia lukuun ottamatta, myös alue (`area`) ja lista. Datassa tyyppi päätellään arvon muodosta kuten vakioissa, ja generaattori päättelee sen ensimmäisestä sijoituksesta. Myöhempi eri tyyppinen sijoitus on virhe. Puuttuvan muuttujan luku antaa 0 lukuna, tyhjän listan listana ja muuten `none`. Generaattori voi tallentaa esimerkiksi huoneiden listan (`map.ROOMS = rooms(…)`, RogueScript luku [8.1](../roguescript/08-generointi.md#81-generaattorit)), ja alue säilyttää karttansa.
 
 ## 8.5 Nimiöt, ryhmät ja johtimet
 
@@ -169,7 +169,7 @@ legend:
 - $ FLOOR with LOOT.RARE
 ```
 
-- **Sijoitus on logiikkaa.** Prefab kuvaa vain muotonsa. Sen sijoittaa RogueScriptin generaattori vakiokirjaston funktiolla (`PLACE(VAULT, area: at(WALL))`), ja generaattori päättää myös, sijoitetaanko se (RogueScript, luvut [8.1](../roguescript/08-generointi.md#81-generaattorit) ja [8.3](../roguescript/08-generointi.md#83-vakiokirjaston-generointi)). Siksi prefabin otsikossa ei ole sijoitusehtoa.
+- **Sijoitus on logiikkaa.** Prefab kuvaa vain muotonsa. Sen sijoittaa RogueScriptin generaattori moottorin ytimellä (`place(VAULT, area: at(WALL))`), ja generaattori päättää myös, sijoitetaanko se (RogueScript, luvut [8.1](../roguescript/08-generointi.md#81-generaattorit) ja [8.3](../roguescript/08-generointi.md#83-ytimet)). Siksi prefabin otsikossa ei ole sijoitusehtoa.
 - **Läpinäkyvyys:** `none`-ruutu jättää alla olevan ruudun kokonaan ennalleen.
 - **Kerrokset:** prefab kirjoittaa vain ne maastokerrokset, jotka sen legend mainitsee, ja jättää muut ennalleen. Yhden kerroksen prefab, esimerkiksi lähde (`- W COVER WATER.source`), jää sen maaston päälle, johon se painetaan.
 - **Entiteetit:** `with`-entiteetit syntyvät painettaessa.

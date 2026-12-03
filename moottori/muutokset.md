@@ -4,6 +4,11 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 3.12.2026 (generointi ajossa):**
+- Generoinnin siemen, yritykset, avaimet ja ruudun tiiviste (luku [6.5.1](06-ajo.md#651-siemen-ja-yritykset)). Generointi ei enää käytä pelin virtaa suoraan: `seed stream` nostaa siitä yhden luvun, ja `seed key(…)` ei nosta mitään.
+- Kenttien kiintopisteesitys ja maailman koordinaatit (luku [6.5.2](06-ajo.md#652-kentät)).
+- Ytimien algoritmit (luku [6.5.3](06-ajo.md#653-ytimet)) ja uudet funktiot sanastossa ja funktioluettelossa, `path` painoineen ja `carve(…, by:)` (luvut [9.1](09-moottorin-funktiot-ja-tapahtumat.md#91-sanasto) ja [9.3](09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot)). `external`-ohjelman siemen tulee generoinnin virrasta.
+
 **Muutokset 2.12.2026 (ajastimet ja kiire):**
 - Moottorin komponentti `timer` poistettiin. Se oli kuvattu vain puoliksi, eikä ajo tukenut sitä. Kierroksia laskeva ajastin on vakiokirjaston `STD.TIMER`.
 - Mikroaskeleella on nyt kolme vaihetta: kierros, taustakohtaukset ja herätykset (luku [6.1.4](06-ajo.md#614-mikroaskeleen-vaiheet)). Ajastimen tarkkuus ei ole enää avoin kysymys.

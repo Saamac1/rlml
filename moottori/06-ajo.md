@@ -385,11 +385,117 @@ Jos kartta on `none`, esimerkiksi kun kantaja ei ole millään kartalla, ruutujo
 
 ## 6.5 Generointi
 
-Moottori tarjoaa generaattoreille primitiivit (`carve`, `tile`, `region`, `footprint`, `stamp`, `external`, `scatter`) sekä reitinhaun (`path`). `region` ja `footprint` ovat kyselyjä, joten ne käyvät myös generaattorin ulkopuolella. Generointialgoritmit (`STD.SCATTER_TILES`, `STD.SMOOTH`, `STD.ROOMS`, `STD.CONNECT`, `STD.PLACE`) ovat vakiokirjastoa ([STD 10](../vakiokirjasto/10-generointi.md)). Satunnaisuus tulee pelin virrasta. Generoidun kartan argumentit moottori laskee latauksessa vakiolausekkeina ([RS 8.2](../roguescript/08-generointi.md#82-generoitu-kartta)). Funktioiden parametrit ovat luvussa [9.3](09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot).
+Moottori tarjoaa generaattoreille primitiivit (`carve`, `tile`, `region`, `footprint`, `stamp`, `external`, `scatter`), reitinhaun (`path`) ja ytimet: algoritmit, jotka moottori laskee itse (`scatter_tiles`, `smooth`, `rooms`, `connect`, `place`, `passable`, `reach` ja kenttäytimet, [RS 8.3](../roguescript/08-generointi.md#83-ytimet) ja [8.4](../roguescript/08-generointi.md#84-kentät)). Kyselyt (`region`, `footprint`, `passable`, `reach` ja deterministiset kenttäytimet) käyvät myös generaattorin ulkopuolella. Generoinnin ehdot ja mittarit ovat vakiokirjastoa ([STD 10](../vakiokirjasto/10-generointi.md)). Generoidun kartan argumentit moottori laskee latauksessa vakiolausekkeina ([RS 8.2](../roguescript/08-generointi.md#82-generoitu-kartta)). Funktioiden parametrit ovat luvussa [9.3](09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot).
 
 **Pelin tila generaattorissa.** Generaattori ajetaan, kun kartta luodaan, ja se näkee sillä hetkellä `game`-tilan ja profiilinäkymän ([RS 8.2](../roguescript/08-generointi.md#82-generoitu-kartta)). `transient`-kartta luodaan uudelleen jokaisella saapumisella, joten sama kartan nimi voi tuottaa syvyyden mukaan eri tason (`game.DEPTH.now`).
 
 **Generaattorin oikeudet.** Generaattori kirjoittaa generoitavaan karttaan: ruutuihin, nimiöihin, muuttujiin ja kartalle syntyviin entiteetteihin. Se saa synnyttää entiteettejä kartalle (`spawn`, `scatter`) ja kirjoittaa niiden kenttiä, koska ne kuuluvat karttaan. `game`-tila, profiili ja muiden karttojen entiteetit ovat sille vain luettavia, ja kirjoitus niihin on käyttöhetken virhe. Generaattorin `spawn` toiselle kartalle (`map:`) ja `travel` ovat samoin virheitä.
+
+
+### 6.5.1 Siemen ja yritykset
+
+Generointi ei käytä pelin virtaa suoraan. Se saa oman siemenensä, josta johdetaan jokaisen yrityksen virta ja jokaisen avaimellisen ytimen siemen ([RS 8.5](../roguescript/08-generointi.md#85-yritykset-ja-ehdot)). Sekoitusfunktio `mix` ja virran alustus ovat luvussa [4.1](04-satunnaisuus-ja-toistettavuus.md#41-satunnaisvirrat).
+
+- **Generoinnin siemen G.**
+  - `seed stream` (oletus): G on yksi pelin virran tuloste. Pelin virta etenee siis yhden noston verran riippumatta yritysten määrästä.
+  - `seed key(…)`: h on `game.seed`. Siihen sekoitetaan kartan täysi nimi (atlaksen lehdellä atlaksen nimi) ja jokainen avaimen arvo järjestyksessä: luku ja prosentti 64-bittisenä kahden komplementtina, totuusarvo lukuna 0 tai 1, `none` lukuna 0 sekä nimi ja teksti tavuittain kuten nimet. G on h. Pelin virta ei etene.
+- **Yritys k** (0, 1, …) saa siemenen G<sub>k</sub> = `mix(G, k)`. Generoinnin virta alustetaan G<sub>k</sub>:sta kuten pelin virta siemenestä. Sitä käyttävät rungon ja sen kutsumien funktioiden satunnaisuus (`chance`, `choose`, `pick`, `shuffled` ja nopat), `spawn`- ja `tile`-kutsujen ruudun arvonta, `scatter`, `scatter_tiles`, `rooms`, `place` ja `external`-ohjelman siemen. Kyselyn kopio johdetaan generoinnin virrasta kuten kutsujan virrasta.
+- **Avaimen siemen.** Avaimellinen ydin (`value_noise`, `sprinkle`, `river`) saa siemenen K, joka on G<sub>k</sub>, johon on sekoitettu avaimen teksti tavuittain. Ydin ei käytä generoinnin virtaa, joten sen tulos ei riipu siitä, mitä muuta generaattori arpoo.
+- **Ruudun tiiviste.** `cell(K, x, y)` on `mix(mix(K, x), y)`, kun x ja y ovat maailman koordinaatit 64-bittisinä kahden komplementtina. `ylin16(h)` on tiivisteen ylimmät 16 bittiä.
+
+**Yritykset.**
+
+1. Moottori luo kartan tyhjänä (kerrosten `fill`, [D 7.2](../dataformaatit/07-tilet-maastokerrokset-tilejoukot-ja-ominaisuudet.md#72-maastokerrokset-terrain)) ja ajaa rungon yrityksen virralla.
+2. Epätosi `require` hylkää yrityksen heti. Moottori kirjaa rivin, poistaa kartan sisällön ja yrityksessä syntyneet entiteetit ilman tapahtumia ja aloittaa seuraavan yrityksen.
+3. Loppuun ajettu yritys on hyväksytty. Sen pisteet ovat sen `prefer`-arvojen summa (prosentti lukuna). Ilman `best`-sanaa ensimmäinen hyväksytty yritys valitaan. `best M` jatkaa, kunnes M yritystä on hyväksytty tai yritykset loppuvat, ja valitsee suurimmat pisteet, tasatilanteessa aiemman.
+4. Jos yhtään yritystä ei hyväksytty:
+   - `else best` valitsee yrityksen, jossa läpäistiin eniten `require`-rivejä, sitten suurimmat pisteet ja sitten aiemman. Yritys ajetaan uudelleen samalla siemenellä niin, että `require` ei hylkää.
+   - `else KARTTA` lataa piirretyn kartan `KARTTA` generoidun kartan paikalle. Kartan nimi pysyy generoidun kartan nimenä.
+   - Muuten generointi on käyttöhetken virhe. Se luettelee `require`-rivit ja niiden kaatumiset (`rivi 12: 31/40`).
+5. Valitun yrityksen entiteettien `created`-tapahtumat lähetetään luontijärjestyksessä vasta valinnan jälkeen (luku [3.2](03-pelin-tila.md#32-ilmentymän-syntyminen)). Hylättyjen yritysten tapahtumia ei lähetetä.
+
+Koska yrityksen siemen riippuu vain G:stä ja k:sta, sama generointi tuottaa saman kartan riippumatta siitä, monta yritystä tarvittiin.
+
+### 6.5.2 Kentät
+
+- **Arvot.** Kenttä (`field`, [RS 2.6](../roguescript/02-yleinen-syntaksi.md#26-tyypit)) on kartan kokoinen ruudukko kokonaislukuja 0–65535. Arvo 65535 on 100 %.
+- **Muunnot.**
+  - Prosentti p muuttuu arvoksi `T(p) = (p · 65535 + 50) / 100`, kun p rajataan välille 0–100. Jakolasku pyöristää alaspäin.
+  - Arvo v luetaan prosenttina `(v · 100 + 32767) / 65535`. Esimerkiksi `f[p]` ja painotetun reitin hinta käyttävät tätä.
+- **Pehmeä porras.** `S(t) = t · t · (196605 − 2t) / 4294836225` välillä t = 0–65535. Jakolasku pyöristää alaspäin, joten S(0) = 0 ja S(65535) = 65535. `step(e0, e1, v)` on 0, kun v ≤ e0, 65535, kun v ≥ e1, ja muuten `S((v − e0) · 65535 / (e1 − e0))`.
+- **Maailman koordinaatit.** Kartan ruudun (x, y) maailman koordinaatti on kartan origo + (x, y). Atlaksen lehden origo on (sarake · lehden leveys, rivi · lehden korkeus) ([D 8.12](../dataformaatit/08-kartat-ja-prefabit.md#812-atlas-karttalehdet)). Muun kartan origo on (0, 0). `value_noise` ja `sprinkle` käyttävät maailman koordinaatteja. Muut kentät käyttävät kartan omia koordinaatteja.
+- **Laskenta.** Kaikki laskenta on kokonaislukuja vähintään 64 bitin tarkkuudella. Jakolasku pyöristää alaspäin, ellei toisin sanota.
+
+### 6.5.3 Ytimet
+
+Ytimet kirjoittavat vain generoitavaan karttaan, ja niiden alueet ja kentät ovat sen ruutuja.
+
+**Kenttäytimet:**
+
+- **`value_noise(scale, octaves, key)`**
+  - Oktaaville o = 0 … octaves − 1:
+    - c = max(1, scale / 2<sup>o</sup>), paino w = 2<sup>octaves − 1 − o</sup> ja siemen K<sub>o</sub> = `mix(K, o)`.
+    - Hilan arvo pisteessä (X, Y) on `ylin16(cell(K_o, X, Y))`.
+    - Maailman ruudulle (x, y): X₀ = ⌊x / c⌋ (pyöristys alaspäin myös negatiivisilla), fx = x − X₀ · c ja sx = S(fx · 65535 / c), ja samoin y:lle.
+    - Kulmien arvot ovat a (X₀, Y₀), b (X₀ + 1, Y₀), c′ (X₀, Y₀ + 1) ja d (X₀ + 1, Y₀ + 1).
+    - ylä = a + (b − a) · sx / 65535 ja ala = c′ + (d − c′) · sx / 65535. Oktaavin arvo on ylä + (ala − ylä) · sy / 65535. Nämä kolme jakoa pyöristävät nollaa kohti.
+  - Tulos on Σ w · arvo / Σ w.
+  - Arvoväli on kiinteä 0–65535. Arvot kasautuvat keskelle, joten kynnykset 30–70 % rajaavat suurimman osan kartasta.
+- **`gradient(dir)`**
+  - `north`: (H − 1 − y) · 65535 / (H − 1).
+  - `south`: y · 65535 / (H − 1).
+  - `west` ja `east` samoin x:llä ja leveydellä W.
+  - Yhden ruudun korkuinen tai levyinen kartta saa arvon 65535.
+- **`gradient(from: a, radius: r, euclid)`**
+  - d on etäisyys lähimpään alueen ruutuun: Chebyshev max(|dx|, |dy|), tai ⌊√(dx² + dy²)⌋, kun `euclid` on tosi.
+  - Arvo on max(0, 65535 − d · 65535 / r). Tyhjä alue antaa nollakentän.
+- **Yhdistelmät.**
+  - `field_of(a, v)` on T(v) alueessa, muualla 0.
+  - `blend(a, b, w)` on (a · (65535 − W) + b · W + 32767) / 65535, kun W = T(w).
+  - `invert(f)` on 65535 − v.
+  - `min` ja `max` toimivat ruuduittain.
+- **Käyrät.**
+  - `curve(f, lo, hi)` on step(T(lo), T(hi), v).
+  - `hump(f, lo, hi, width)` on nousu · lasku / 65535, kun nousu = step(T(lo) − T(width), T(lo), v) ja lasku = 65535 − step(T(hi), T(hi) + T(width), v).
+- **`normalize(f, in: a)`.** lo ja hi ovat alueen pienin ja suurin arvo. Jokainen kartan ruutu saa arvon (v − lo) · 65535 / (hi − lo), rajattuna välille 0–65535. Jos hi = lo, tulos on nollakenttä.
+- **Kynnykset.**
+  - `above(f, p)` on ruudut, joissa v ≥ T(p).
+  - `below(f, p)` on ruudut, joissa v < T(p).
+  - `between(f, lo, hi)` on ruudut, joissa T(lo) ≤ v < T(hi).
+  - Kaikki palauttavat ruudut lukujärjestyksessä.
+- **`lerp(a, b, t)`** on a + (b − a) · t / 100 pyöristettynä lähimpään. Puolikas pyöristetään poispäin nollasta.
+
+**Satunnaiset ytimet:**
+
+- **`sprinkle(a, share, density, spaced, key)`**
+  - Ruudun q raja on T(share) · d(q) / 65535. d(q) on `density`-kentän arvo, tai 65535 ilman kenttää.
+  - Ruutu on ehdokas, kun `ylin16(cell(K, x, y)) < raja` maailman koordinaateissa.
+  - `spaced` käy ehdokkaat läpi tiivisteen `cell(K, x, y)` kasvavassa järjestyksessä, tasatilanteessa lukujärjestyksessä. Ehdokas hyväksytään, jos yksikään sen kahdeksasta naapurista ei ole vielä hyväksytty.
+  - Tulos on lukujärjestyksessä.
+- **`river(count, width, wander, from, key)`**
+  - Ydin alustaa oman virtansa K:sta kuten pelin virran. Väli arvotaan virrasta kuten `choose`.
+  - `from: north`: joen sarake on aluksi x = 1 + below(W − 2). Kapealla kartalla (W < 3) x = 0.
+  - Rivi kerrallaan y = 0 … H − 1:
+    - `chance(wander)` siirtää saraketta: x = rajattu(x − 1 + below(3), 1, W − 2).
+    - Leveys w arvotaan väliltä `width`.
+    - Ruudut x … x + w − 1 lisätään, kun ne ovat kartalla.
+  - Muut suunnat kiertävät samaa: `south` käy rivit alhaalta ylös, `west` sarakkeet vasemmalta oikealle ja `east` oikealta vasemmalle.
+  - Joet käsitellään järjestyksessä, ja `count`-väli arvotaan ensin.
+  - Joki käyttää kartan omia koordinaatteja, joten se ei jatku lehdeltä toiselle.
+
+**Kulku:**
+
+- **`passable(for: n)`** on ruudut, joiden tilet eivät estä liikettä liikkujalle `n`:
+  - Liikkumistapa ja `through`-joukko luetaan kuten `blocks(…, for:)`-kyselyssä (luku [9.3](09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot)), ja entiteetin nimi lukee määrittelyn.
+  - Entiteetit eivät estä.
+  - Ilman `for`-argumenttia vain tilejen `blocks move` estää.
+- **`reach(from: a, for: n)`** on leveyshaku alueen kulkukelpoisista ruuduista kahdeksaan suuntaan.
+  - Vino askel sallitaan, kun liikkujan `movement`-komponentin `corners` sallii sen tai kun kumpikin viereinen pääsuunnan ruutu on kulkukelpoinen.
+  - Tulos on lukujärjestyksessä.
+
+**STD 10:stä siirretyt ytimet.** `scatter_tiles`, `smooth`, `rooms`, `connect` ja `place` toimivat kuten vakiokirjaston luvun [10](../vakiokirjasto/10-generointi.md) kuvaama koodi. Ne käyttävät generoinnin virtaa samassa järjestyksessä kuin koodi, joten koodi on niiden normatiivinen kuvaus.
+
+**Tilen indeksi kentästä.** `carve(a, TILE.i..j, by: f)` asettaa ruudulle q tilen `TILE.(i + n · v / 65536)`, kun n = j − i + 1 ja v on kentän arvo q:ssa.
 
 ## 6.6 Paikkahaku ja ruutujoukot
 

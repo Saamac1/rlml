@@ -21,7 +21,7 @@ WATER.4..
 - **Indeksi 0 on perustile:** `WATER` on indeksi 0, ja `WATER.0` tarkoittaa samaa kuin `WATER` (latausvaroitus kirjoitusasusta).
 - **Väli:** kun tileä verrataan tai haetaan (`tiles`- ja `tiles.glyphs`-rivit, tilejoukot, paikkahaku, RogueScriptin joukkofunktiot), indeksi voi olla väli (`WATER.1..2`) tai avoin väli (`WATER.4..`). Väli ei kelpaa siellä, missä tile tuotetaan (legend, kerroksen `fill`). Paikkojen jako kuvataan luvussa [7.4](#74-hakeva-ja-tuottava-paikka).
 - **Jokeri ei kata indeksejä.** `GLYPH.NKI.*` vastaa ryhmän `GLYPH.NKI` nimettyjä jäseniä, ei tilen `GLYPH.NKI` indeksejä. Indeksijoukko kirjoitetaan välinä (`GLYPH.NKI.1..20`), jolloin joukko ei riipu siitä, mitä indeksejä tyylitiedosto luettelee.
-- **Käyttö:** indeksi kuvaa lukuarvoista tilaa, esimerkiksi nesteen syvyyttä tai kaivettavan maan paksuutta, tai numeroitua muunnelmasarjaa.
+- **Käyttö:** indeksi kuvaa lukuarvoista tilaa, esimerkiksi nesteen syvyyttä tai kaivettavan maan paksuutta, tai numeroitua muunnelmasarjaa. Generaattori voi valita indeksin kentästä: `carve(alue, GRASS.1..3, by: kenttä)` (RogueScript, luku [8.4](../roguescript/08-generointi.md#84-kentät)).
 
 **Haku.** Kun tilelle haetaan riviä (tilen ominaisuus, myös ulkoasu), haku etenee tarkimmasta nimestä perusnimeen ja lopuksi `default`-riville. Välirivit ovat porras tarkan nimen ja perusnimen välissä:
 

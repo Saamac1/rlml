@@ -13,7 +13,7 @@ decl        = component | event | handler | function | command
             | ai | generator | mapdecl | scene ;
 
 params      = param { "," param } ;
-param       = name ":" type [ "=" expr ] [ source ] ;
+param       = name ":" type [ "in" expr ] [ "=" expr ] [ source ] ;
 source      = "from" expr | "aim" expr [ "at" expr ] | "ask" [ expr ] | "count" ;
 type        = "number" | "percent" | "dice" | "dir" | "side" | "name"
             | "deck" [ "copy" ] | "table" | "entity" | "card"
@@ -43,7 +43,9 @@ rtype       = type | "name" "|" "text" ;  (* name|text vain naming-kyselylle *)
 command     = "command" QNAME "(" [ params ] ")" [ "cost" INT ] [ "noverb" ] ":" block
             | "command" QNAME "=" call NL ;
 ai          = "ai" QNAME ":" block ;      (* self kontekstista, paluuarvo command *)
-generator   = "generator" QNAME "(" [ params ] ")" [ "size" SIZE ] ":" block ;
+generator   = "generator" QNAME "(" [ params ] ")" [ "size" SIZE ]
+              [ "attempts" INT ] [ "best" INT ] [ "else" ( "best" | QNAME ) ]
+              [ "seed" ( "stream" | "key" "(" [ expr { "," expr } ] ")" ) ] ":" block ;
 mapdecl     = "map" QNAME [ "transient" ] [ "wrap" ] [ "nosave" ] "generate" call NL ;
 ```
 
@@ -72,6 +74,8 @@ stmt    = postfix assign expr NL
         | "open" call NL
         | "return" [ expr ] NL
         | "cancel" NL
+        | "require" expr NL
+        | "prefer" expr NL
         | call NL ;
 assign  = "=" | "+=" | "-=" ;            (* += lisää myös listaan *)
 waitarg = expr | "confirm" | "scene" call | ( "number" | "text" ) "(" expr ")" ;

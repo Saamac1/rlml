@@ -27,7 +27,7 @@ Kaikki moottorin nimet ovat pieniä.
 | satunnaisuus | `choose`, `shuffled`, `pick`, `chance` |
 | pakat ja taulut | `draw`, `peek`, `put`, `add`, `reset`, `copy`, `shuffle`; taululle vain `draw` ja `spawn` |
 | kyselyt | `min`, `max`, `distance`, `nearest`, `sees`, `blocks`, `tile_of`, `tile_original`, `hears`, `heard`, `adjacent`, `ray`, `text_of`, `seats`, `seat_of`, `members`, `active`, `controlled`, `leashed`, `in_view`, `view_width`, `view_height` |
-| generointi | `carve`, `footprint`, `stamp`, `external`, `scatter` |
+| generointi | `carve`, `footprint`, `stamp`, `external`, `scatter`, `scatter_tiles`, `smooth`, `rooms`, `connect`, `place`, `passable`, `reach`, `value_noise`, `gradient`, `field_of`, `blend`, `invert`, `curve`, `hump`, `normalize`, `above`, `below`, `between`, `lerp`, `sprinkle`, `river` (luku [6.5](06-ajo.md#65-generointi)) |
 | kohtaukset | `start`, `stop`, `say`, `log` |
 | esitys | `play`, `pan`, `shake`, `fade`, `light`, `fly`, `reveal`, `today` |
 | tallennus | `checkpoint`, `rollback`, `autosave`, `delete_save` |
@@ -97,13 +97,15 @@ Lyhenteet: *alue* on `area`, ja sen paikalla käyvät myös `pos`, kartalla olev
 | `rect(k: pos, size: size)` | `area` |  |
 | `rect(k: pos, width: number, height: number)` | `area` | koko luvuista ([RS 6.1](../roguescript/06-ruudut-ja-paikkahaku.md#61-joukon-tuottavat-funktiot)) |
 | `line(a: alue, b: alue)` | `area` |  |
-| `path(a: alue, b: alue, for: entity = none)` | `area` | reitti järjestyksessä; `.last` on määränpää; for: liikkujan liikkumistapa, through-joukko, esto sekä kentät dirs ja corners, ilman sitä vain tilejen move-esto ja kahdeksan suuntaa; lähtöruutu ei kuulu reittiin; `for`-reitillä estävä toimija (`ai`, pelaaja tai istuimen jäsen) on läpipääsevä, mutta sen ruutu maksaa neljä askelta, jotta reitti kiertää jonon, jos voi |
+| `path(a: alue, b: alue, for: entity = none, cost: field = none, avoid: area = none)` | `area` | reitti järjestyksessä; `cost` lisää askeleen hintaan kentän arvon (100 % on kymmenen askelta) ja `avoid` sulkee ruudut ([RS 8.4](../roguescript/08-generointi.md#84-kentät)); `.last` on määränpää; for: liikkujan liikkumistapa, through-joukko, esto sekä kentät dirs ja corners, ilman sitä vain tilejen move-esto ja kahdeksan suuntaa; lähtöruutu ei kuulu reittiin; `for`-reitillä estävä toimija (`ai`, pelaaja tai istuimen jäsen) on läpipääsevä, mutta sen ruutu maksaa neljä askelta, jotta reitti kiertää jonon, jos voi |
 | `label(n: name)` | `area` | nimiöryhmän ja nimettyjen entiteettien ruudut |
 | `edge(s: dir)` | `area` | reunarivi tai -sarake lukujärjestyksessä |
 | `pos(x: number, y: number)` | `pos` |  |
 | `region(p: pos, of: area)` | `area` | `of`-joukon yhtenäinen osa, johon `p` kuuluu (4-naapurusto); käy kaikkialla, esimerkiksi pelaajan huone `region(player.at, of: at(FLOOR))` |
 
 **Reitinhaku.** `path` on A\*-haku. Askel viereiseen ruutuun maksaa 1 kaikissa kahdeksassa suunnassa, ja `for`-reitillä estävän toimijan ruutu maksaa 4. Heuristiikka on Chebyshev-etäisyys lähimpään kohderuutuun. Avoimista ruuduista laajennetaan pienin arvio (kustannus + heuristiikka), tasatilanteessa pienin heuristiikka ja sitten ensimmäinen lukujärjestyksessä. Naapurit käydään järjestyksessä `north`, `northeast`, `east`, `southeast`, `south`, `southwest`, `west`, `northwest`, ja ruudun edeltäjäksi jää ensimmäinen, joka tuotti sen pienimmän kustannuksen. Haku päättyy, kun kohdejoukon ruutu otetaan laajennettavaksi. Jos lähtöruutu kuuluu kohteeseen, reitti on tyhjä. Ilman reittiä tulos on tyhjä joukko.
+
+**Painotettu reitti.** `cost`-kentän kanssa hinnat lasketaan kymmenesosina: askel ruutuun q maksaa 10 + kentän arvo q:ssa kokonaisina prosentteina (luku [6.5.2](06-ajo.md#652-kentät)), estävän toimijan ruutu 40 lisäksi, ja heuristiikka on 10 × Chebyshev-etäisyys. Ilman `cost`-kenttää hinnat ovat samat kymmenkertaisina, joten reitti ei muutu. `avoid`-alueen ruudut eivät kuulu hakuun, paitsi lähtöruutu.
 
 **Satunnaisuus** (kyselyjä, kutsujan virta, algoritmit luvussa [4.1](04-satunnaisuus-ja-toistettavuus.md#41-satunnaisvirrat))
 
@@ -162,21 +164,48 @@ Pakan `.count` on kenttä, ei kutsu. Esto ja maasto (kyselyjä): blocks(p: alue,
 | `view_width()`, `view_height()` | `number` | kartta-alueen kirjoitettu koko soluina, ilman sitä kartan koko; ei riipu ruudun koosta (luku [7.1](07-esitys.md#71-asettelu)) |
 | `text_of(key: name, …)` | `text` | kielen mukainen teksti paikkamerkit täytettyinä; vain kyselyssä, esityksessä, paneelissa, listavalikossa ja `naming`-kyselyssä (luku [7.3](07-esitys.md#73-tekstit)) |
 
-**Generointi** (pelin virta; `footprint` on kysely, muut muuttavat; `external` vain generaattorissa)
+**Generointi** (generoinnin virta tai avain, luku [6.5](06-ajo.md#65-generointi); `footprint`, `passable`, `reach` ja kenttäytimet ovat kyselyjä, muut muuttavat; satunnaiset ytimet ja `external` vain generaattorissa)
 
 | Kutsu | Paluu | Huomiot |
 | --- | --- | --- |
-| `carve(a: area, t: name, layer: name = oletuskerros, from: area)` | `none` | asettaa koko joukon tilen; `carve(tiles(), WALL)` täyttää kartan |
+| `carve(a: area, t: name\|collection name, layer: name = oletuskerros, from: area, by: field)` | `none` | asettaa koko joukon tilen; `carve(tiles(), WALL)` täyttää kartan; tilen indeksiväli (`GRASS.1..3`) vaatii `by`-kentän, jonka arvo valitsee ruudun indeksin (luku [6.5.3](06-ajo.md#653-ytimet)) |
 | `footprint(p: name, at: pos)` | `area` | prefabin piirretyt ruudut, kun sen vasen yläkulma on `at`; `none`, jos prefab ei mahdu kartalle |
 | `stamp(p: name, at: pos)` | `none` | painaa prefabin tilet, nimiöt ja entiteetit; prefabin tyhjät ruudut jättävät alla olevan |
 | `external(program: text, …)` | `bool` | vain generaattorissa; ajaa ulkoisen ohjelman ja painaa sen kartan (alla) |
 | `scatter(x: name\|card\|deck\|table, count: number\|range\|dice, in: area)` | `collection` | ensimmäinen parametri kuten `spawn`; jokainen synnytys saa eri ruudun joukosta (kortin kappaleet samaan ruutuun), ja varattuja ruutuja se ei väistä; jos ruudut loppuvat, loput jätetään synnyttämättä ja moottori kirjaa ajon varoituksen |
+| `scatter_tiles(t: name, share: percent, area: area = tiles())` | `none` | vain generaattorissa; generoinnin virta ([RS 8.3](../roguescript/08-generointi.md#83-ytimet)) |
+| `smooth(floor: name, wall: name, area: area = tiles())` | `none` | vain generaattorissa; ei satunnaisuutta |
+| `rooms(count: range, width: range, height: range, area: area = tiles())` | `list area` | vain generaattorissa; generoinnin virta; ei kaiva |
+| `connect(floor: name, with: name = floor)` | `none` | vain generaattorissa; ei satunnaisuutta |
+| `place(p: name, area: area = tiles())` | `area` tai `none` | vain generaattorissa; generoinnin virta |
+| `passable(for: name\|entity = none)` | `area` | kysely; ruudut, joihin liikkujan määrittely tai entiteetti voi astua: liikkumistapa, `through`-joukko ja tilejen esto; ilman `for`-argumenttia ruudut, joiden tile ei estä liikettä |
+| `reach(from: area, for: name\|entity = none)` | `area` | kysely; `passable`-ruudut, joihin pääsee alueesta askelin kahdeksaan suuntaan, kulmasääntö mukaan lukien (luku [6.5.3](06-ajo.md#653-ytimet)) |
 
-`region` on ruutujoukkojen kysely (yllä), ja generaattorit käyttävät sitä usein. Algoritmit ovat vakiokirjastoa. `STD.SCATTER_TILES`, `STD.SMOOTH`, `STD.ROOMS`, `STD.CONNECT` ja `STD.PLACE` on kirjoitettu RogueScriptillä ([STD 10](../vakiokirjasto/10-generointi.md)), ja ne käyttävät yllä olevia primitiivejä. Kirjaston lähdekoodi määrää algoritmin ja satunnaisvirran käytön, joten sama siemen tuottaa saman kartan kaikissa toteutuksissa. Niitä varten `nearest` hyväksyy myös ruutujoukon ja palauttaa lähimmän ruudun, `pos`-arvolla on kentät `x` ja `y`, `rect` hyväksyy muodon `rect(kulma, leveys, korkeus)` ja `choose` lukuvälin ([RS 5.4](../roguescript/05-funktiot-ja-lausekkeet.md#54-satunnaisuus) ja [6.1](../roguescript/06-ruudut-ja-paikkahaku.md#61-joukon-tuottavat-funktiot)).
+**Kentät** (kyselyjä; `value_noise`, `sprinkle` ja `river` vain generaattorissa, ja ne vaativat avaimen, [RS 8.4](../roguescript/08-generointi.md#84-kentät); algoritmit luvussa [6.5.3](06-ajo.md#653-ytimet))
+
+| Kutsu | Paluu | Huomiot |
+| --- | --- | --- |
+| `value_noise(scale: number, octaves: number = 1, key: text)` | `field` | `scale` ≥ 1, `octaves` 1–8 |
+| `gradient(dir: dir)` | `field` | vain pääsuunnat |
+| `gradient(from: area, radius: number, euclid: bool = false)` | `field` | `radius` ≥ 1 |
+| `field_of(a: area, v: percent)` | `field` |  |
+| `blend(a: field, b: field, w: percent)` | `field` |  |
+| `invert(f: field)` | `field` |  |
+| `min(a: field, b: field)`, `max(…)` | `field` | ruuduittain |
+| `curve(f: field, lo: percent, hi: percent)` | `field` | `lo` < `hi` |
+| `hump(f: field, lo: percent, hi: percent, width: percent = 12%)` | `field` | `lo` ≤ `hi`, `width` > 0 |
+| `normalize(f: field, in: area = tiles())` | `field` |  |
+| `above(f: field, p: percent)`, `below(…)` | `area` | lukujärjestyksessä |
+| `between(f: field, lo: percent, hi: percent)` | `area` | `lo` ≤ arvo < `hi` |
+| `lerp(a: percent, b: percent, t: percent)` | `percent` | myös luvuille: `lerp(a: number, b: number, t: percent) -> number` |
+| `sprinkle(a: area, share: percent, density: field = none, spaced: bool = false, key: text)` | `area` | ruuduittainen arvonta avaimesta |
+| `river(count: number\|range, width: range = 1..1, wander: percent = 50%, from: dir = north, key: text)` | `area` | avaimen oma virta |
+
+`region` on ruutujoukkojen kysely (yllä), ja generaattorit käyttävät sitä usein. Generoinnin ehdot ja mittarit ovat vakiokirjastoa ([STD 10](../vakiokirjasto/10-generointi.md)).
 
 **Ulkoinen generaattori.** `external("tools/wfc", depth: 3)` ajaa ohjelman ja painaa sen tuottaman kartan generoitavaan karttaan kuten `stamp`.
 
-- **Kutsu.** Ohjelma saa nimetyt argumentit komentorivillä (`--depth 3`) sekä aina kartan nimen `--name`, `--width`, `--height` ja `--seed`. Siemen nostetaan pelin virrasta yhdellä nostolla, joten virta etenee samoin riippumatta ohjelmasta.
+- **Kutsu.** Ohjelma saa nimetyt argumentit komentorivillä (`--depth 3`) sekä aina kartan nimen `--name`, `--width`, `--height` ja `--seed`. Siemen nostetaan generoinnin virrasta yhdellä nostolla, joten virta etenee samoin riippumatta ohjelmasta (luku [6.5.1](06-ajo.md#651-siemen-ja-yritykset)).
 - **Tulos.** Ohjelma tulostaa stdoutiin samanlaisen karttatiedoston kuin piirretty kartta: otsikon `map NIMI [size LxK]`, piirroksen, `legend:`-osion ja valinnaisen `vars:`-osion ([D 8.1](../dataformaatit/08-kartat-ja-prefabit.md#81-karttatiedosto)). Moottori jäsentää ja tarkistaa sen samalla koodilla kuin `maps/`-kansion tiedostot, joten nimiöt (`as`), entiteetit (`with`) ja kartan muuttujat toimivat. Tulosteen voi tallentaa `.rlml`-tiedostoksi ja avata tai korjata käsin.
 - **Otsikko.** Otsikon nimen on vastattava `--name`-argumenttia. Jos generaattorilla on `size`, otsikon koon on vastattava sitä; ilman `size`-määrettä kartta saa koon tulosteesta. `transient` ja vyöhykkeiden liitokset ratkaistaan kartan määrittelyssä, joten tulosteen otsikossa ne ovat virhe. Ristiriita on käyttöhetken virhe.
 - **Determinismi.** Ohjelman on tuotettava samalla siemenellä sama kartta. Moottori ei voi valvoa sitä, mutta kartat säilyvät tallennuksessa, joten poikkeama vaikuttaa vain uudelleengenerointiin (`transient`, uuden pelin laskenta).

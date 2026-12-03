@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 3.12.2026 (generointi ajossa):** tilen indeksin voi valita kentästä (luku [7.1](07-tilet-maastokerrokset-tilejoukot-ja-ominaisuudet.md#71-tilen-nimi-muunnelma-ja-indeksi)), ja prefabin sijoittaa moottorin ydin `place` (luku [8.7](08-kartat-ja-prefabit.md#87-prefabit)).
+
 **Muutokset 2.12.2026 (ajastimet ja kiire):** moottorin komponentti `timer` poistettiin luvusta [5](05-komponentit-ja-entiteetit.md), ja tilalle tuli vakiokirjaston `STD.TIMER`. `game`-lohkon moottorin kentät saivat kentän `hurry`, ja pelaajan asetuksiin tuli `hurry KERROIN|off` (luvut [3.2](03-tiedostot-ja-include.md#32-pelaajan-oma-data) ja [3.3](03-tiedostot-ja-include.md#33-aloitus)).
 
 **Muutokset 1.12.2026 (lähialue):** `game`-lohkon kenttä `neighbors KYSELY` antaa kartat, jotka ovat aktiivisia yhdessä kartan kanssa (luku [3.3](03-tiedostot-ja-include.md#33-aloitus)). Kysely ilman kyselyä tai väärällä muodolla on latausvirhe.

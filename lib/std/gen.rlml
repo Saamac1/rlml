@@ -1,7 +1,9 @@
 # STD: Generointi
 
 > Koottu vakiokirjaston luvuista (STD 10). Speksi on normatiivinen,
-> joten muutos tehdään ensin speksiin.
+> joten muutos tehdään ensin speksiin. Isot algoritmifunktiot
+> (`SCATTER_TILES` … `PLACE`) ovat luvun 10.2 koodi: ne ovat ytimien
+> vertailukohta, kunnes moottori laskee ytimet itse, ja poistuvat sitten.
 
 namespace STD
 
@@ -61,4 +63,18 @@ fn PLACE(p: name, area: area = tiles()) -> area:
     spot = spots.choose()
     stamp(p, at: spot)
     return footprint(p, at: spot)
+
+query REACHABLE(a: area, b: area, mover: name = none) -> bool:
+    return (b and reach(a, for: mover)).count > 0
+
+query TILE_SHARE(h: area, min: percent = 0%, max: percent = 100%) -> bool:
+    cells = tiles().count
+    return h.count * 100 >= cells * min and h.count * 100 <= cells * max
+
+query PATH_LENGTH(a: area, b: area) -> number:
+    return path(a, b).count
+
+query DEAD_ENDS(floor: name) -> number:
+    cells = at(floor)
+    return (cells where ((near(it, 1) - it) and cells).count == 1).count
 ```

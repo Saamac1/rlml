@@ -27,6 +27,8 @@ const KEYWORDS: &[&str] = &[
     "cost",
     "aim",
     "generator",
+    "require",
+    "prefer",
     "transient",
     "generate",
     "size",
@@ -457,6 +459,11 @@ impl Parser {
             };
             self.expect_op(":")?;
             let ty = self.ty()?;
+            let within = if self.eat_word("in") {
+                Some(self.expr()?)
+            } else {
+                None
+            };
             let default = if self.eat_op("=") {
                 Some(self.expr()?)
             } else {
@@ -466,6 +473,7 @@ impl Parser {
             out.push(Param {
                 name,
                 ty,
+                within,
                 default,
                 source,
                 pos,
@@ -476,6 +484,48 @@ impl Parser {
         }
         self.expect_op(")")?;
         Ok(out)
+    }
+
+    /// A generator header's `attempts N`, `best N`, `else best|MAP` and
+    /// `seed stream|key(…)`, in this order (RS 8.5).
+    fn tries(&mut self) -> R<Tries> {
+        let mut t = Tries::default();
+        let count = |p: &mut Self, what: &str| -> R<u32> {
+            match p.bump().tok {
+                Tok::Int(n) if n >= 1 => Ok(n as u32),
+                _ => Err(p.err(format!("`{what}` takes a count of 1 or more"))),
+            }
+        };
+        if self.eat_word("attempts") {
+            t.attempts = Some(count(self, "attempts")?);
+        }
+        if self.eat_word("best") {
+            t.best = Some(count(self, "best")?);
+        }
+        if self.eat_word("else") {
+            t.otherwise = Some(if self.eat_word("best") {
+                Otherwise::Best
+            } else {
+                Otherwise::Map(self.qname()?)
+            });
+        }
+        if self.eat_word("seed") {
+            if self.eat_word("key") {
+                self.expect_op("(")?;
+                let mut keys = Vec::new();
+                while !self.at_op(")") {
+                    keys.push(self.expr()?);
+                    if !self.eat_op(",") {
+                        break;
+                    }
+                }
+                self.expect_op(")")?;
+                t.key = Some(keys);
+            } else if !self.eat_word("stream") {
+                return Err(self.err("`seed` takes `stream` or `key(…)`"));
+            }
+        }
+        Ok(t)
     }
 
     /// `from expr`, `aim expr [at expr]`, `ask [expr]` or `count` (RS 7.1).
@@ -622,9 +672,11 @@ impl Parser {
                 } else {
                     None
                 };
+                let tries = self.tries()?;
                 ItemKind::Generator {
                     params,
                     size,
+                    tries,
                     body: self.block()?,
                 }
             }
@@ -840,6 +892,16 @@ impl Parser {
                     self.bump();
                     self.end_line()?;
                     StmtKind::Cancel
+                }
+                "require" | "prefer" => {
+                    self.bump();
+                    let e = self.expr()?;
+                    self.end_line()?;
+                    if w == "require" {
+                        StmtKind::Require(e)
+                    } else {
+                        StmtKind::Prefer(e)
+                    }
                 }
                 "return" => {
                     self.bump();
