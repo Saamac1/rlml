@@ -364,7 +364,12 @@ Vaiheella on kaksi osaa. Osa 3a ei riipu generoinnista, joten sen voi tehdä het
 - **Poikkeamat suunnitelmasta:**
   - Kuvat ovat selaimen `localStorage`-muistissa, ja täysi muisti ilmoitetaan. Suunnitelmassa oli IndexedDB.
   - Kartaston vienti ei ole zip, vaan kuvat ovat omia tiedostojaan. Ne yhdistetään riveihin nimen perusteella, koska ladatuilla tiedostoilla ei ole kansiota.
-  - Luolan ja laivan symbolit odottavat.
+  - Luolat ja laivat (käyttäjän pyyntö 4.12.2026):
+    - `dungeon.js` korvaa palan symbolit kuvalla ruudussa, `at:`-kohteissa ja selitteessä.
+    - `dungeon.symbolSvg` vie 26 symbolia: ovet, portaat, luukku, tikkaat, poistuma, soihtu, tykki, arkku, tynnyri, kuviot ja muut.
+    - Pelin omat kohteet (kirjaimet) saavat kuvan ja selitteen rivin.
+    - Rivillä säilyy Kartografin oma symboli (`symbol barrel kuvat/tynnyri.svg`), joten kuvan poisto palauttaa sen.
+    - RLML:n lataus piti paperityylin rivejä tilen määrittelyinä (`tile UP is also a entity`). D 9.6:n mukaan paperirivi voi nimetä entiteetin, joten ne ohitetaan tilen nimistä.
   - Projektitila (käyttäjän pyyntö 4.12.2026): kuva tallentuu heti pelin kansioon `kuvat/` (`PUT /api/file`). Tyylin rivit tallentuvat rivitarkasti pelin paperityyliin Tallenna projektiin -painikkeella (`patchStyle`). Palvelimen `GET /api/paper` kertoo tyylin tiedoston, tai tiedoston, jonka peli lataisi (`style/paper.rlml` tai `paper.rlml`). Kartan avaus lukee tyylin rivit, kartan piirtotavan (`maps.theme paper`) ja kuvat.
   - RLML:n lataus hylkäsi D 9.6:n otsikot `maps.theme paper` ja `areas.labels paper`. Ne ovat nyt tunnettuja osioita, ja muulla esitystavalla ne ovat latausvirheitä D 9.6:n mukaisesti.
 - **Testit:**

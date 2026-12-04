@@ -153,7 +153,7 @@ fn the_seed_key_is_a_value() {
 /// with another style word they are errors.
 #[test]
 fn paper_sections_load_and_other_styles_are_errors() {
-    let paper = "\n\nmaps.theme paper\n- default sea\n- HALL cave\n\ntiles.glyphs paper\n- KRAKEN kraken symbol kuvat/k.svg anchor center\n\nareas.labels paper\n- level 0 size 11 spacing wide\n";
+    let paper = "\n\nmaps.theme paper\n- default sea\n- HALL cave\n\ntiles.glyphs paper\n- KRAKEN kraken symbol kuvat/k.svg anchor center\n- WALKER symbol kuvat/w.svg\n\nareas.labels paper\n- level 0 size 11 spacing wide\n";
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut f = MemFiles::default();
     read_tree(&repo, &repo.join("lib"), &mut f.engine);

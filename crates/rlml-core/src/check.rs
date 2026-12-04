@@ -1182,6 +1182,10 @@ impl Checker<'_> {
                     .push(b.err("`tiles.glyphs` names its presentation: `tiles.glyphs ascii`"));
                 continue;
             }
+            // paper rows are for tools, and their names are tiles or entities (D 9.6)
+            if presentation == "paper" {
+                continue;
+            }
             let ns = b.namespace.as_deref();
             for item in &b.items {
                 let (_, row) = item.marker();

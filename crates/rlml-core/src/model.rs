@@ -758,7 +758,11 @@ impl Model {
         let mut seen: Vec<(String, String, usize)> = Vec::new();
         for (_, item) in self
             .section_rows("tiles")
-            .chain(self.section_rows("tiles.glyphs"))
+            // a paper row may name an entity and makes no tile (D 9.6)
+            .chain(
+                self.section_rows("tiles.glyphs")
+                    .filter(|(b, _)| b.args.first().is_none_or(|a| a.text != "paper")),
+            )
         {
             let (_, item) = item.marker();
             if item.key() == "default" {
