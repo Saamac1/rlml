@@ -476,12 +476,28 @@ impl World<'_> {
                 return Ok(Some(Flow::Done(v)));
             }
             StmtKind::Cancel => return Ok(Some(Flow::Cancel)),
-            StmtKind::Require(_) | StmtKind::Prefer(_) => {
-                return Err(self.rt_err(
-                    env,
-                    s.pos,
-                    "`require` and `prefer` belong to generators, which are not supported yet",
-                ));
+            // a false `require` rejects the attempt at once (RS 8.5)
+            StmtKind::Require(e) => {
+                let ok = self.truth(e, env)?;
+                let Some(g) = self.generating.as_mut() else {
+                    return Err(self.rt_err(env, s.pos, "`require` belongs to a generator"));
+                };
+                if ok {
+                    g.passed += 1;
+                } else if !g.lenient {
+                    g.rejected = Some(s.pos.line);
+                    return Ok(Some(Flow::Cancel));
+                }
+            }
+            StmtKind::Prefer(e) => {
+                let v = match self.eval(e, env)? {
+                    Value::Percent(p) => p,
+                    v => self.number(v, env, s.pos)?,
+                };
+                let Some(g) = self.generating.as_mut() else {
+                    return Err(self.rt_err(env, s.pos, "`prefer` belongs to a generator"));
+                };
+                g.score += v;
             }
             StmtKind::Call(e) => {
                 self.eval(e, env)?;
@@ -2225,6 +2241,10 @@ impl World<'_> {
 
     /// Sends `created` for instances that wait for it, in order (M 3.2).
     pub fn flush_created(&mut self, caller: &Env) -> RtResult<()> {
+        // a generation's entities wait for its accepted attempt (M 6.5.1)
+        if self.generating.is_some() {
+            return Ok(());
+        }
         while !self.created.is_empty() {
             let e = self.created.remove(0);
             self.emit("created", vec![Value::Entity(e)], caller)?;

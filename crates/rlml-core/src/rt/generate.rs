@@ -21,6 +21,54 @@ pub struct Generating {
     /// The attempt's seed G<sub>k</sub>: keyed kernels mix their key into it
     /// (M 6.5.1).
     pub seed: u64,
+    /// `require` lines passed, and the `prefer` score (RS 8.5).
+    pub passed: u32,
+    pub score: i64,
+    /// The line of the `require` that rejected the attempt.
+    pub rejected: Option<usize>,
+    /// `else best`'s rerun: no `require` rejects.
+    pub lenient: bool,
+}
+
+/// A generator call: what every attempt runs.
+struct Call {
+    map: MapId,
+    seed: u64,
+    name: String,
+    ns: Option<String>,
+    file: String,
+    item: std::sync::Arc<Item>,
+    args: Vec<(Option<String>, Value)>,
+}
+
+/// The game before the first attempt; a rejected attempt goes back to it,
+/// leaving no trace and no events (M 6.5.1).
+struct Base {
+    s: super::state::State,
+    created: usize,
+    warnings: usize,
+    log: usize,
+    effects: usize,
+}
+
+impl Base {
+    fn take(w: &World) -> Base {
+        Base {
+            s: w.s.clone(),
+            created: w.created.len(),
+            warnings: w.warnings.len(),
+            log: w.log.len(),
+            effects: w.effects.len(),
+        }
+    }
+
+    fn restore(&self, w: &mut World) {
+        w.s = self.s.clone();
+        w.created.truncate(self.created);
+        w.warnings.truncate(self.warnings);
+        w.log.truncate(self.log);
+        w.effects.truncate(self.effects);
+    }
 }
 
 impl World<'_> {
@@ -88,7 +136,7 @@ impl World<'_> {
             params,
             size,
             tries,
-            body,
+            ..
         } = &item.kind
         else {
             return Err(format!("`{gen_full}` is not a generator"));
@@ -138,30 +186,141 @@ impl World<'_> {
             }
         };
 
-        let mut env = Env::new(BodyKind::Generator, &gen_full, gns.clone(), &gfile);
-        env.map = Some(id);
-        self.bind_params(params, argv, &mut env, gns.as_deref(), item.pos)?;
-        let seed = self.generation_seed(full, tries, &mut env)?;
-        // the generation's stream stands in for the game's while the body
-        // runs, so draws, cards and queries take it (M 6.5.1)
-        let attempt = mix(seed, 0);
-        let game_rng = std::mem::replace(&mut self.rng, Rng::from_seed(attempt));
-        let before = self.generating.replace(Generating {
+        // the seed G from the header's parameters (M 6.5.1)
+        let mut header = Env::new(BodyKind::Generator, &gen_full, gns.clone(), &gfile);
+        header.map = Some(id);
+        self.bind_params(params, argv.clone(), &mut header, gns.as_deref(), item.pos)?;
+        let seed = self.generation_seed(full, tries, &mut header)?;
+        let call = Call {
             map: id,
-            first_entity: self.s.entities.len(),
-            seed: attempt,
-        });
-        let flow = self
-            .enter(&env)
-            .and_then(|_| self.run_to_end(body, &mut env));
-        self.leave();
-        self.generating = before;
-        self.rng = game_rng;
-        flow?;
+            seed,
+            name: gen_full.clone(),
+            ns: gns,
+            file: gfile.clone(),
+            item: item.clone(),
+            args: argv,
+        };
+
+        // attempts (RS 8.5, M 6.5.1): a rejected one leaves no trace
+        let base = Base::take(self);
+        let max = tries.attempts.unwrap_or(1).max(1);
+        let want = tries.best.unwrap_or(1).max(1) as usize;
+        let mut accepted: Vec<(u32, i64)> = vec![];
+        let mut fails: std::collections::BTreeMap<usize, u32> = Default::default();
+        let mut best_failed: Option<(u32, i64, u32)> = None;
+        let mut last = None;
+        for k in 0..max {
+            if last.is_some() {
+                base.restore(self);
+            }
+            let g = self.attempt(&call, k, false)?;
+            last = Some(k);
+            match g.rejected {
+                None => {
+                    accepted.push((k, g.score));
+                    if accepted.len() >= want {
+                        break;
+                    }
+                }
+                Some(line) => {
+                    *fails.entry(line).or_default() += 1;
+                    if best_failed.is_none_or(|(p, sc, _)| (g.passed, g.score) > (p, sc)) {
+                        best_failed = Some((g.passed, g.score, k));
+                    }
+                }
+            }
+        }
+        let tried = last.map_or(0, |k| k + 1);
+        // the highest score; a tie goes to the earlier attempt
+        let chosen = accepted
+            .iter()
+            .fold(None, |b: Option<(u32, i64)>, &(k, sc)| match b {
+                Some((_, bs)) if bs >= sc => b,
+                _ => Some((k, sc)),
+            });
+        match (chosen, &tries.otherwise) {
+            (Some((k, _)), _) => {
+                if last != Some(k) {
+                    base.restore(self);
+                    self.attempt(&call, k, false)?;
+                }
+            }
+            (None, Some(Otherwise::Best)) => {
+                let (_, _, k) = best_failed.unwrap_or((0, 0, 0));
+                base.restore(self);
+                self.attempt(&call, k, true)?;
+            }
+            (None, Some(Otherwise::Map(m))) => {
+                base.restore(self);
+                let fallback = self
+                    .m
+                    .resolve_kind(call.ns.as_deref(), m, &[Kind::Map])?
+                    .block()
+                    .cloned()
+                    .ok_or_else(|| {
+                        format!("generator `{gen_full}`: `else {m}` takes a drawn map (RS 8.5)")
+                    })?;
+                let id = self.load_drawn(full, &fallback, Some(id))?;
+                self.s.maps[id].transient = *transient;
+                return Ok(id);
+            }
+            (None, None) => {
+                base.restore(self);
+                let lines: Vec<String> = fails
+                    .iter()
+                    .map(|(l, n)| format!("line {l}: {n}/{tried}"))
+                    .collect();
+                return Err(format!(
+                    "{gfile}:{}: runtime error: generator `{gen_full}` rejected all {tried} attempts: {} (RS 8.5)",
+                    item.pos.line,
+                    lines.join(", ")
+                ));
+            }
+        }
         // a generated map has no drawing to merge with: its changes are
         // not kept apart (M 5.7)
         self.s.maps[id].tracking = false;
         Ok(id)
+    }
+
+    /// Runs attempt `k` of a generation: the body on the attempt's stream,
+    /// which stands in for the game's, so draws, cards and queries take it
+    /// (M 6.5.1). `lenient` lets every `require` pass (`else best`).
+    fn attempt(&mut self, call: &Call, k: u32, lenient: bool) -> RtResult<Generating> {
+        let ItemKind::Generator { params, body, .. } = &call.item.kind else {
+            return Err(format!("`{}` is not a generator", call.name));
+        };
+        let seed = mix(call.seed, k as u64);
+        let game_rng = std::mem::replace(&mut self.rng, Rng::from_seed(seed));
+        let before = self.generating.replace(Generating {
+            map: call.map,
+            first_entity: self.s.entities.len(),
+            seed,
+            passed: 0,
+            score: 0,
+            rejected: None,
+            lenient,
+        });
+        let mut env = Env::new(BodyKind::Generator, &call.name, call.ns.clone(), &call.file);
+        env.map = Some(call.map);
+        let flow = self
+            .bind_params(
+                params,
+                call.args.clone(),
+                &mut env,
+                call.ns.as_deref(),
+                call.item.pos,
+            )
+            .and_then(|_| self.enter(&env))
+            .and_then(|_| {
+                let f = self.run_to_end(body, &mut env);
+                self.leave();
+                f
+            });
+        let g = std::mem::replace(&mut self.generating, before);
+        self.rng = game_rng;
+        flow?;
+        Ok(g.expect("the attempt's generation"))
     }
 
     /// The generation's seed G (M 6.5.1): one draw from the game stream,

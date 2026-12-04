@@ -236,6 +236,32 @@ Algoritmit ovat M 6.5.3:ssa.
 
 ### 5. Hylkäysehdot
 
+**Tehty 4.12.2026.**
+- Yrityssilmukka on tiedostossa `rt/generate.rs`.
+  - Ennen ensimmäistä yritystä otetaan tilannekuva pelin tilasta, ja hylätty yritys palauttaa sen. Myös luodut entiteetit, pakkojen nostot, varoitukset, loki ja esitykset peruuntuvat ilman tapahtumia.
+  - Yritys k saa siemenen `mix(G, k)`.
+  - Jos valittu yritys ei ole viimeksi ajettu, se ajetaan uudelleen samalla siemenellä.
+- **`require` ja `prefer`:**
+  - Epätosi `require` päättää yrityksen heti ja kirjaa rivin.
+  - Läpäistyt `require`-rivit lasketaan.
+  - `prefer` lisää pisteisiin luvun tai prosentin.
+- **Valinta:**
+  - `best M` valitsee suurimmat pisteet, tasatilanteessa aiemman.
+  - `else best` valitsee yrityksen, joka läpäisi eniten `require`-rivejä, sitten suurimmat pisteet ja sitten aiemman, ja ajaa sen niin, että `require` ei hylkää.
+  - `else KARTTA` lataa piirretyn kartan generoidun kartan paikalle ja nimellä (`World::load_drawn`). Karttarivin `transient` säilyy.
+  - Ilman varakeinoa virhe luettelee rivit: `line 107: 20/20`.
+- `created`-tapahtumat odottavat koko generoinnin ajan, ja kutsuja (`travel`, `spawn(map:)`, aloitus) lähettää ne hyväksytylle yritykselle.
+- **Korjaus:** `STD.TILE_SHARE` vertasi osuutta sadalla kerrottuun määrään. Speksi ja `lib/std/gen.rlml` on korjattu.
+- **Poikkeama:** karttarivin `attempts` (`map LEVEL generate MINE(…) attempts 40`) jäi pois, koska RS 8.5 ei määrittele sitä. Yritykset ovat vain generaattorin otsikossa.
+- **Testit:** `tests/gen_tries.rs` (7 testiä):
+  - Parillinen arvo deterministisesti uudelleenyrityksillä.
+  - `else best`.
+  - Virheen luettelo.
+  - `else KARTTA`.
+  - `best`.
+  - Hylätyn yrityksen rotta ei synny eikä lähetä `created`-tapahtumaa.
+  - Luola STD:n ehdoilla `REACHABLE`, `TILE_SHARE` ja `PATH_LENGTH`.
+
 - **Otsikko:** `generator MINE(depth) size 70x30 attempts 40 else best:`. Myös karttarivi voi antaa ne (`map LEVEL generate MINE(depth: 3) attempts 40`). Karttarivi voittaa.
 - **Rungossa:**
   - `require LAUSEKE` keskeyttää epätodella yrityksen heti.

@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Korjaus 4.12.2026 (`TILE_SHARE`):** ehto vertasi osuutta sadalla kerrottuun määrään, vaikka `luku * prosentti` on jo osuus luvusta, joten 30 % tarkoitti käytännössä 0,3 %:a ja 70 % 0,7 %:a. Vertailu on nyt `h.count >= cells * min` (luku [10.1](10-generointi.md#101-ehdot-ja-mittarit)).
+
 **Muutokset 4.12.2026 (korkeus):** askel maksaa noususta: vakio `CLIMB` (oletus 0) ja kysely `CLIMB_WAIT`, jota `STEP` odottaa ennen siirtoa (luku [5](05-komennot.md)).
 
 **Muutokset 3.12.2026 (biomit ja merikartta):** valinnainen moduuli `lib/std/biomes.rlml` ja sen rajapinta: ilmastokentät, `BIOME_OF`, maalarit, generaattorit, `STD.WORLD`, tilet ja piirteet (luvut [1.3](01-rajaus-periaatteet-ja-lataus.md#13-lataus-ja-moduulit) ja [10.3](10-generointi.md#103-biomit-ja-merikartta)).

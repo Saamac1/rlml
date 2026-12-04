@@ -23,7 +23,7 @@ query REACHABLE(a: area, b: area, mover: name = none) -> bool:
 
 query TILE_SHARE(h: area, min: percent = 0%, max: percent = 100%) -> bool:
     cells = tiles().count
-    return h.count * 100 >= cells * min and h.count * 100 <= cells * max
+    return h.count >= cells * min and h.count <= cells * max
 
 query PATH_LENGTH(a: area, b: area) -> number:
     return path(a, b).count

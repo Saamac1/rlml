@@ -965,7 +965,18 @@ impl<'m> World<'m> {
         let Some(b) = def.block().cloned() else {
             return self.generate_map(full, slot);
         };
-        let (drawing, mut legend, at_rows) = self.map_parts(&b)?;
+        self.load_drawn(full, &b, slot)
+    }
+
+    /// Loads the drawn map block `b` as the map `full` in `slot`, or in a
+    /// new place: also a generator's `else MAP` (RS 8.5).
+    pub(crate) fn load_drawn(
+        &mut self,
+        full: &str,
+        b: &RawBlock,
+        slot: Option<MapId>,
+    ) -> RtResult<MapId> {
+        let (drawing, mut legend, at_rows) = self.map_parts(b)?;
         if let Some(base) = b.arg_after("extends") {
             let base = self
                 .m
