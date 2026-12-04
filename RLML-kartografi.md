@@ -317,6 +317,12 @@ Vaiheella on kaksi osaa. Osa 3a ei riipu generoinnista, joten sen voi tehdä het
   - `generate` poistuu, kun `STD.BIOME.ISLANDS` kattaa sen piirteet. Testi vertaa piirteiden olemassaoloa.
   - `generateCave` korvataan STD:n luolalla.
 - **Testit:** generointi Nodessa wasmilla ja atlaksen jako. UI-testi: nupin säätö muuttaa karttaa.
+- **Korkeuskäyrät** (käyttäjän päätös 4.12.2026, RLML-generointi.md vaihe 5b):
+  - Kartografi piirtää korkeuskäyrät ja rinnevarjostuksen kartan korkeuksista (`heights()` wasmin kautta).
+  - Ne kytketään päälle ja pois näkymän valinnasta. Oletus on pois päältä.
+  - Valinta muistetaan selaimen asetuksissa kuten muut näkymän valinnat, eikä se muuta karttaa eikä tyyliä.
+  - Tulostus ja SVG-vienti piirtävät käyrät vain, kun valinta on päällä.
+  - UI-testi: käyrät puuttuvat oletuksena ja näkyvät valinnan jälkeen.
 
 ### 5. Kartografi: datapohjainen piirto ja uusi pala (Kartografi)
 

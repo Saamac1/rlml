@@ -47,7 +47,7 @@ vars:
 ## 8.2 Legend
 
 ```
-- MERKKI TILE [KERROS TILE ...] [with ENTITEETTI...] [as [local] NIMIÖ] [wire NIMIÖ]
+- MERKKI TILE [KERROS TILE ...] [height N] [with ENTITEETTI...] [as [local] NIMIÖ] [wire NIMIÖ]
 ```
 
 - **Tile:** ensimmäinen nimi on tile, joka menee oletuskerrokseen. Legend on tuottava paikka (luku [7.4](07-tilet-maastokerrokset-tilejoukot-ja-ominaisuudet.md#74-hakeva-ja-tuottava-paikka)), joten tilejoukko ja tilen väli eivät kelpaa.
@@ -55,6 +55,7 @@ vars:
 - `with` lisää ruutuun entiteettejä tai noston pakasta tai taulusta (luvut [6.2](06-pakat-ja-taulut.md#62-tila-sekoitus-ja-nosto) ja [6.5](06-pakat-ja-taulut.md#65-taulut)), joka tehdään kartan latautuessa. Entiteetin kenttiä voi ylikirjoittaa kuten pakan kortissa (`- ! FLOOR with RING_MAIL ENCHANT 2`, luku [6.4](06-pakat-ja-taulut.md#64-kenttien-ylikirjoitus)), myös moottorin komponentteja (`with LIFT label GATE_A`).
 - `as` nimeää ruudun nimiöllä, ja `local` tekee nimiöstä prefabin sijoituskohtaisen (luku [8.6](#86-paikalliset-nimiöt-prefabeissa)).
 - `wire` antaa ruudulle johtimen (luku [8.5](#85-nimiöt-ryhmät-ja-johtimet)).
+- `height N` antaa ruudulle oman korkeuden, joka korvaa tilekorkeuden (luku [7.5](07-tilet-maastokerrokset-tilejoukot-ja-ominaisuudet.md#75-tilen-ominaisuudet-tiles)). Saman tilen ruudut voivat näin olla eri korkeuksilla: `- 1 GRASS height 1`, `- 2 GRASS height 2`. Prefabissa oma korkeus painetaan alla olevan päälle, ja ruutu ilman `height`-määrettä säilyttää alla olevan oman korkeuden.
 - **Useita legendejä:** kartassa voi olla useita `legend:`-alilohkoja ja includella tuotuja legendejä, ja ne yhdistyvät niin, että myöhempi merkki voittaa. Tuntematon merkki piirroksessa on virhe, ja virheilmoitus kertoo rivin ja sarakkeen.
 
 ## 8.3 Kerrokset legendissä
@@ -240,7 +241,7 @@ at:
 - 9,3 as START
 ```
 
-- **Rivi** on `- X,Y [TILE] [KERROS TILE ...] [with …] [as …] [wire …]`. Osat ovat samat kuin legendissä (luku [8.2](#82-legend)), mutta tile on valinnainen.
+- **Rivi** on `- X,Y [TILE] [KERROS TILE ...] [height N] [with …] [as …] [wire …]`. Osat ovat samat kuin legendissä (luku [8.2](#82-legend)), mutta tile on valinnainen.
 - **Päälle.** Rivin tilet korvaavat ruudun kyseiset kerrokset, ja nimiö, johdin ja entiteetit lisätään piirroksen omiin.
 - **Virheet.** Sijainnin on oltava kartan sisällä, ja kaksi riviä samalle sijainnille on latausvirhe.
 - **Prefabissa** sijainti on suhteessa prefabin vasempaan yläkulmaan, ja `as local` toimii kuten legendissä (luku [8.6](#86-paikalliset-nimiöt-prefabeissa)).

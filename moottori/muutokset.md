@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 4.12.2026 (korkeus):** tilen ominaisuus `height` sanastossa, kartan tilaan ruutujen omat korkeudet ja kyselyt `height` ja `heights` sekä `set_height` (luvut [3.1](03-pelin-tila.md#31-tilan-osat), [9.1](09-moottorin-funktiot-ja-tapahtumat.md#91-sanasto) ja [9.3](09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot)).
+
 **Muutokset 4.12.2026 (generointi ajossa, vaiheet 1–4):**
 - Generoinnin virta korvaa pelin virran rungon ajaksi, joten myös `spawn`-kutsun kortit, pakat ja kyselyjen kopiot nostavat siitä (luku [6.5.1](06-ajo.md#651-siemen-ja-yritykset)).
 - `rect` ei rajaa suorakaidetta kartalle (luku [9.3](09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot)).

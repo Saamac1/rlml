@@ -25,11 +25,19 @@
 | `LEASHED(who: entity, to: pos) -> bool` | `query` | moottorin talutushihna `leashed` estää ohjattavan askeleen (moottoridokumentti, luku [6.1.10](../moottori/06-ajo.md#6110-istuimet-ja-ryhmä)); nimetty kohta, jonka peli voi korvata |
 | `BLOCKER(who: entity, to: pos) -> entity` | `query` | ensimmäinen entiteetti, jonka oma `blocks` estää liikkeen ruudussa `to`, tai `none` |
 | `DO_STEP(who: entity, to: pos)` | `fn` | siirtää `who`:n ja pitää askeleen äänen; ei tarkista estoa |
+| `CLIMB_WAIT(who: entity, to: pos) -> number` | `query` | askeleen lisäodotus noususta: `CLIMB` kertaa nousseet tasot (`height`), laskeutuminen ja tasainen 0 |
 | `STRIKE(attacker: entity, target: entity) -> bool` | `fn` | lyö viereistä kohdetta ja pitää taistelun äänen; `false`, jos lyönti ei ole mahdollinen |
 | `USE_EXIT(who: entity, exit: entity) -> bool` | `fn` | käyttää uloskäyntiä: siirtää `who`:n tai sen ryhmän tai kysyy muiden jättämisestä; `false`, jos siirto jää kysymyksen varaan |
 | `EXIT_CELL(who: entity, p: pos) -> bool` | `query` | ruudussa `p` on askeleella käytettävä uloskäynti (`step`); pelin `walk_avoid` |
 
 Peli, joka muuttaa iskua, korvaa ytimen `STD.STRIKE` eikä komentoa, jolloin muutos koskee myös törmäystä ja pelin omia silmukoita.
+
+**Nousu.** Korkeus on tilen tai ruudun taso (dataformaatit, luku [7.5](../dataformaatit/07-tilet-maastokerrokset-tilejoukot-ja-ominaisuudet.md#75-tilen-ominaisuudet-tiles)). Vakio `CLIMB` on askeleen lisähinta nousevaa tasoa kohden, ja sen oletus on 0, joten korkeus ei muuta liikettä, ennen kuin peli asettaa sen: `- override STD.CLIMB 30` tekee kahden tason noususta 60 mikroaskelta kalliimman. Peli, jonka rinne maksaa muuten (laskeutuminen, liukas jää), korvaa kyselyn `STD.CLIMB_WAIT`. Reitinhaku (`walk`, `path`) ei tiedä nousun hinnasta.
+
+```
+constants
+- CLIMB 0
+```
 
 ```roguescript
 namespace STD
@@ -52,6 +60,12 @@ fn DO_STEP(who: entity, to: pos):
     move(who, to: to)
     noise(to, STEP_SOUND(who), source: who)
 
+query CLIMB_WAIT(who: entity, to: pos) -> number:
+    rise = height(to) - height(who.at)
+    if rise <= 0:
+        return 0
+    return CLIMB * rise
+
 fn STRIKE(attacker: entity, target: entity) -> bool:
     if attacker has no MELEE or target has no HP or not target.at in adjacent(attacker):
         return false
@@ -70,12 +84,14 @@ command STEP(to: pos) cost 120:
         if other has HP and MAY_ATTACK(actor, other):
             return ATTACK(other)
         if FRIENDS(actor, other) and (other has ai or seat_of(other) != none) and not (controlled(actor) and controlled(other)) and not blocks(actor.at, move, for: other, except: actor):
+            wait CLIMB_WAIT(actor, to)
             move(other, to: actor.at)
             DO_STEP(actor, to)
             return
         return false
     if blocks(to, move, for: actor):
         return false
+    wait CLIMB_WAIT(actor, to)
     DO_STEP(actor, to)
 
 command MOVE(dir: dir) cost 120:

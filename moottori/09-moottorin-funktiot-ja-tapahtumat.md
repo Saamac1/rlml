@@ -18,15 +18,15 @@ Kaikki moottorin nimet ovat pieniä.
 | kontekstinimet | `self`, `holder`, `actor`, `it`, `player`, `players`, `game`, `profile`, `map`, `camera` |
 | `game`-kentät | `start`, `at`, `seed`, `turn`, `time`, `hurry`, `call_depth`, `loop_steps`, `keys`, `title`, `layout`, `naming`, `masking`, `walk`, `walk_stop`, `walk_avoid`, `leader`, `rest`, `follow_distance`, `follow_ai`, `seats`, `party`, `leash` |
 | entiteetin kentät | `at`, `map`, `kind`, `slot`, `stack` |
-| tilen ominaisuudet | `blocks`, `only`, `lit`, `forget` ([D 7.5](../dataformaatit/07-tilet-maastokerrokset-tilejoukot-ja-ominaisuudet.md#75-tilen-ominaisuudet-tiles)) |
+| tilen ominaisuudet | `blocks`, `only`, `lit`, `forget`, `height` ([D 7.5](../dataformaatit/07-tilet-maastokerrokset-tilejoukot-ja-ominaisuudet.md#75-tilen-ominaisuudet-tiles)) |
 | valikon määreet | `list`, `final`, `verbs` ([D 11.2](../dataformaatit/11-kayttoliittyman-data.md#112-valikot)) |
 | tyylin määreet | `series` ([D 9.2](../dataformaatit/09-ulkoasu.md#92-tilejen-ulkoasu-tilesglyphs)) |
-| tila ja ilmentymät | `spawn`, `destroy`, `add`, `remove`, `move`, `tile`, `tag`, `entities`, `control`, `hurry`, `calm`, `travel`, `follow`, `noise` (luku [6.8](06-ajo.md#68-äänet-ja-kuuleminen)) |
+| tila ja ilmentymät | `spawn`, `destroy`, `add`, `remove`, `move`, `tile`, `tag`, `entities`, `control`, `hurry`, `calm`, `travel`, `follow`, `noise` (luku [6.8](06-ajo.md#68-äänet-ja-kuuleminen)), `set_height` |
 | ruutujoukot | `tiles`, `changed`, `at`, `near`, `from`, `rect`, `line`, `path`, `label`, `edge`, `pos`, `region` |
 | listat | `insert`, `remove_at`, `index_of` ([RS 2.6](../roguescript/02-yleinen-syntaksi.md#26-tyypit)) |
 | satunnaisuus | `choose`, `shuffled`, `pick`, `chance` |
 | pakat ja taulut | `draw`, `peek`, `put`, `add`, `reset`, `copy`, `shuffle`; taululle vain `draw` ja `spawn` |
-| kyselyt | `min`, `max`, `distance`, `nearest`, `sees`, `blocks`, `tile_of`, `tile_original`, `hears`, `heard`, `adjacent`, `ray`, `text_of`, `seats`, `seat_of`, `members`, `active`, `controlled`, `leashed`, `in_view`, `view_width`, `view_height` |
+| kyselyt | `min`, `max`, `distance`, `nearest`, `sees`, `blocks`, `tile_of`, `tile_original`, `hears`, `heard`, `adjacent`, `ray`, `text_of`, `seats`, `seat_of`, `members`, `active`, `controlled`, `leashed`, `in_view`, `view_width`, `view_height`, `height`, `heights` |
 | generointi | `carve`, `footprint`, `stamp`, `external`, `scatter`, `scatter_tiles`, `smooth`, `rooms`, `connect`, `place`, `passable`, `reach`, `value_noise`, `gradient`, `field_of`, `blend`, `invert`, `curve`, `hump`, `normalize`, `above`, `below`, `between`, `lerp`, `sprinkle`, `river`, `components`, `quantile`, `downhill`, `bounds`, `cells`, `name_area` (luku [6.5](06-ajo.md#65-generointi)) |
 | kohtaukset | `start`, `stop`, `say`, `log` |
 | esitys | `play`, `pan`, `shake`, `fade`, `light`, `fly`, `reveal`, `today` |
@@ -206,6 +206,17 @@ Pakan `.count` on kenttä, ei kutsu. Esto ja maasto (kyselyjä): blocks(p: alue,
 | `bounds(a: area)` | `area` | rajaava suorakaide; tyhjä alue antaa tyhjän |
 | `cells(size: number, key: text)` | `list pos` | vain generaattorissa; yksi arvottu piste jokaista maailman `size` × `size` -solua kohden |
 | `name_area(a: area, n: name, exact: bool = false, text: text = none)` | `none` | muuttaa; vain generaattorissa; nimetty alue ([D 8.11](../dataformaatit/08-kartat-ja-prefabit.md#811-nimetyt-alueet-areas)) |
+
+**Korkeus** ([D 7.5](../dataformaatit/07-tilet-maastokerrokset-tilejoukot-ja-ominaisuudet.md#75-tilen-ominaisuudet-tiles))
+
+| Kutsu | Paluu | Huomiot |
+| --- | --- | --- |
+| `height(p: pos)` | `number` | kysely; ruudun oma korkeus tai sen kerrosten tilekorkeuksien summa; kartan ulkopuolella 0 |
+| `heights(levels: range = none)` | `field` | kysely; kartan korkeudet kenttänä: taso h on (h − a) · 65535 / (b − a) rajattuna välille 0–65535, kun `levels` on a..b; ilman sitä a ja b ovat kartan pienin ja suurin korkeus, ja tasainen kartta antaa nollakentän |
+| `set_height(a: area, n: number\|none)` | `none` | muuttaa; antaa ruuduille oman korkeuden, `none` poistaa sen, jolloin korkeus tulee taas tileistä; generaattorissa vain omalle kartalle |
+| `set_height(a: area, by: field, levels: range)` | `none` | muuttaa; oma korkeus kentästä: ruutu q saa tason `a + n · v / 65536`, kun `levels` on a..b, n = b − a + 1 ja v on kentän arvo q:ssa, kuten `carve(…, by:)` |
+
+Korkeus on tavallista logiikan tietoa: moottori ei käytä sitä näössä, valossa eikä reitinhaussa. Kyselyt käyvät kaikkialla, joten vierivä kivi kulkee reittiä `downhill(kivi.at, heights())`, ja korkeita paikkoja kiertävä reitti on `path(a, b, cost: heights())`. Nousun hinta askeleella on vakiokirjaston asia ([STD 5](../vakiokirjasto/05-komennot.md)). Ruutujen omat korkeudet tallentuvat kartan tilan mukana (luku [3.1](03-pelin-tila.md#31-tilan-osat)).
 
 `region` on ruutujoukkojen kysely (yllä), ja generaattorit käyttävät sitä usein. Generoinnin ehdot ja mittarit ovat vakiokirjastoa ([STD 10](../vakiokirjasto/10-generointi.md)).
 

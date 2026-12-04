@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 4.12.2026 (korkeus):** tilen ominaisuus `height` (taso tai `index`), ruudun tilekorkeus kerrosten summana ja ruudun oma korkeus, jonka legendi ja `at:`-rivi antavat määreellä `height N` (luvut [7.5](07-tilet-maastokerrokset-tilejoukot-ja-ominaisuudet.md#75-tilen-ominaisuudet-tiles), [8.2](08-kartat-ja-prefabit.md#82-legend) ja [8.9](08-kartat-ja-prefabit.md#89-sijaintikohtaiset-rivit-at)). Korkeuden piirto on avoin kysymys (luku [13](13-avoimet-kysymykset.md)).
+
 **Muutokset 3.12.2026 (paperikartan kuvat):** paperityylin `symbol` hyväksyy SVG- ja PNG-kuvat vaihtoehtoineen, ja uudet määreet `anchor`, `scale` ja `density`. Merikartan lajeihin lisättiin Kartografin jo piirtämät `cliff`, `beach`, `building`, `ruins`, `skullcave` ja `volcano` sekä biomien lajit. Työkalun oletukset ovat sisäänrakennettu tyyli, jonka pelin rivit voittavat (luku [9.6](09-ulkoasu.md#96-paperikartta-paper)). Generaattori voi luoda nimettyjä alueita näkyvine nimineen (luku [8.11](08-kartat-ja-prefabit.md#811-nimetyt-alueet-areas)).
 
 **Muutokset 3.12.2026 (generointi ajossa):** tilen indeksin voi valita kentästä (luku [7.1](07-tilet-maastokerrokset-tilejoukot-ja-ominaisuudet.md#71-tilen-nimi-muunnelma-ja-indeksi)), ja prefabin sijoittaa moottorin ydin `place` (luku [8.7](08-kartat-ja-prefabit.md#87-prefabit)).

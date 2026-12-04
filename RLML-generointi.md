@@ -94,7 +94,7 @@ generator MARSH(wet: percent = 55%, trees: percent = 40%, reeds: percent = 50%) 
 
 ## Vaiheet
 
-Järjestys on 0 → 1 → 2 → 3 → 4 → 5 → 6 → 7. Kukin vaihe on oma committinsa ja jättää testit vihreiksi. Vaiheiden 1–3 jälkeen luolasto on pelattavissa nykyisillä STD-algoritmeilla. Vaiheet 4–5 tuovat demon mallin.
+Järjestys on 0 → 1 → 2 → 3 → 4 → 5 → 5b → 6 → 7. Kukin vaihe on oma committinsa ja jättää testit vihreiksi. Vaiheiden 1–3 jälkeen luolasto on pelattavissa nykyisillä STD-algoritmeilla. Vaiheet 4–5 tuovat demon mallin.
 
 ### 0. Speksi
 
@@ -254,6 +254,39 @@ Algoritmit ovat M 6.5.3:ssa.
   - `else best` toimii.
   - Hylätyn yrityksen entiteetit eivät näy tapahtumissa.
   - Virheilmoitus luettelee kaatumiset.
+
+### 5b. Korkeus
+
+Käyttäjän päätös 4.12.2026: korkeutta tarvitaan visualisointiin, liikkeen hintaan ja vieriviin kiviin. Korkeus tulee sekä tileistä että ruudun omasta arvosta, se on kokonaislukutasoja, ja kerrosten tilekorkeudet lasketaan yhteen. Speksi on kirjoitettu samana päivänä: D 7.5, D 8.2, D 8.9, M 3.1, M 9.1, M 9.3, RS 8.4 ja STD 5 sekä avoin kysymys D 13. Signatuurit ovat tiedostossa `rs/sigs.rs`, ja ajo antaa niistä toistaiseksi virheen "not implemented yet".
+
+- **Tilen ominaisuus.**
+  - `tiles`-rivin `height N` ja `height index` jäsennetään ja tarkistetaan (kokonaisluku, myös negatiivinen).
+  - Haku käyttää samaa portaata kuin `blocks`, ja tulos muistetaan kuten `flags`.
+  - Ruudun tilekorkeus on kerrosten summa, eikä `pass`-kerros osallistu siihen.
+- **Ruudun oma korkeus.**
+  - `MapState` saa harvan taulun `heights: Vec<((i32, i32), i64)>`, joka tallentuu karttana (`save.rs`).
+  - Legendin ja `at:`-rivin `height N` jäsennetään `place_row`-funktiossa. Prefabin `stamp` painaa omat korkeudet, ja rivi ilman määrettä jättää alla olevan.
+  - Kehitystilan uudelleenlataus (M 5.7) säilyttää pelin asettamat korkeudet kuten muutetut ruudut.
+- **Kyselyt ja muutos.**
+  - `height(p)`.
+  - `heights(levels:)` muuntaa tasot kentäksi kuten M 9.3 kuvaa.
+  - `set_height(a, n)` ja `set_height(a, by: f, levels: a..b)`. Generaattorissa ne kirjoittavat vain omalle kartalleen (`gen_may_write_map`).
+- **STD.**
+  - `lib/std/move.rlml` saa vakion `CLIMB 0`, kyselyn `CLIMB_WAIT` ja odotuksen `STEP`-komentoon (STD 5).
+  - Odotus tulee vasta tässä vaiheessa, koska `height` ei vielä toimi ajossa.
+- **Biomit.** STD 10.3:n maalarit voivat antaa `HEIGHT`-kentästä ruuduille omat korkeudet, jolloin Kartografin ja pelin rinteet näkyvät samasta tiedosta. Tämä tehdään biomien yhteydessä.
+- **Visualisointi.**
+  - ASCII valitsee merkin indeksistä jo nyt.
+  - Paperityylin rinnevarjostus ja korkeuskäyrät ovat avoin kysymys (D 13). Kartografi lukee korkeudet wasm-rajapinnan kautta (RLML-kartografi.md, vaihe 3).
+  - Kartografissa korkeuskäyrät kytketään päälle ja pois, ja oletus on pois päältä (käyttäjän päätös 4.12.2026, RLML-kartografi.md vaihe 4).
+- **Testit** (`tests/height.rs`):
+  - Tilekorkeus portaalta, indeksistä ja kerrosten summana.
+  - Legendin ja `at:`-rivin oma korkeus voittaa tilekorkeuden, ja `set_height(…, none)` palauttaa sen.
+  - `heights()` venyttää ja `levels` rajaa.
+  - Tallennus ja lataus säilyttävät omat korkeudet.
+  - `STEP` maksaa `CLIMB`-asetuksella nousun mutta ei laskua.
+  - Vierivä kivi kulkee `downhill(…, heights())` kuoppaan.
+  - Generaattori maalaa korkeuden kentästä (`set_height(…, by:)`).
 
 ### 6. Kehitystyökalu
 

@@ -142,6 +142,10 @@ query copy(d: deck) -> deck
 query blocks(p: area, what: ?, [for: entity], [tiles: bool], [except: entity]) -> bool
 query tile_of(p: pos, [layer: name]) -> name
 query tile_original(p: pos, [layer: name]) -> name
+query height(p: pos) -> number
+query heights([levels: range]) -> field
+changes set_height(a: area, n: number|none) -> none
+changes set_height(a: area, by: field, levels: range) -> none
 query adjacent(e: entity) -> area
 query ray(a: pos, b: pos, [for: entity], [range: number], [mode: name]) -> area
 present fly(tile: name, route: area, speed: time) -> none

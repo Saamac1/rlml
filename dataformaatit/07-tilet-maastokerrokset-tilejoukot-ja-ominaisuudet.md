@@ -138,6 +138,20 @@ Muut säännöt:
 
 **Käänteinen esto: `only`.** `only` luettelee liikkumistavat, jotka saavat liikkua tilellä, ja estää kaikki muut: `- WATER only RAFT SHIP HOVER`. Ominaisuus koskee vain liikkumistapoja, joten se ei estä näköä, ääntä eikä ammuksen tapaa `MISSILE`. Samalla rivillä `blocks` ja `only` estävät molemmat, ja `only` haetaan portaalla kuten `blocks`.
 
+**Korkeus: `height`.** `height` antaa tilelle korkeuden kokonaislukutasona, joka voi olla myös negatiivinen (syvä vesi). `height index` tekee tilen lukuindeksistä tason, joten indeksiväli kuvaa porrastetun maaston yhdellä rivillä:
+
+```
+tiles
+- MOUNTAIN height 8
+- HILL.1..5 height index
+- WATER.deep height -2
+```
+
+- **Haku.** `height` haetaan portaalla kuten `blocks`. Ilman arvoa taso on 0. `index` antaa perustilelle 0, koska perustile on indeksi 0 (luku [7.1](#71-tilen-nimi-muunnelma-ja-indeksi)).
+- **Ruudun tilekorkeus** on sen maastokerrosten tilejen korkeuksien summa: kallio 4 ja sen päällä kivikasa 1 on 5. Tyhjä kerros ja `pass`-kerros antavat 0.
+- **Ruudun korkeus** on ruudun oma korkeus, jos sellainen on annettu, ja muuten tilekorkeus. Oman korkeuden antavat kartan legendi tai `at:`-rivi (`height N`, luku [8.2](08-kartat-ja-prefabit.md#82-legend)) sekä logiikka (`set_height`). Tilan vaihto ei poista omaa korkeutta.
+- **Käyttö.** Moottori ei käytä korkeutta itse. Logiikka lukee sen kyselyillä `height(p)` ja `heights()` (moottoridokumentti, luku [9.3](../moottori/09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot)): vakiokirjaston askel maksaa noususta ([STD 5](../vakiokirjasto/05-komennot.md)), vierivä kivi seuraa jyrkintä laskua (`downhill(kivi.at, heights())`), ja tyyli voi piirtää rinteet.
+
 ---
 
 ← [6. Pakat ja taulut](06-pakat-ja-taulut.md) · [Sisällys](README.md) · [8. Kartat ja prefabit](08-kartat-ja-prefabit.md) →
