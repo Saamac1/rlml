@@ -123,6 +123,12 @@ pub struct MapState {
     /// A `transient` map left the active maps (M 6.7): its entities are
     /// gone, and the next arrival loads it again in the same place.
     pub discarded: bool,
+    /// Cells' own heights in reading order; the others take their tiles'
+    /// (D 7.5).
+    pub heights: Vec<((i32, i32), i64)>,
+    /// The cells whose own height the game has changed, with their values
+    /// then, as `changed` keeps tiles (M 5.7).
+    pub heights_changed: Vec<((i32, i32), Option<i64>)>,
 }
 
 impl MapState {
@@ -145,6 +151,45 @@ impl MapState {
             changed: vec![],
             tracking: false,
             discarded: false,
+            heights: vec![],
+            heights_changed: vec![],
+        }
+    }
+
+    /// A cell's own height, if it has one (D 7.5).
+    pub fn own_height(&self, x: i32, y: i32) -> Option<i64> {
+        self.heights
+            .binary_search_by_key(&(y, x), |((cx, cy), _)| (*cy, *cx))
+            .ok()
+            .map(|i| self.heights[i].1)
+    }
+
+    /// Sets or, with `None`, removes a cell's own height.
+    pub fn set_height(&mut self, x: i32, y: i32, h: Option<i64>) {
+        if !self.inside(x, y) {
+            return;
+        }
+        let old = self.own_height(x, y);
+        if self.tracking && old != h {
+            match self.heights_changed.iter().position(|(k, _)| *k == (x, y)) {
+                Some(j) if self.heights_changed[j].1 == h => {
+                    self.heights_changed.remove(j);
+                }
+                Some(_) => {}
+                None => self.heights_changed.push(((x, y), old)),
+            }
+        }
+        match (
+            self.heights
+                .binary_search_by_key(&(y, x), |((cx, cy), _)| (*cy, *cx)),
+            h,
+        ) {
+            (Ok(i), Some(h)) => self.heights[i].1 = h,
+            (Ok(i), None) => {
+                self.heights.remove(i);
+            }
+            (Err(i), Some(h)) => self.heights.insert(i, ((x, y), h)),
+            (Err(_), None) => {}
         }
     }
 

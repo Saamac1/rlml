@@ -3322,6 +3322,32 @@ impl World<'_> {
     /// ranges, the base name, then `default` (D 7.1, D 7.5).
     pub fn tile_property(&self, tile: &str, prop: &str) -> Vec<String> {
         let mut ladder = vec![tile.to_string()];
+        // index ranges that hold the tile's index, the narrowest first and a
+        // tie to the later row (D 7.1)
+        if let Some((base, i)) = tile
+            .rsplit_once('.')
+            .and_then(|(b, i)| Some((b, i.parse::<i64>().ok()?)))
+        {
+            let mut ranges: Vec<(i64, usize, String)> = vec![];
+            for (n, key) in self.m.tile_rows().keys().enumerate() {
+                // `BASE.lo..hi` or `BASE.lo..`
+                let Some((head, hi)) = key.split_once("..") else {
+                    continue;
+                };
+                let Some((_, lo)) = head.rsplit_once('.').filter(|(kb, _)| *kb == base) else {
+                    continue;
+                };
+                let (Ok(lo), hi) = (lo.parse::<i64>(), hi.parse::<i64>().ok()) else {
+                    continue;
+                };
+                if i >= lo && hi.is_none_or(|h| i <= h) {
+                    let width = hi.map_or(i64::MAX, |h| h - lo);
+                    ranges.push((width, usize::MAX - n, key.clone()));
+                }
+            }
+            ranges.sort();
+            ladder.extend(ranges.into_iter().map(|(_, _, k)| k));
+        }
         let mut t = tile.to_string();
         while let Some((head, _)) = t.rsplit_once('.') {
             ladder.push(head.to_string());
@@ -3334,7 +3360,10 @@ impl World<'_> {
             for words in rows.get(&key).into_iter().flatten() {
                 if let Some(i) = words.iter().position(|w| *w == prop) {
                     let end = (i + 1..words.len())
-                        .find(|&j| ["blocks", "only", "lit", "forget"].contains(&words[j].as_str()))
+                        .find(|&j| {
+                            ["blocks", "only", "lit", "forget", "height"]
+                                .contains(&words[j].as_str())
+                        })
                         .unwrap_or(words.len());
                     found = Some(
                         words[i + 1..end]

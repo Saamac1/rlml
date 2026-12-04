@@ -744,9 +744,14 @@ impl Put for MapState {
         )
             .put(w);
         (self.tracking, &self.changed).put(w);
-        // only a discarded map says so: older saves read the same
-        if self.discarded {
-            true.put(w);
+        // only a discarded map or one with own heights says so: older
+        // saves read the same
+        let heights = !self.heights.is_empty() || !self.heights_changed.is_empty();
+        if self.discarded || heights {
+            self.discarded.put(w);
+        }
+        if heights {
+            (&self.heights, &self.heights_changed).put(w);
         }
         w.close();
     }
@@ -769,6 +774,11 @@ impl Get for MapState {
             Get::get(r)?
         };
         let discarded = if r.at_close() { false } else { Get::get(r)? };
+        let (heights, heights_changed) = if r.at_close() {
+            (vec![], vec![])
+        } else {
+            Get::get(r)?
+        };
         r.close()?;
         Ok(MapState {
             name,
@@ -787,6 +797,8 @@ impl Get for MapState {
             changed,
             tracking,
             discarded,
+            heights,
+            heights_changed,
         })
     }
 }

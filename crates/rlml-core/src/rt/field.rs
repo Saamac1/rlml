@@ -418,7 +418,7 @@ impl World<'_> {
                 let mover = self.mover(self.arg(args, 1, "for").cloned());
                 Value::Area(self.reach(&from, &mover))
             }
-            _ => return Ok(None),
+            _ => return self.height_fn(f, args, env, pos),
         }))
     }
 

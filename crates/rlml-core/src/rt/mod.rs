@@ -9,6 +9,7 @@ pub mod dispatch;
 pub mod eval;
 pub mod field;
 pub mod generate;
+pub mod height;
 pub mod input;
 pub mod inspect;
 pub mod kernels;

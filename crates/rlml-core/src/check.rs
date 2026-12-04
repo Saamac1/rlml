@@ -496,7 +496,8 @@ impl Checker<'_> {
     fn place_row(&mut self, rest: &RawItem, b: &RawBlock) -> Option<BTreeSet<String>> {
         let ns = rest.namespace.as_deref();
         let words: Vec<&Token> = rest.tokens.iter().collect();
-        let kw = |w: &Token| !w.quoted && ["with", "as", "wire"].contains(&w.text.as_str());
+        let kw =
+            |w: &Token| !w.quoted && ["with", "as", "wire", "height"].contains(&w.text.as_str());
         let tile_end = words.iter().position(|w| kw(w)).unwrap_or(words.len());
         let mut ok = true;
         // the tile part: `TILE`, `TILE LAYER TILE …` or `LAYER TILE …`
@@ -560,6 +561,14 @@ impl Checker<'_> {
                         if let Some(t) = args.get(l) {
                             labels.insert(t.text.clone());
                         }
+                    }
+                }
+                "height" => {
+                    if !matches!(args.as_slice(), [n] if n.text.parse::<i64>().is_ok()) {
+                        self.r.push(
+                            rest.err("`height` takes a whole number: the cell's own level (D 8.2)"),
+                        );
+                        ok = false;
                     }
                 }
                 "as" | "wire" => {
@@ -1116,7 +1125,8 @@ impl Checker<'_> {
                 let prop = row.tokens[i].text.as_str();
                 let end = (i + 1..row.tokens.len())
                     .find(|&j| {
-                        ["blocks", "only", "lit", "forget"].contains(&row.tokens[j].text.as_str())
+                        ["blocks", "only", "lit", "forget", "height"]
+                            .contains(&row.tokens[j].text.as_str())
                     })
                     .unwrap_or(row.tokens.len());
                 let args = &row.tokens[i + 1..end];
@@ -1136,8 +1146,17 @@ impl Checker<'_> {
                     "lit" | "forget" => {
                         Err(format!("`{prop}` is a flag: `{prop}` or `{prop} false`"))
                     }
+                    "height"
+                        if args.len() == 1
+                            && (args[0].text == "index" || args[0].text.parse::<i64>().is_ok()) =>
+                    {
+                        Ok(())
+                    }
+                    "height" => {
+                        Err("`height` takes a whole number level or `index` (D 7.5)".to_string())
+                    }
                     p => Err(format!(
-                        "unknown tile property `{p}` (blocks, only, lit, forget; the look is in `tiles.glyphs`)"
+                        "unknown tile property `{p}` (blocks, only, lit, forget, height; the look is in `tiles.glyphs`)"
                     )),
                 };
                 if let Err(e) = res {

@@ -283,6 +283,32 @@ Algoritmit ovat M 6.5.3:ssa.
 
 ### 5b. Korkeus
 
+**Tehty 5.12.2026.**
+- **Tilen `height`:** `height N` ja `height index` tarkistetaan latauksessa.
+  - `tile_property` hakee nyt myös indeksivälirivit (`HILL.1..5`), kapein ensin ja tasatilanteessa myöhempi rivi, kuten D 7.1 sanoo. Aiemmin välirivit eivät toimineet ajossa lainkaan, joten korjaus koskee myös `blocks`-, `only`- ja lippuominaisuuksia.
+  - Tilen korkeus muistetaan (`World::tile_heights`).
+- **Ruudun korkeus** on oma arvo tai kerrosten summa ilman `pass`-kerroksia (`rt/height.rs`, `World::cell_height`).
+- **Oma korkeus:**
+  - `MapState::heights` on harva ja lukujärjestyksessä.
+  - `heights_changed` kirjaa pelin muutokset kuten `changed`, joten uudelleenlataus ja tallennuksen lataus yhdistävät korkeudet piirrokseen (M 5.7, speksiin lisätty).
+  - Tallennus kirjoittaa kentät vain, kun niitä on, joten vanhat tallennukset latautuvat.
+- **Legendi ja `at:`:** `height N` jäsennetään ja tarkistetaan, ja prefabin `stamp` painaa sen.
+- **Kyselyt:** `height`, `heights(levels:)` ja `set_height` kummassakin muodossa. Generaattorissa `set_height` kirjoittaa vain omalle kartalleen, ja yrityksen tilannekuva peruu sen.
+- **STD:** `lib/std/move.rlml` saa vakion `CLIMB 0`, kyselyn `CLIMB_WAIT` ja odotuksen `STEP`-komentoon.
+  - Speksistä poiketen odotus on ehdollinen (`if climb > 0: wait climb`), koska `wait 0` maksaa silti mikroaskeleen. STD 5 on korjattu samaan muotoon.
+  - `rlml-app`:n breakpoint-testin rivinumero siirtyi (59 → 74).
+- **Testit:** `tests/height.rs` (6 testiä):
+  - Tilet, indeksit, summa, `pass`-kerros ja omat korkeudet.
+  - Vierivä kivi ja `heights`.
+  - `set_height` ja `none`, tallennus ja lataus.
+  - Generaattori maalaa kentästä.
+  - Nousun hinta `override STD.CLIMB 30` -rivillä ja ilmainen lasku.
+  - Latausvirheet.
+- **Jäi:**
+  - Biomien maalarit tehdään biomien yhteydessä.
+  - Kartografin legendin jäsennin (`src/rlml.js`) ei vielä tunne `height`-määrettä, vaan lukisi sen tileksi. Tämä korjataan Kartografin seuraavassa vaiheessa.
+  - Paperityylin piirto on avoin kysymys (D 13).
+
 Käyttäjän päätös 4.12.2026: korkeutta tarvitaan visualisointiin, liikkeen hintaan ja vieriviin kiviin. Korkeus tulee sekä tileistä että ruudun omasta arvosta, se on kokonaislukutasoja, ja kerrosten tilekorkeudet lasketaan yhteen. Speksi on kirjoitettu samana päivänä: D 7.5, D 8.2, D 8.9, M 3.1, M 9.1, M 9.3, RS 8.4 ja STD 5 sekä avoin kysymys D 13. Signatuurit ovat tiedostossa `rs/sigs.rs`, ja ajo antaa niistä toistaiseksi virheen "not implemented yet".
 
 - **Tilen ominaisuus.**

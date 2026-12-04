@@ -3087,10 +3087,10 @@ fn the_inspector_sets_breakpoints_and_a_stop_shows_its_place() {
     };
     app.key(Binding::key(KeyCode::F(12), Mods::default()), ms(0))
         .unwrap();
-    typed(&mut app, ":break move.rlml:59");
+    typed(&mut app, ":break move.rlml:74");
     press(&mut app, "enter");
     assert!(
-        screen(&mut app).contains("breakpoint at <engine>/lib/std/move.rlml:59"),
+        screen(&mut app).contains("breakpoint at <engine>/lib/std/move.rlml:74"),
         "{}",
         screen(&mut app)
     );
@@ -3101,20 +3101,20 @@ fn the_inspector_sets_breakpoints_and_a_stop_shows_its_place() {
     press(&mut app, "l");
     let seen = stops.lock().unwrap().clone();
     assert_eq!(seen.len(), 1, "{seen:?}");
-    assert_eq!((seen[0].line, seen[0].name.as_str()), (59, "STD.MOVE"));
+    assert_eq!((seen[0].line, seen[0].name.as_str()), (74, "STD.MOVE"));
     let frame = view.lock().unwrap().take().unwrap();
     let text = frame.rows().join("\n");
     assert!(
-        text.contains("breakpoint <engine>/lib/std/move.rlml:59 in STD.MOVE"),
+        text.contains("breakpoint <engine>/lib/std/move.rlml:74 in STD.MOVE"),
         "{text}"
     );
-    assert!(text.contains("→   59 │"), "{text}");
+    assert!(text.contains("→   74 │"), "{text}");
     assert!(text.contains("dir: east"), "{text}");
     assert!(text.contains("calls: STD.MOVE"), "{text}");
     // the breakpoint goes, and the game plays as without it
     app.key(Binding::key(KeyCode::F(12), Mods::default()), ms(0))
         .unwrap();
-    typed(&mut app, ":unbreak move.rlml:59");
+    typed(&mut app, ":unbreak move.rlml:74");
     press(&mut app, "enter");
     press(&mut app, "esc");
     press(&mut app, "l");

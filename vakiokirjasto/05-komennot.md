@@ -84,14 +84,18 @@ command STEP(to: pos) cost 120:
         if other has HP and MAY_ATTACK(actor, other):
             return ATTACK(other)
         if FRIENDS(actor, other) and (other has ai or seat_of(other) != none) and not (controlled(actor) and controlled(other)) and not blocks(actor.at, move, for: other, except: actor):
-            wait CLIMB_WAIT(actor, to)
+            climb = CLIMB_WAIT(actor, to)
+            if climb > 0:
+                wait climb
             move(other, to: actor.at)
             DO_STEP(actor, to)
             return
         return false
     if blocks(to, move, for: actor):
         return false
-    wait CLIMB_WAIT(actor, to)
+    climb = CLIMB_WAIT(actor, to)
+    if climb > 0:
+        wait climb
     DO_STEP(actor, to)
 
 command MOVE(dir: dir) cost 120:

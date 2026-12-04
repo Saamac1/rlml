@@ -76,8 +76,22 @@ pub(crate) fn merge_maps(m: &Model, s: &mut State) -> Vec<String> {
                 warnings.push(format!("map `{name}`: the label `{label}` is gone"));
             }
         }
-        map.labels = drawn.labels;
-        map.wires = drawn.wires;
+        map.labels = drawn.labels.clone();
+        map.wires = drawn.wires.clone();
+        // own heights: the drawing's, except where the game changed them
+        let cells: std::collections::BTreeSet<(i32, i32)> = drawn
+            .heights
+            .iter()
+            .chain(map.heights.iter())
+            .map(|(c, _)| *c)
+            .collect();
+        map.tracking = false;
+        for (x, y) in cells {
+            if !map.heights_changed.iter().any(|(c, _)| *c == (x, y)) {
+                map.set_height(x, y, drawn.own_height(x, y));
+            }
+        }
+        map.tracking = true;
     }
     warnings
 }

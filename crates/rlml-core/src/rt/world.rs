@@ -99,6 +99,8 @@ pub struct World<'m> {
     pub(crate) tile_blocks: std::cell::RefCell<
         std::collections::HashMap<String, std::collections::HashMap<String, bool>>,
     >,
+    /// Tiles' heights by tile name, resolved once (D 7.5).
+    pub(crate) tile_heights: std::cell::RefCell<std::collections::HashMap<String, i64>>,
     /// The profile's fields written since the front end last took them
     /// (M 5.6), component and field.
     pub profile_touched: std::collections::BTreeSet<(String, String)>,
@@ -270,6 +272,7 @@ impl<'m> World<'m> {
             looks: Default::default(),
             flags: Default::default(),
             tile_blocks: Default::default(),
+            tile_heights: Default::default(),
             profile_touched: Default::default(),
             profile_start: vec![],
             held_view: None,
@@ -1129,7 +1132,7 @@ impl<'m> World<'m> {
     ) -> RtResult<()> {
         let ns = rest.namespace.clone();
         let words: Vec<&str> = rest.tokens.iter().map(|t| t.text.as_str()).collect();
-        let kw = |w: &str| ["with", "as", "wire"].contains(&w);
+        let kw = |w: &str| ["with", "as", "wire", "height"].contains(&w);
         let tile_end = words.iter().position(|w| kw(w)).unwrap_or(words.len());
         let tiles = &words[..tile_end];
         let layer_names: Vec<String> = self.s.maps[p.map].layers.clone();
@@ -1158,6 +1161,11 @@ impl<'m> World<'m> {
                 "as" => {
                     let label = words[k + 1..end].last().copied().unwrap_or("");
                     self.s.maps[p.map].add_label(label, p.x, p.y);
+                }
+                "height" => {
+                    if let Some(n) = words.get(k + 1).and_then(|w| w.parse::<i64>().ok()) {
+                        self.s.maps[p.map].set_height(p.x, p.y, Some(n));
+                    }
                 }
                 "wire" => {
                     let wire = words[k + 1..end].last().copied().unwrap_or("").to_string();

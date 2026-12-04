@@ -1040,7 +1040,7 @@ pub fn row_tiles(rest: &RawItem) -> Vec<String> {
         .tokens
         .iter()
         .map(|t| t.text.clone())
-        .take_while(|w| !["with", "as", "wire"].contains(&w.as_str()))
+        .take_while(|w| !["with", "as", "wire", "height"].contains(&w.as_str()))
         .collect();
     let mut out = Vec::new();
     let mut i = 0;
