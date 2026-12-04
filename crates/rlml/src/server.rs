@@ -18,6 +18,7 @@
 //! | `POST /api/map?name=&file=[&dry=1][&force=1]` | adds a new map to the end of a file |
 //! | `GET /api/template?name=[&width=&height=]` | a new map's template |
 //! | `GET`, `PUT /api/file?path=` | a file of the game, as it is |
+//! | `GET /api/paper` | the game's files with a paper style, and where a new one would go |
 //! | `GET /api/check` | the load report |
 //! | `POST /api/gen` | 501 until generators run |
 //!
@@ -345,6 +346,7 @@ impl Server<'_> {
             ("GET", "/api/project") => {
                 Response::json(200, carto::project_json(self.files, &self.main))
             }
+            ("GET", "/api/paper") => self.paper(),
             ("GET", "/api/check") => Response::json(200, carto::check_json(self.files, &self.main)),
             ("GET", "/api/map") => self.get_map(req),
             ("PUT", "/api/map") => self.put_map(req),
@@ -358,6 +360,50 @@ impl Server<'_> {
             ),
             _ => Response::error(404, "no such request"),
         }
+    }
+
+    /// The game's files that hold a paper style (D 9.6), in load order,
+    /// and the file a new one would go to: the first of `style/paper.rlml`
+    /// and `paper.rlml` that the game would load.
+    fn paper(&self) -> Response {
+        let is_paper = |text: &str| {
+            text.lines().any(|l| {
+                let t = l.trim();
+                ["tiles.glyphs", "maps.theme", "areas.labels"]
+                    .iter()
+                    .any(|h| t.strip_prefix(h).is_some_and(|r| r.trim() == "paper"))
+            })
+        };
+        let (loaded, _) = rlml_core::load::load(self.files, &self.main);
+        let files: Vec<String> = loaded
+            .files
+            .iter()
+            .filter(|p| p.root == rlml_core::load::Root::Game)
+            .filter(|p| self.read_game(&p.path).is_some_and(|t| is_paper(&t)))
+            .map(|p| json_str(&p.path))
+            .collect();
+        let new = ["style/paper.rlml", "paper.rlml"].into_iter().find(|cand| {
+            if self.root.join(cand).exists() {
+                return false;
+            }
+            let overlay = Overlay {
+                inner: self.files,
+                path: cand.to_string(),
+                text: "tiles.glyphs paper\n".into(),
+            };
+            let (l, _) = rlml_core::load::load(&overlay, &self.main);
+            l.files
+                .iter()
+                .any(|p| p.root == rlml_core::load::Root::Game && p.path == *cand)
+        });
+        Response::json(
+            200,
+            format!(
+                "{{\"files\":[{}],\"new\":{}}}",
+                files.join(","),
+                new.map(json_str).unwrap_or_else(|| "null".into())
+            ),
+        )
     }
 
     fn entry(&self, name: &str) -> Result<carto::MapEntry, Response> {

@@ -38,6 +38,8 @@ pub const BLOCK_KINDS: &[&str] = &[
     "tileset",
     "tiles",
     "tiles.glyphs",
+    "maps.theme",
+    "areas.labels",
     "map",
     "prefab",
     "colors",
@@ -67,6 +69,10 @@ pub const SECTION_KINDS: &[&str] = &[
     "terrain",
     "tiles",
     "tiles.glyphs",
+    // the paper presentation's sections (D 9.6): tools read them, the engine
+    // does not draw on paper
+    "maps.theme",
+    "areas.labels",
     "colors",
     "panels",
     "logs",

@@ -330,7 +330,7 @@ Vaiheella on kaksi osaa. Osa 3a ei riipu generoinnista, joten sen voi tehdä het
 - **Biomien lajit:** suo, kaislikko, lumi, jää, tunturi, kivikko, laava ja tuhka. Niillä on symbolit, selitemerkit ja editorin värit.
 - **Uusi pala -dialogi** (Kartan muokkaus): tile, merkki, laji sekä luolassa ja laivassa kuvio ja symboli, koriste, muokkaus ja merkin vaihto. Ytimessä `setPiece` ja `pieceOf`. Tyylin rivi kirjoitetaan vain, kun piirtotapa eroaa oletuksesta.
 - **Testit:** lajin haku, uusi pala, luolan pala. Selaimessa (headless Firefox) palan lisäys ja muokkaus ilman sivuvirheitä.
-- **Ei vielä:** projektitilassa tyylin rivi ei tallennu projektiin (vaihe 9:n rajaus). Dialogi kertoo sen.
+- Projektitilassa tyylin rivi tallentuu projektiin vaiheesta 6 alkaen.
 
 - **Tyyli datana.**
   - `typeOf` ja `tiles.js`:n `DEFAULTS` siirretään sisäänrakennetuksi paperityyliksi (`src/default-style.rlml.md`).
@@ -348,6 +348,28 @@ Vaiheella on kaksi osaa. Osa 3a ei riipu generoinnista, joten sen voi tehdä het
 - **Testit:** nykyiset renderöintitestit tuottavat saman SVG:n datapohjaisella tyylillä. Uusi pala piirtyy ja tallentuu.
 
 ### 6. Kartografi: kuvasto (Kartografi)
+
+**Tehty 4.12.2026** (merikartat).
+- **`src/symbols.js`:**
+  - SVG:n puhdistus (skriptit, `foreignObject`, `on*`-attribuutit, ulkoiset `href`- ja `url()`-viittaukset).
+  - Kuvan koko ja kiinnityskohta.
+  - Tyylin rivin kuvat ja määreet (`symbol`, `anchor`, `scale`, `density`) edestakaisin.
+  - `sheet`, joka tekee `<symbol>`/`<use>`-parit ja `<image>`-elementit.
+- **Piirtäjä:**
+  - Legendin palan rivi, jonka `symbol` on kuvatiedosto, korvaa piirretyn symbolin ruuduittain tai alueen kokoisena.
+  - Kraken on nyt funktio `krakenAt`.
+  - `renderer.symbolSvg(laji)` vie 17 lajin symbolit kartan yksiköissä `data-rlml-*`-attribuutein.
+  - Ilman kuvia kaikki vertailukartat piirtyvät tavulleen samoin.
+- **Kuvasto-välilehti:** kortti jokaiselle symbolilliselle palalle (esikatselu, Vie SVG, Lataa kuva…, Palauta oletus, kohta, koko ja tiheys). Tallenna lataa kuvat, ja Avaa… ottaa ne takaisin nimen perusteella.
+- **Poikkeamat suunnitelmasta:**
+  - Kuvat ovat selaimen `localStorage`-muistissa, ja täysi muisti ilmoitetaan. Suunnitelmassa oli IndexedDB.
+  - Kartaston vienti ei ole zip, vaan kuvat ovat omia tiedostojaan. Ne yhdistetään riveihin nimen perusteella, koska ladatuilla tiedostoilla ei ole kansiota.
+  - Luolan ja laivan symbolit odottavat.
+  - Projektitila (käyttäjän pyyntö 4.12.2026): kuva tallentuu heti pelin kansioon `kuvat/` (`PUT /api/file`). Tyylin rivit tallentuvat rivitarkasti pelin paperityyliin Tallenna projektiin -painikkeella (`patchStyle`). Palvelimen `GET /api/paper` kertoo tyylin tiedoston, tai tiedoston, jonka peli lataisi (`style/paper.rlml` tai `paper.rlml`). Kartan avaus lukee tyylin rivit, kartan piirtotavan (`maps.theme paper`) ja kuvat.
+  - RLML:n lataus hylkäsi D 9.6:n otsikot `maps.theme paper` ja `areas.labels paper`. Ne ovat nyt tunnettuja osioita, ja muulla esitystavalla ne ovat latausvirheitä D 9.6:n mukaisesti.
+- **Testit:**
+  - `tests/symbols.test.js`: puhdistus, vienti, paluu `<use>`-elementiksi, PNG ja alueen kokoinen kuva, kraken ja rivin määreet.
+  - Selaimessa (headless Firefox): kraken omalla kuvalla, puhdistus tallennetussa kuvassa, esikatselu kuvan kanssa, ja jokainen välilehti näyttää vain oman paneelinsa.
 
 - **Kuvasto-välilehti** näyttää symbolit: sisäänrakennetut ja ladatut, ankkuri, skaalaus ja vaihtoehdot.
 - **Lataus.** Tiedostovalinta tai vedä ja pudota, SVG tai PNG.
@@ -455,6 +477,7 @@ Vaiheella on kaksi osaa. Osa 3a ei riipu generoinnista, joten sen voi tehdä het
 | `PUT /api/map?name=` | `patch_map` ja kirjoitus, jos tiedosto ei ole muuttunut lukemisen jälkeen (`If-Match`) |
 | `GET`/`PUT /api/file?path=` | kuvat ja tyylitiedostot |
 | `POST /api/check` | `check` muutokset mukaan lukien |
+| `GET /api/paper` | paperityylin tiedostot ja uuden tyylin paikka (vaihe 6) |
 | `POST /api/gen` | `generate` |
 
 - **Testit:** väliaikainen projekti, polun pako (`../`), tunnukseton pyyntö ja vanhentunut `If-Match`.
@@ -474,7 +497,7 @@ Vaiheella on kaksi osaa. Osa 3a ei riipu generoinnista, joten sen voi tehdä het
   - Selaimessa (headless Firefox puppeteer-corella) avaus, tallennus (tiedostossa muuttui yksi rivi), uusi kartta ja ei sivuvirheitä.
 - **Ei vielä:**
   - Varatie File System Access tarvitsee wasmin (vaihe 4).
-  - Paperityylin ja kielitiedoston rivit projektiin.
+  - Kielitiedoston rivit projektiin. Paperityylin rivit tehtiin vaiheessa 6.
   - Vanhojen esimerkkien muunnos.
   - Projektitilan testi `tests/ui`-kansioon: tällä koneella ei ole Puppeteerin Chromea.
 

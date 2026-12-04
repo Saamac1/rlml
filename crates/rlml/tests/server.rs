@@ -349,3 +349,29 @@ fn a_closed_stdout_does_not_stop_the_server() {
         assert_eq!(status, 200);
     }
 }
+
+/// Where the game's paper style is, or where a new one would go: a file
+/// the game loads (D 9.6, Kartografi's images and style rows).
+#[test]
+fn the_paper_style_is_found_or_placed_where_the_game_loads_it() {
+    let s = serve("paper");
+    let c = cookie(&s);
+    let (status, _, body) = http(&s, "GET", "/api/paper", &[("Cookie", &c)], "");
+    assert_eq!(status, 200);
+    assert_eq!(
+        body, "{\"files\":[],\"new\":null}",
+        "the game loads no style folder"
+    );
+    let main = s.dir.join("game/game.rlml");
+    std::fs::write(&main, format!("{GAME}\ninclude style/*\n")).unwrap();
+    let (_, _, body) = http(&s, "GET", "/api/paper", &[("Cookie", &c)], "");
+    assert_eq!(body, "{\"files\":[],\"new\":\"style/paper.rlml\"}");
+    std::fs::create_dir_all(s.dir.join("game/style")).unwrap();
+    std::fs::write(
+        s.dir.join("game/style/paper.rlml"),
+        "tiles.glyphs paper\n- KRAKEN kraken symbol kuvat/k.svg\n",
+    )
+    .unwrap();
+    let (_, _, body) = http(&s, "GET", "/api/paper", &[("Cookie", &c)], "");
+    assert_eq!(body, "{\"files\":[\"style/paper.rlml\"],\"new\":null}");
+}

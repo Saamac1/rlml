@@ -148,3 +148,36 @@ fn the_seed_key_is_a_value() {
         r.errors().map(|d| d.to_string()).collect::<Vec<_>>()
     );
 }
+
+/// The paper presentation's sections (D 9.6) load and are left to tools;
+/// with another style word they are errors.
+#[test]
+fn paper_sections_load_and_other_styles_are_errors() {
+    let paper = "\n\nmaps.theme paper\n- default sea\n- HALL cave\n\ntiles.glyphs paper\n- KRAKEN kraken symbol kuvat/k.svg anchor center\n\nareas.labels paper\n- level 0 size 11 spacing wide\n";
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut f = MemFiles::default();
+    read_tree(&repo, &repo.join("lib"), &mut f.engine);
+    f.game.insert(
+        "game.rlml".into(),
+        GAME.replace("BODY", "").replace(
+            "include lib/std.rlml\n",
+            &format!("include lib/std.rlml\n{paper}"),
+        ),
+    );
+    let (_, r) = rlml_core::check_game(&f, "game.rlml");
+    let errors: Vec<String> = r.errors().map(|d| d.to_string()).collect();
+    assert!(errors.is_empty(), "{errors:#?}");
+    let ascii = GAME.replace("BODY", "").replace(
+        "include lib/std.rlml\n",
+        "include lib/std.rlml\n\nmaps.theme ascii\n- default sea\n",
+    );
+    f.game.insert("game.rlml".into(), ascii);
+    let (_, r) = rlml_core::check_game(&f, "game.rlml");
+    assert!(
+        r.errors().any(|d| d
+            .to_string()
+            .contains("`maps.theme` belongs to the paper presentation")),
+        "{:#?}",
+        r.errors().map(|d| d.to_string()).collect::<Vec<_>>()
+    );
+}

@@ -120,6 +120,7 @@ pub fn check(m: &Model, main: &str, r: &mut Report) {
     c.profiles();
     c.tiles_section();
     c.style();
+    c.paper_sections();
     c.layouts();
     c.logs();
     c.texts();
@@ -1143,6 +1144,24 @@ impl Checker<'_> {
                     self.r.push(item.err(e));
                 }
                 i = end;
+            }
+        }
+    }
+
+    /// `maps.theme` and `areas.labels` belong to the paper presentation
+    /// (D 9.6): with another style word they are load errors.
+    fn paper_sections(&mut self) {
+        for b in self
+            .m
+            .sections
+            .iter()
+            .filter(|b| b.kind == "maps.theme" || b.kind == "areas.labels")
+        {
+            if b.args.first().is_none_or(|a| a.text != "paper") {
+                self.r.push(b.err(format!(
+                    "`{}` belongs to the paper presentation: write `{} paper` (D 9.6)",
+                    b.kind, b.kind
+                )));
             }
         }
     }
