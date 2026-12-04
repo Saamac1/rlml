@@ -469,6 +469,21 @@ impl World<'_> {
         who: Option<EntityId>,
         known: Option<&BTreeSet<(i32, i32)>>,
     ) -> Vec<Pos> {
+        self.route_weighted(from, to, who, known, None, None)
+    }
+
+    /// `route_within` with a step's cost field and avoided cells (M 9.3):
+    /// costs are counted in tenths, a step 10 plus the field's percent, a
+    /// blocking actor's cell 40, so without a field the route is the same.
+    pub fn route_weighted(
+        &self,
+        from: Pos,
+        to: &[Pos],
+        who: Option<EntityId>,
+        known: Option<&BTreeSet<(i32, i32)>>,
+        cost: Option<&super::value::Field>,
+        avoid: Option<&super::value::Area>,
+    ) -> Vec<Pos> {
         let _t = super::stats::span(super::stats::Span::Route);
         let goals: BTreeSet<(i32, i32)> = to
             .iter()
@@ -480,12 +495,14 @@ impl World<'_> {
         }
         let map = &self.s.maps[from.map];
         let h = |(x, y): (i32, i32)| {
-            goals
+            10 * goals
                 .iter()
                 .map(|g| ((g.0 - x).abs().max((g.1 - y).abs())) as i64)
                 .min()
                 .unwrap_or(0)
         };
+        let extra =
+            |x: i32, y: i32| cost.map_or(0, |f| super::field::percent_of(f.at(x, y) as i64));
         let mv = who.and_then(|w| self.s.get(w).get("movement"));
         let dirs = mv
             .and_then(|m| m.get("dirs"))
@@ -502,11 +519,14 @@ impl World<'_> {
             };
             if !map.inside(x, y)
                 || known.is_some_and(|k| !k.contains(&(x, y)))
+                || avoid.is_some_and(|a| a.contains(p))
                 || self.blocks_tiles(p, "move", who)
             {
                 return None;
             }
-            let Some(w) = who else { return Some(1) };
+            let Some(w) = who else {
+                return Some(10 + extra(x, y));
+            };
             let blockers: Vec<EntityId> = self
                 .s
                 .entities_at(p)
@@ -516,9 +536,9 @@ impl World<'_> {
                 })
                 .collect();
             if blockers.is_empty() {
-                Some(1)
+                Some(10 + extra(x, y))
             } else if blockers.iter().all(|&e| self.is_actor(e)) {
-                Some(4)
+                Some(40 + extra(x, y))
             } else {
                 None
             }

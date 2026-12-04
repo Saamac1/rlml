@@ -399,7 +399,7 @@ Generointi ei käytä pelin virtaa suoraan. Se saa oman siemenensä, josta johde
 - **Generoinnin siemen G.**
   - `seed stream` (oletus): G on yksi pelin virran tuloste. Pelin virta etenee siis yhden noston verran riippumatta yritysten määrästä.
   - `seed key(…)`: h on `game.seed`. Siihen sekoitetaan kartan täysi nimi (atlaksen lehdellä atlaksen nimi) ja jokainen avaimen arvo järjestyksessä: luku ja prosentti 64-bittisenä kahden komplementtina, totuusarvo lukuna 0 tai 1, `none` lukuna 0 sekä nimi ja teksti tavuittain kuten nimet. G on h. Pelin virta ei etene.
-- **Yritys k** (0, 1, …) saa siemenen G<sub>k</sub> = `mix(G, k)`. Generoinnin virta alustetaan G<sub>k</sub>:sta kuten pelin virta siemenestä. Sitä käyttävät rungon ja sen kutsumien funktioiden satunnaisuus (`chance`, `choose`, `pick`, `shuffled` ja nopat), `spawn`- ja `tile`-kutsujen ruudun arvonta, `scatter`, `scatter_tiles`, `rooms`, `place` ja `external`-ohjelman siemen. Kyselyn kopio johdetaan generoinnin virrasta kuten kutsujan virrasta.
+- **Yritys k** (0, 1, …) saa siemenen G<sub>k</sub> = `mix(G, k)`. Generoinnin virta alustetaan G<sub>k</sub>:sta kuten pelin virta siemenestä, ja se korvaa pelin virran rungon ajaksi. Sitä käyttävät rungon ja sen kutsumien funktioiden satunnaisuus (`chance`, `choose`, `pick`, `shuffled` ja nopat), `spawn`- ja `tile`-kutsujen ruudun arvonta, `spawn`-kortin määrä, pakat ja taulut, `scatter`, `scatter_tiles`, `rooms`, `place` ja `external`-ohjelman siemen. Kyselyn kopio johdetaan generoinnin virrasta kuten kutsujan virrasta.
 - **Avaimen siemen.** Avaimellinen ydin (`value_noise`, `sprinkle`, `river`) saa siemenen K, joka on G<sub>k</sub>, johon on sekoitettu avaimen teksti tavuittain. Ydin ei käytä generoinnin virtaa, joten sen tulos ei riipu siitä, mitä muuta generaattori arpoo.
 - **Ruudun tiiviste.** `cell(K, x, y)` on `mix(mix(K, x), y)`, kun x ja y ovat maailman koordinaatit 64-bittisinä kahden komplementtina. `ylin16(h)` on tiivisteen ylimmät 16 bittiä.
 
@@ -463,7 +463,7 @@ Ytimet kirjoittavat vain generoitavaan karttaan, ja niiden alueet ja kentät ova
   - `below(f, p)` on ruudut, joissa v < T(p).
   - `between(f, lo, hi)` on ruudut, joissa T(lo) ≤ v < T(hi).
   - Kaikki palauttavat ruudut lukujärjestyksessä.
-- **`lerp(a, b, t)`** on a + (b − a) · t / 100 pyöristettynä lähimpään. Puolikas pyöristetään poispäin nollasta.
+- **`lerp(a, b, t)`** on a + (b − a) · t / 100 pyöristettynä lähimpään: koko lauseke lasketaan sadasosina (100 · a + (b − a) · t) ja jaetaan sadalla. Puolikas pyöristetään poispäin nollasta, joten `lerp(80%, 50%, 55%)` on 64 %.
 
 **Satunnaiset ytimet:**
 

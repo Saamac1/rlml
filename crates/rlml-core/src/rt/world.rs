@@ -25,7 +25,7 @@ pub const DEFAULT_COST: i64 = 120;
 pub type RtResult<T> = Result<T, String>;
 
 /// A map block's drawing, legend rows by character and `at:` rows.
-type MapParts = (Vec<String>, Vec<(char, RawItem)>, Vec<RawItem>);
+pub(crate) type MapParts = (Vec<String>, Vec<(char, RawItem)>, Vec<RawItem>);
 
 #[derive(Clone)]
 pub struct World<'m> {
@@ -72,6 +72,11 @@ pub struct World<'m> {
     pub switch: Option<(MapId, MapId)>,
     /// Sounds ever made; `sounds` holds the newest of them.
     pub sounds_made: u64,
+    /// The generation running now (M 6.5). Not state.
+    pub(crate) generating: Option<super::generate::Generating>,
+    /// The local name a random kernel's call is assigned to, by the call's
+    /// position: its key (M 6.5.1). Not state.
+    pub(crate) gen_key: Option<(crate::rs::ast::Pos, String)>,
     /// Where each listener's wake interval starts in the sound count.
     pub heard_mark: std::collections::BTreeMap<EntityId, u64>,
     /// What each listener heard at its last wake, loudest first (M 6.8).
@@ -256,6 +261,8 @@ impl<'m> World<'m> {
             debug: None,
             switch: None,
             sounds_made: 0,
+            generating: None,
+            gen_key: None,
             heard_mark: Default::default(),
             heard: Default::default(),
             last_view: None,
@@ -955,10 +962,9 @@ impl<'m> World<'m> {
             .defs
             .get(full)
             .ok_or_else(|| format!("no map `{full}`"))?;
-        let b = def
-            .block()
-            .ok_or_else(|| format!("map `{full}` is generated; generators are not supported yet"))?
-            .clone();
+        let Some(b) = def.block().cloned() else {
+            return self.generate_map(full, slot);
+        };
         let (drawing, mut legend, at_rows) = self.map_parts(&b)?;
         if let Some(base) = b.arg_after("extends") {
             let base = self
@@ -1055,7 +1061,7 @@ impl<'m> World<'m> {
     }
 
     /// Drawing, legend by character and `at:` rows of a map block.
-    fn map_parts(&self, b: &RawBlock) -> RtResult<MapParts> {
+    pub(crate) fn map_parts(&self, b: &RawBlock) -> RtResult<MapParts> {
         let mut legend = Vec::new();
         for item in b.sub("legend") {
             let (c, rest) = glyph_char(item)?;
@@ -1074,7 +1080,7 @@ impl<'m> World<'m> {
 
     /// Terrain layers in order: name, `default` and `fill` (D 7.2); one
     /// unnamed layer without a `terrain` section.
-    fn layers(&self) -> Vec<(String, bool, Option<String>)> {
+    pub(crate) fn layers(&self) -> Vec<(String, bool, Option<String>)> {
         let rows: Vec<&RawItem> = self.m.section_rows("terrain").map(|(_, i)| i).collect();
         if rows.is_empty() {
             return vec![(String::new(), true, None)];
@@ -1103,7 +1109,7 @@ impl<'m> World<'m> {
 
     /// Applies a legend or `at:` row to a cell: tiles by layer, label, wire,
     /// and `with` entities to spawn after the tiles (D 8.2, D 8.9).
-    fn place_row(
+    pub(crate) fn place_row(
         &mut self,
         p: Pos,
         rest: &RawItem,

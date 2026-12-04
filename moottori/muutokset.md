@@ -4,6 +4,13 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 4.12.2026 (generointi ajossa, vaiheet 1–4):**
+- Generoinnin virta korvaa pelin virran rungon ajaksi, joten myös `spawn`-kutsun kortit, pakat ja kyselyjen kopiot nostavat siitä (luku [6.5.1](06-ajo.md#651-siemen-ja-yritykset)).
+- `rect` ei rajaa suorakaidetta kartalle (luku [9.3](09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot)).
+- Avoin kysymys generoinnin nopeudesta on suljettu: algoritmit ovat moottorin ytimiä. 80×40-luola syntyy ytimillä noin 25 ms:ssa ja entisellä STD-koodilla noin 7 sekunnissa (luku [11](11-avoimet-kysymykset.md)).
+- Luvun [9.7](09-moottorin-funktiot-ja-tapahtumat.md#97-raja-vakiokirjastoon) taulukossa generoinnin rivi on nyt STD:n ehdot.
+- `lerp` pyöristää koko lausekkeen, ei pelkkää lisäystä (luku [6.5.3](06-ajo.md#653-ytimet)).
+
 **Muutokset 3.12.2026 (muodot ja nimet):** generoinnin funktiot `components`, `quantile`, `downhill`, `bounds`, `cells` ja `name_area` (luvut [6.5.3](06-ajo.md#653-ytimet), [9.1](09-moottorin-funktiot-ja-tapahtumat.md#91-sanasto) ja [9.3](09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot)).
 
 **Muutokset 3.12.2026 (generointi ajossa):**

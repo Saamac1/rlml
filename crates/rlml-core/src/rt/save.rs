@@ -541,7 +541,8 @@ impl Put for Value {
             Value::Handle(h) => one(w, "handle", h),
             Value::Size(a, b) => one(w, "size", &(a, b)),
             Value::All => w.word("all"),
-            Value::None => w.word("none"),
+            // a field is a generation value and never state (M 6.5.2)
+            Value::None | Value::Field(_) => w.word("none"),
         }
     }
 }

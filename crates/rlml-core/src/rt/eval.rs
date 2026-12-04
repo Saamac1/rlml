@@ -177,7 +177,7 @@ impl World<'_> {
         self.m.resolve(env.ns.as_deref(), name).ok()
     }
 
-    fn rng_for<'a>(&'a mut self, env: &'a mut Env) -> &'a mut Rng {
+    pub(crate) fn rng_for<'a>(&'a mut self, env: &'a mut Env) -> &'a mut Rng {
         match env.rng.as_mut() {
             Some(r) => r,
             None => &mut self.rng,
@@ -265,7 +265,7 @@ impl World<'_> {
     }
 
     /// Runs a body that cannot wait to its end.
-    fn run_to_end(&mut self, body: &[Stmt], env: &mut Env) -> RtResult<Flow> {
+    pub(crate) fn run_to_end(&mut self, body: &[Stmt], env: &mut Env) -> RtResult<Flow> {
         stats::bump(Count::BodyCopy);
         let mut frames = vec![Frame::Block {
             stmts: body.to_vec(),
@@ -287,7 +287,16 @@ impl World<'_> {
     fn exec(&mut self, s: &Stmt, frames: &mut Vec<Frame>, env: &mut Env) -> RtResult<Option<Flow>> {
         match &s.kind {
             StmtKind::Assign { target, op, value } => {
-                let v = self.eval(value, env)?;
+                // a random kernel assigned to a local name takes the name as
+                // its key (M 6.5.1)
+                let key = match (&target.kind, op, &value.kind) {
+                    (ExprKind::Word(w), AssignOp::Set, ExprKind::Call(..)) => Some(w.clone()),
+                    _ => None,
+                };
+                let outer = std::mem::replace(&mut self.gen_key, key.map(|k| (value.pos, k)));
+                let v = self.eval(value, env);
+                self.gen_key = outer;
+                let v = v?;
                 let v = match op {
                     AssignOp::Set => v,
                     AssignOp::Add => {
@@ -493,7 +502,7 @@ impl World<'_> {
     }
 
     /// A number: dice and ranges are rolled where a number is read (D 5.2).
-    fn number(&mut self, v: Value, env: &mut Env, pos: Pos) -> RtResult<i64> {
+    pub(crate) fn number(&mut self, v: Value, env: &mut Env, pos: Pos) -> RtResult<i64> {
         match v {
             Value::Number(n) => Ok(n),
             Value::Dice { n, sides, bonus } => Ok(self.rng_for(env).dice(n, sides, bonus)),
@@ -584,6 +593,19 @@ impl World<'_> {
                         .find(|(k, _)| *k == iv)
                         .map(|(_, v)| v)
                         .unwrap_or(Value::None),
+                    // a field reads as a percent (M 6.5.2)
+                    Value::Field(f) => match iv {
+                        Value::Pos(p) => {
+                            Value::Percent(super::field::percent_of(f.at(p.x, p.y) as i64))
+                        }
+                        v => {
+                            return Err(self.rt_err(
+                                env,
+                                e.pos,
+                                format!("a field is read at a `pos`, not a {}", v.type_name()),
+                            ));
+                        }
+                    },
                     v => {
                         return Err(self.rt_err(
                             env,
@@ -611,6 +633,23 @@ impl World<'_> {
             },
             Not(a) => Value::Bool(!self.truth(a, env)?),
             Binary(op, a, b) => self.binary(*op, a, b, env, e.pos)?,
+            // `GRASS.1..3`: the tile names of the index range (RS 2.6)
+            Range(a, Some(b)) if matches!(a.kind, TileIndex(..)) => {
+                let (TileIndex(_, i), Value::Name(first)) = (&a.kind, self.eval(a, env)?) else {
+                    return Err(self.rt_err(env, e.pos, "a tile index range takes a tile"));
+                };
+                let base = first
+                    .strip_suffix(&format!(".{i}"))
+                    .unwrap_or(&first)
+                    .to_string();
+                let j = self.eval(b, env)?;
+                let j = self.number(j, env, e.pos)?;
+                Value::Collection(
+                    (*i..=j)
+                        .map(|k| Value::Name(format!("{base}.{k}")))
+                        .collect(),
+                )
+            }
             Range(a, b) => {
                 let a = self.eval(a, env)?;
                 let a = self.number(a, env, e.pos)?;
@@ -812,7 +851,7 @@ impl World<'_> {
         }
     }
 
-    fn cell_has(&self, p: Cell, name: &str) -> bool {
+    pub(crate) fn cell_has(&self, p: Cell, name: &str) -> bool {
         let m = &self.s.maps[p.map];
         (0..m.layers.len()).any(|l| m.tile(l, p.x, p.y).is_some_and(|t| tile_matches(t, name)))
     }
@@ -882,6 +921,13 @@ impl World<'_> {
             }
             (Mul, Value::Percent(p), _) => {
                 Value::Number((self.number(b.clone(), env, pos)? * p).div_euclid(100))
+            }
+            // a route (a list of positions) is an area too (RS 6.2)
+            (Sub, Value::List(l), Value::Area(_) | Value::Pos(_) | Value::List(_))
+                if l.iter().all(|x| matches!(x, Value::Pos(_))) =>
+            {
+                let (x, y) = (self.area(&a, env, pos)?, self.area(&b, env, pos)?);
+                Value::Area(x.minus(&y))
             }
             (Sub, Value::Area(_) | Value::Pos(_), _) if !matches!(b, Value::Number(_)) => {
                 let (x, y) = (self.area(&a, env, pos)?, self.area(&b, env, pos)?);
@@ -1227,6 +1273,8 @@ impl World<'_> {
                     && w == "game"
                     && !env.locals.contains_key(w)
                 {
+                    self.gen_may_write(None, "`game`")
+                        .map_err(|m| self.rt_err(env, target.pos, m))?;
                     let (comp, _) = self
                         .component_at(&parts, env)
                         .ok_or_else(|| self.rt_err(env, target.pos, "no such `game` component"))?;
@@ -1249,6 +1297,8 @@ impl World<'_> {
                     && w == "profile"
                     && !env.locals.contains_key(w)
                 {
+                    self.gen_may_write(None, "`profile`")
+                        .map_err(|m| self.rt_err(env, target.pos, m))?;
                     let (comp, _) = self.component_at(&parts, env).ok_or_else(|| {
                         self.rt_err(env, target.pos, "no such `profile` component")
                     })?;
@@ -1273,6 +1323,13 @@ impl World<'_> {
                     let m = env
                         .map
                         .ok_or_else(|| self.rt_err(env, target.pos, "no map"))?;
+                    if matches!(v, Value::Field(_)) {
+                        return Err(self.rt_err(
+                            env,
+                            target.pos,
+                            "a field is a generation value and is not kept in a map variable (M 6.5.2)",
+                        ));
+                    }
                     let vars = &mut self.s.maps[m].vars;
                     match vars.iter_mut().find(|(k, _)| *k == last) {
                         Some((_, old)) => *old = v,
@@ -1319,6 +1376,8 @@ impl World<'_> {
                 };
                 match base_val {
                     (Value::Entity(e), Some(comp)) => {
+                        self.gen_may_write(Some(e), "other maps' entities")
+                            .map_err(|m| self.rt_err(env, target.pos, m))?;
                         let kind = self.s.get(e).kind.clone();
                         let v = self.keep_list(&comp, &last, v);
                         let c = self.s.get_mut(e).get_mut(&comp).ok_or_else(|| format!("{}:{}: runtime error: `{kind}` has no `{comp}`; add it with `add` (RS 5.3)", env.file, target.pos.line))?;
@@ -1679,7 +1738,7 @@ impl World<'_> {
         Ok(())
     }
 
-    fn enter(&mut self, env: &Env) -> RtResult<()> {
+    pub(crate) fn enter(&mut self, env: &Env) -> RtResult<()> {
         self.depth += 1;
         if self.debug.is_some() {
             self.debug_enter(&env.name);
@@ -1694,7 +1753,7 @@ impl World<'_> {
         Ok(())
     }
 
-    fn leave(&mut self) {
+    pub(crate) fn leave(&mut self) {
         self.depth = self.depth.saturating_sub(1);
     }
 
@@ -2223,7 +2282,7 @@ impl World<'_> {
 
     // ---- the engine's functions (M 9.3) ----
 
-    fn arg<'v>(
+    pub(crate) fn arg<'v>(
         &self,
         args: &'v [(Option<String>, Value)],
         i: usize,
@@ -2246,7 +2305,7 @@ impl World<'_> {
     }
 
     /// One cell of an area, drawn from the caller's stream (M 4.3).
-    fn one_cell(&mut self, a: &Area, env: &mut Env) -> Option<Cell> {
+    pub(crate) fn one_cell(&mut self, a: &Area, env: &mut Env) -> Option<Cell> {
         let i = self.rng_for(env).choose(a.len())?;
         Some(a.cells()[i])
     }
@@ -2259,6 +2318,25 @@ impl World<'_> {
         pos: Pos,
     ) -> RtResult<Value> {
         let a0 = args.first().map(|(_, v)| v.clone()).unwrap_or(Value::None);
+        // a generator writes only its own map and entities (M 6.5)
+        if self.generating.is_some() {
+            match f {
+                "travel" | "control" | "follow" => {
+                    return Err(self.rt_err(
+                        env,
+                        pos,
+                        format!("`{f}` is not allowed in a generator (M 6.5)"),
+                    ));
+                }
+                "destroy" | "add" | "remove" => {
+                    if let Some(e) = a0.as_entity() {
+                        self.gen_may_write(Some(e), "other maps' entities")
+                            .map_err(|m| self.rt_err(env, pos, m))?;
+                    }
+                }
+                _ => {}
+            }
+        }
         Ok(match f {
             "entities" => {
                 let area = match self.arg(&args, 0, "in") {
@@ -2402,6 +2480,14 @@ impl World<'_> {
                     }
                 }
                 best.map(|(_, v)| v).unwrap_or(Value::None)
+            }
+            "min" | "max" if matches!(a0, Value::Field(_)) => {
+                let (Value::Field(a), Some(Value::Field(b))) = (&a0, self.arg(&args, 1, "b"))
+                else {
+                    return Err(self.rt_err(env, pos, format!("`{f}` takes two fields")));
+                };
+                super::field::same_size(a, b).map_err(|m| self.rt_err(env, pos, m))?;
+                super::field::min_max(a, b, f == "max")
             }
             "min" | "max" => {
                 let x = self.number(a0, env, pos)?;
@@ -2651,11 +2737,7 @@ impl World<'_> {
                 let id = self.load_map(&map)?;
                 self.flush_created(env)?;
                 if self.s.maps[id].label(&at).is_empty() {
-                    return Err(self.rt_err(
-                        env,
-                        pos,
-                        format!("map `{map}` has no label `{at}` (M 6.7)"),
-                    ));
+                    return Err(self.rt_err(env, pos, self.no_label(&map, &at)));
                 }
                 self.travels.retain(|t| t.who != e);
                 self.travels.push(Travel {
@@ -2699,6 +2781,21 @@ impl World<'_> {
             // a light is the cells it lights (M 9.3)
             "light" => Value::Area(self.area(&a0, env, pos)?),
             "tile" | "carve" => self.engine_tile(f, &args, env, pos)?,
+            "tag" => {
+                let area = self.area(&a0, env, pos)?;
+                let Some(Value::Name(l)) = self.arg(&args, 1, "n") else {
+                    return Err(self.rt_err(env, pos, "`tag` takes a label"));
+                };
+                let l = l.clone();
+                if let Some(first) = area.cells().first() {
+                    self.gen_may_write_map(first.map)
+                        .map_err(|m| self.rt_err(env, pos, m))?;
+                }
+                for c in area.cells() {
+                    self.s.maps[c.map].add_label(&l, c.x, c.y);
+                }
+                Value::Area(area)
+            }
             "stop" => match (self.arg(&args, usize::MAX, "track"), &a0) {
                 (Some(Value::Name(t)), _) => {
                     self.stop_tracks
@@ -2792,12 +2889,27 @@ impl World<'_> {
                 let from = self.area(&a0, env, pos)?;
                 let to = self.area(self.arg(&args, 1, "b").unwrap_or(&Value::None), env, pos)?;
                 let who = self.arg(&args, 2, "for").and_then(Value::as_entity);
+                let cost = match self.arg(&args, usize::MAX, "cost") {
+                    Some(Value::Field(f)) => Some(f.clone()),
+                    _ => None,
+                };
+                let avoid = match self.arg(&args, usize::MAX, "avoid") {
+                    Some(v) if *v != Value::None => Some(self.area(v, env, pos)?),
+                    _ => None,
+                };
                 match from.cells().first() {
                     Some(p) => Value::List(
-                        self.route(*p, to.cells(), who)
-                            .into_iter()
-                            .map(Value::Pos)
-                            .collect(),
+                        self.route_weighted(
+                            *p,
+                            to.cells(),
+                            who,
+                            None,
+                            cost.as_ref(),
+                            avoid.as_ref(),
+                        )
+                        .into_iter()
+                        .map(Value::Pos)
+                        .collect(),
                     ),
                     None => Value::List(vec![]),
                 }
@@ -3005,17 +3117,20 @@ impl World<'_> {
                     other => self.name_text(&lang, other),
                 })
             }
-            other => {
-                return Err(self.rt_err(
-                    env,
-                    pos,
-                    format!("engine function `{other}` is not implemented yet"),
-                ));
-            }
+            other => match self.gen_engine(other, &args, env, pos)? {
+                Some(v) => v,
+                None => {
+                    return Err(self.rt_err(
+                        env,
+                        pos,
+                        format!("engine function `{other}` is not implemented yet"),
+                    ));
+                }
+            },
         })
     }
 
-    fn tiles(&self, env: &Env) -> Area {
+    pub(crate) fn tiles(&self, env: &Env) -> Area {
         let Some(m) = env.map else {
             return Area::default();
         };
@@ -3152,7 +3267,7 @@ impl World<'_> {
 
     /// Does a tile's own `blocks` hold `what`, down its ladder (D 7.5)?
     /// The answer follows from the model alone and is kept.
-    fn tile_blocks(&self, tile: &str, what: &str) -> bool {
+    pub(crate) fn tile_blocks(&self, tile: &str, what: &str) -> bool {
         if let Some(&v) = self
             .tile_blocks
             .borrow()
@@ -3251,6 +3366,44 @@ impl World<'_> {
             env,
             pos,
         )?;
+        // `carve(a, GRASS.1..3, by: f)`: the field picks the index (M 6.5.3)
+        if f == "carve"
+            && let Some(Value::Collection(names)) = self.arg(args, 1, "t")
+        {
+            let Some(Value::Field(by)) = self.arg(args, usize::MAX, "by") else {
+                return Err(self.rt_err(
+                    env,
+                    pos,
+                    "`carve` with a tile index range picks the index by a field: add `by:` (M 9.3)",
+                ));
+            };
+            let (names, by) = (names.clone(), by.clone());
+            if let Some(c) = area.cells().first() {
+                self.gen_may_write_map(c.map)
+                    .map_err(|m| self.rt_err(env, pos, m))?;
+            }
+            let layer = match self.arg(args, usize::MAX, "layer") {
+                Some(Value::Name(l)) => area
+                    .cells()
+                    .first()
+                    .and_then(|c| {
+                        self.s.maps[c.map]
+                            .layers
+                            .iter()
+                            .position(|n| n == l || l.rsplit('.').next() == Some(n.as_str()))
+                    })
+                    .ok_or_else(|| self.rt_err(env, pos, format!("no layer `{l}`")))?,
+                _ => self.default_layer(),
+            };
+            let n = names.len() as i64;
+            for c in area.cells() {
+                let i = n * by.at(c.x, c.y) as i64 / 65536;
+                if let Some(Value::Name(t)) = names.get(i as usize) {
+                    self.s.maps[c.map].set_tile(layer, c.x, c.y, Some(t.clone()));
+                }
+            }
+            return Ok(Value::None);
+        }
         let tile = match self.arg(args, 1, "t") {
             Some(Value::Name(t)) => Some(t.clone()),
             Some(Value::None) | None if f == "tile" => None,
@@ -3259,6 +3412,8 @@ impl World<'_> {
         let Some(first) = area.cells().first().copied() else {
             return Ok(Value::Bool(false));
         };
+        self.gen_may_write_map(first.map)
+            .map_err(|m| self.rt_err(env, pos, m))?;
         let layers = &self.s.maps[first.map].layers;
         let layer = match self.arg(args, usize::MAX, "layer") {
             Some(Value::Name(l)) => layers
@@ -3295,6 +3450,13 @@ impl World<'_> {
         }
         for c in &cells {
             self.s.maps[c.map].set_tile(layer, c.x, c.y, tile.clone());
+        }
+        // `label:` names the cell, an arrival for `travel` (RS 8.1)
+        if let Some(Value::Name(l)) = self.arg(args, usize::MAX, "label") {
+            let l = l.clone();
+            for c in &cells {
+                self.s.maps[c.map].add_label(&l, c.x, c.y);
+            }
         }
         Ok(if f == "tile" {
             Value::Bool(true)
@@ -3445,6 +3607,13 @@ impl World<'_> {
             // loaded as `travel` loads it (M 6.7)
             let area = match self.arg(args, usize::MAX, "map").cloned() {
                 Some(Value::Name(map)) => {
+                    if self.generating.is_some() {
+                        return Err(self.rt_err(
+                            env,
+                            pos,
+                            "a generator spawns only on its own map, not with `map:` (M 6.5)",
+                        ));
+                    }
                     let id = self.load_map(&map)?;
                     self.flush_created(env)?;
                     let label = match &at {
@@ -3467,11 +3636,7 @@ impl World<'_> {
                         .map(|&(x, y)| Cell { map: id, x, y })
                         .collect();
                     if cells.is_empty() {
-                        return Err(self.rt_err(
-                            env,
-                            pos,
-                            format!("map `{map}` has no label `{label}`"),
-                        ));
+                        return Err(self.rt_err(env, pos, self.no_label(&map, &label)));
                     }
                     Area::new(cells)
                 }
@@ -3825,7 +3990,7 @@ pub(crate) struct HandlerRef {
 
 /// A tile name matches a search name: the same or one of its variants and
 /// indexes (`STAIR.down` is `STAIR`).
-fn tile_matches(tile: &str, name: &str) -> bool {
+pub(crate) fn tile_matches(tile: &str, name: &str) -> bool {
     tile == name || tile.starts_with(&format!("{name}."))
 }
 

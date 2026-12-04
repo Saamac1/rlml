@@ -170,6 +170,33 @@ impl Pos {
     }
 }
 
+/// A field's values on a `width` × `height` map (M 6.5.2).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Field {
+    pub width: i32,
+    pub height: i32,
+    pub values: std::sync::Arc<Vec<u16>>,
+}
+
+impl Field {
+    pub fn new(width: i32, height: i32, values: Vec<u16>) -> Field {
+        Field {
+            width,
+            height,
+            values: std::sync::Arc::new(values),
+        }
+    }
+
+    /// The value at `(x, y)`; 0 off the map.
+    pub fn at(&self, x: i32, y: i32) -> u16 {
+        if (0..self.width).contains(&x) && (0..self.height).contains(&y) {
+            self.values[(y * self.width + x) as usize]
+        } else {
+            0
+        }
+    }
+}
+
 /// A set of cells of one map in reading order (RS 6).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Area {
@@ -333,6 +360,9 @@ pub enum Value {
     Handle(u64),
     Size(u32, u32),
     All,
+    /// A map-sized grid of values 0–65535 (65535 is 100 %), row by row
+    /// (RS 8.4, M 6.5.2). A value, not state: it is never saved.
+    Field(Field),
     None,
 }
 
@@ -404,6 +434,7 @@ impl Value {
             Value::Handle(_) => "handle",
             Value::Size(..) => "size",
             Value::All => "all",
+            Value::Field(_) => "field",
             Value::None => "none",
         }
     }
@@ -437,6 +468,7 @@ impl fmt::Display for Value {
             Value::Handle(h) => write!(f, "scene#{h}"),
             Value::Size(w, h) => write!(f, "{w}x{h}"),
             Value::All => f.write_str("all"),
+            Value::Field(fl) => write!(f, "field {}x{}", fl.width, fl.height),
             Value::None => f.write_str("none"),
         }
     }

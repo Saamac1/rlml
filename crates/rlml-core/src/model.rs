@@ -256,8 +256,14 @@ impl Model {
     /// Resolves a reference from namespace `ns` (D 4.4). The error lists
     /// every name tried.
     pub fn resolve(&self, ns: Option<&str>, name: &str) -> Result<&Def, String> {
-        let full = names::resolve(ns, name, |c| self.defs.contains_key(c))
-            .map_err(|tried| format!("`{name}` is not defined (tried {tried})"))?;
+        let full = names::resolve(ns, name, |c| self.defs.contains_key(c)).map_err(|tried| {
+            match old_kernel(name) {
+                Some(new) => format!(
+                    "`{name}` is no longer in STD; it is the engine kernel `{new}` (RS 8.3)"
+                ),
+                None => format!("`{name}` is not defined (tried {tried})"),
+            }
+        })?;
         Ok(&self.defs[&full])
     }
 
@@ -526,6 +532,23 @@ impl Model {
         }
         out
     }
+}
+
+/// The former STD generation functions, now engine kernels (RS 8.3):
+/// the kernel's name for an old name.
+fn old_kernel(name: &str) -> Option<&'static str> {
+    let old = name.strip_prefix("STD.")?;
+    [
+        ("SCATTER_TILES", "scatter_tiles"),
+        ("NOISE", "scatter_tiles"),
+        ("SMOOTH", "smooth"),
+        ("ROOMS", "rooms"),
+        ("CONNECT", "connect"),
+        ("PLACE", "place"),
+    ]
+    .iter()
+    .find(|(o, _)| *o == old)
+    .map(|(_, n)| *n)
 }
 
 fn block_kind(kind: &str) -> Option<Kind> {

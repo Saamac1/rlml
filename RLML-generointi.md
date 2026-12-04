@@ -137,6 +137,14 @@ Järjestys on 0 → 1 → 2 → 3 → 4 → 5 → 6 → 7. Kukin vaihe on oma co
 
 ### 1. Generoidun kartan lataus
 
+**Tehty 4.12.2026.**
+- `load_map` ajaa generaattorin, kun kartan rivi on `generate` (`rt/generate.rs`). Kartta syntyy tyhjänä kerrosten `fill`-arvoilla, argumentit lasketaan latauksessa, ja kartta saa paikkansa uudelleen, kun `transient`-kartta luodaan uudestaan.
+- Generoinnin virta korvaa pelin virran rungon ajaksi. Näin myös kortit, pakat, `spawn` ja kyselyjen kopiot nostavat siitä. `seed stream` nostaa pelin virrasta yhden luvun, ja `seed key(…)` tehtiin jo tässä vaiheessa.
+- Oikeudet: kirjoitus `game`-tilaan, profiiliin tai muiden karttojen entiteetteihin, `travel`, `control`, `follow` ja `spawn(map:)` ovat käyttöhetken virheitä. Tile- ja nimiökirjoitukset pysyvät omalla kartalla.
+- `tile(…, label:)` ja `tag` toimivat nyt. Puuttuva saapumisnimiö nimeää generaattorin.
+- Generoidun kartan `tracking` on `false`, ja tallennus säilyttää sen sellaisenaan.
+- Testit: `tests/gen_load.rs` (8 testiä).
+
 - `World::load_map`: jos määrittely on `generate`-kartta, luodaan `MapState` generaattorin `size`-koosta ja täytetään kerrosten `fill`. Sen jälkeen ajetaan generaattorin runko kontekstissa `BodyKind::Generator`, ja `map` on uusi kartta.
 - `generate`-argumentit lasketaan latauksessa vakiolausekkeina (RS 8.2). Generaattori lukee `game`-tilaa vapaasti.
 - **Oikeudet (M 6.5).** Eval tarkistaa kirjoitukset generaattorin kontekstissa:
@@ -156,6 +164,11 @@ Järjestys on 0 → 1 → 2 → 3 → 4 → 5 → 6 → 7. Kukin vaihe on oma co
 
 ### 2. Puuttuvat primitiivit
 
+**Tehty 4.12.2026.**
+- `rect`, `edge`, `region` (4-naapurusto, kuten M 9.3), `footprint`, `stamp` (paikalliset nimiöt `L.k` ja johtimet, D 8.6) ja `scatter` (varoitus, kun ruudut loppuvat).
+- `rect` ei rajaa suorakaidetta kartalle. Siksi STD:n `ROOMS` hylkää reunan yli menevän huoneen.
+- `tests/gen_std.rs` ajoi RS 8.1:n `CAVE`-esimerkin STD:n RogueScript-koodilla. Kartta on yhtenäinen, ja tulos on golden-tiedostossa `tests/golden/gen_cave.txt`.
+
 - `rect(k, size)` ja `rect(k, width, height)`.
 - `region(p, of:)`: tulvatäyttö 8-naapurustolla, kuten speksi sanoo.
 - `footprint(p, at:)` ja `stamp(p, at:)`: prefabin piirretyt ruudut, legendi, nimiöt ja entiteetit (D 8). Prefabin lataus käyttää samaa koodia kuin `map_parts`.
@@ -165,12 +178,34 @@ Järjestys on 0 → 1 → 2 → 3 → 4 → 5 → 6 → 7. Kukin vaihe on oma co
 
 ### 3. STD 10:n algoritmit ytimiksi
 
+**Tehty 4.12.2026.**
+- Ytimet ovat tiedostossa `rt/kernels.rs`. Ne nostavat generoinnin virrasta samassa järjestyksessä kuin STD 10.2:n koodi.
+- Vertailukoodi on testissä nimillä `REF_*`. `the_kernels_draw_as_the_std_code` vertaa karttoja ruutu ruudulta. Seitsemän siemenen ajossa kartat täsmäsivät, ja testissä on kaksi siementä, koska RogueScript-versio on debug-käännöksessä hidas. Golden-kartta ei muuttunut.
+- `lib/std/gen.rlml` sisältää enää ehdot ja mittarit. `STD.SMOOTH` ja muut vanhat nimet antavat latausvirheen, joka neuvoo ytimen nimen.
+- **Nopeus** (release, 80×40 `CAVE` syvyydellä 3): ytimillä noin 25 ms ja STD-koodilla noin 6,9 s kartta. M 11:n avoin kysymys on suljettu.
+
 - Rustiin tulevat `scatter_tiles`, `smooth`, `rooms`, `connect` ja `place` (moduuli `rt/gen/`).
 - **Sama tulos.** Ytimen on käytettävä satunnaisvirtaa samassa järjestyksessä kuin nykyinen RogueScript-koodi. Testi ajaa molemmat samalla siemenellä ja vertaa karttoja ruutu ruudulta. Vasta kun ne täsmäävät, RogueScript-versiot poistetaan ja STD 10:n koodilistaus korvataan algoritmin kuvauksella.
 - Vanhat isot nimet (`STD.SMOOTH` ym.) antavat latausvirheen, joka neuvoo pienen nimen. Mikään peli ei vielä käytä niitä.
 - **Nopeus.** 80×40-kartan `CAVE` mitataan ennen ja jälkeen, ja tulos kirjataan tähän. M 11:n avoin kysymys generoinnin nopeudesta suljetaan.
 
 ### 4. Kenttätyyppi ja kenttäytimet
+
+**Tehty 4.12.2026.**
+- `Value::Field` on kartan koko ja `Arc<Vec<u16>>`. Se tallentuu arvona `none`, ja sen sijoitus kartan muuttujaan on käyttöhetken virhe.
+- Kenttäytimet, muodot ja kulku ovat tiedostossa `rt/field.rs`: `value_noise`, `gradient` (molemmat muodot), `field_of`, `blend`, `invert`, `min`/`max`, `curve`, `hump`, `normalize`, `above`/`below`/`between`, `lerp`, `sprinkle`, `river`, `components`, `quantile`, `downhill`, `bounds` ja `cells`. Laskenta on kokonaislukuja.
+- `passable` ja `reach` lukevat liikkujan entiteetistä tai määrittelyn `movement`-rivistä (`mode`, `through`, `corners`).
+- `path(…, cost:, avoid:)` laskee hinnat kymmenesosina, joten ilman kenttää reitti ei muutu.
+- `carve(…, TILE.i..j, by: f)` valitsee indeksin kentästä. `GRASS.1..3` on lausekkeena nimikokoelma.
+- `f[p]` antaa prosentin.
+- Avain on `key:` tai sijoituksen paikallinen nimi. Eval tunnistaa sen kutsun sijainnista.
+- Reitti (lista) käy joukko-operaatioissa alueena (`trail - water`).
+- **Poikkeamat:**
+  - `name_area` jää virheeksi "not implemented yet", koska ajossa ei vielä ole nimettyjä alueita (D 8.11).
+  - Maailman origo on (0, 0), kunnes atlas sijoittaa kartat (avoin kysymys 4).
+  - Wasm-vertailu jää vaiheeseen 7. Ytimissä ei ole liukulukuja.
+- **Havainto:** painottamaton `path` on 8-suuntainen, ja tasatilanne valitsee pienimmän y:n. Siksi suon polku kaartaa ylös (`tests/gen/marsh_dry_7.txt`). Toinen tie-break tai pieni vinoaskeleen lisähinta tekisi suoremman polun. Se on speksin päätös (M 9.3).
+- **Testit:** `tests/gen_fields.rs` (RS 8.4:n suo, nupin muutos, muodot ja käyrät, reitit, kenttä kartan muuttujassa) ja testivektorit `tests/gen/` (kaksi suota ja muodot). Lisäksi yksikkötestit muunnoksille ja kohinan saumalle (`rt/field.rs`).
 
 - **Arvo** `Value::Field`: kartan koko ja `Vec<u16>`. Kenttä on arvo eikä tilaa, joten se ei tallennu. Kartan muuttujaan sijoitettu kenttä on virhe.
 - **Ytimet** (P3: kokonaislukulaskenta, P5: maailman koordinaatit):

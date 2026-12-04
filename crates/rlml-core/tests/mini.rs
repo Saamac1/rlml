@@ -565,11 +565,9 @@ fn std_local_types_are_inferred() {
     for (local, ty) in [
         ("HUNTER.foe", "entity"),
         ("HUNTER.noises", "collection sound"),
-        ("ROOMS.rooms", "list area"),
-        ("ROOMS.want", "number"),
+        ("DEAD_ENDS.cells", "area"),
         ("SHOOT.w", "STD.RANGED"),
         ("SHOOT.land", "pos"),
-        ("CONNECT.goal", "pos"),
         ("FEED.eaters", "collection"),
         ("ADJACENCY_ARRIVE.map", "name"),
         ("HEAR_MESSAGE.s", "sound"),
@@ -593,6 +591,7 @@ fn local_types_stick() {
         "`foe` has the type `entity`; a `number` cannot be assigned to it",
     );
     let mut f = mini();
+    add_rooms(&mut f);
     edit_std(
         &mut f,
         "lib/std/gen.rlml",
@@ -604,6 +603,7 @@ fn local_types_stick() {
         "`rooms` has the type `list area`; a `number` cannot be added to it",
     );
     let mut f = mini();
+    add_rooms(&mut f);
     edit_std(
         &mut f,
         "lib/std/gen.rlml",
@@ -611,6 +611,26 @@ fn local_types_stick() {
         "    rooms = [1, \"a\"]\n",
     );
     expect_error(&run(&f), "a list holds one type");
+}
+
+/// A list of areas in the library to break: the former `STD.ROOMS`.
+fn add_rooms(f: &mut MemFiles) {
+    edit_std(
+        f,
+        "lib/std/gen.rlml",
+        "query REACHABLE",
+        "fn ROOMS_OF(want: number, area: area) -> list area:
+    rooms = []
+    taken = area - area
+    while rooms.count < want:
+        room = rect(area.choose(), 3, 3)
+        if (near(room, 1) and taken).count == 0:
+            rooms += room
+            taken = taken or room
+    return rooms
+
+query REACHABLE",
+    );
 }
 
 #[test]

@@ -95,7 +95,7 @@ Lyhenteet: *alue* on `area`, ja sen paikalla käyvät myös `pos`, kartalla olev
 | `from(a: alue, x: number, y: number)` | `area` | siirtymä ankkurista |
 | `from(a: alue, d: number, s: dir)` | `area` | suunta voi olla suhteellinen (`facing`) |
 | `rect(k: pos, size: size)` | `area` |  |
-| `rect(k: pos, width: number, height: number)` | `area` | koko luvuista ([RS 6.1](../roguescript/06-ruudut-ja-paikkahaku.md#61-joukon-tuottavat-funktiot)) |
+| `rect(k: pos, width: number, height: number)` | `area` | koko luvuista ([RS 6.1](../roguescript/06-ruudut-ja-paikkahaku.md#61-joukon-tuottavat-funktiot)); suorakaidetta ei rajata kartalle, joten `(rect(…) - tiles()).count` kertoo, ylittääkö se reunan |
 | `line(a: alue, b: alue)` | `area` |  |
 | `path(a: alue, b: alue, for: entity = none, cost: field = none, avoid: area = none)` | `area` | reitti järjestyksessä; `cost` lisää askeleen hintaan kentän arvon (100 % on kymmenen askelta) ja `avoid` sulkee ruudut ([RS 8.4](../roguescript/08-generointi.md#84-kentät)); `.last` on määränpää; for: liikkujan liikkumistapa, through-joukko, esto sekä kentät dirs ja corners, ilman sitä vain tilejen move-esto ja kahdeksan suuntaa; lähtöruutu ei kuulu reittiin; `for`-reitillä estävä toimija (`ai`, pelaaja tai istuimen jäsen) on läpipääsevä, mutta sen ruutu maksaa neljä askelta, jotta reitti kiertää jonon, jos voi |
 | `label(n: name)` | `area` | nimiöryhmän ja nimettyjen entiteettien ruudut |
@@ -246,7 +246,7 @@ Pakan `.count` on kenttä, ei kutsu. Esto ja maasto (kyselyjä): blocks(p: alue,
 | `reveal(a: area)` | `none` | lisää ruudut pelaajan muistiin (luku [7.2](07-esitys.md#72-kartan-piirtäminen)); muisti on pelaajan näkymää, joten kutsu on sallittu kaikkialla, myös käsittelijässä, mutta ei muuta pelin kulkua |
 | `today()` | päiväys, kentät `year`, `month`, `day` | koneen kalenterin mukainen päivä; esitystä, joten sallittu `present fn`:ssä ja paneelin kentissä mutta ei kyselyssä eikä tilaa muuttavassa logiikassa |
 
-Tyyppien nimet ovat RogueScriptin tyyppiluettelossa ([RS 2.6](../roguescript/02-yleinen-syntaksi.md#26-tyypit)): kahva on `handle`, kohtaus `scene`, kamera `camera` ja valo `light`. Pakan ja taulun nostot palauttavat kortteja (`collection card`) ja `STD.ROOMS` alueita (`list area`, [STD 10](../vakiokirjasto/10-generointi.md)).
+Tyyppien nimet ovat RogueScriptin tyyppiluettelossa ([RS 2.6](../roguescript/02-yleinen-syntaksi.md#26-tyypit)): kahva on `handle`, kohtaus `scene`, kamera `camera` ja valo `light`. Pakan ja taulun nostot palauttavat kortteja (`collection card`) ja `rooms` alueita (`list area`, luku [6.5.3](06-ajo.md#653-ytimet)).
 
 ## 9.4 Ylikuormitukset
 
@@ -336,7 +336,7 @@ Kaikki muu rakennetaan vakiokirjastossa moottorin tapahtumien ja funktioiden pä
 | `STD.ADJACENT`, `STD.APART` | vanhan ja uuden naapuruston erotuksesta | naapurusto (4 vai 8, lasketaanko esineet) on pelin sääntö |
 | `STD.PICKED_UP`, `STD.DROPPED` | poiminta- ja pudotuskomennoissa | inventaario on vakiokirjastoa |
 | `STD.DIED` | `STD.APPLY_DAMAGE` (`cause`-parametrin kanssa) | kuolema on vakiokirjastoa |
-| `STD.SCATTER_TILES`, `STD.SMOOTH`, `STD.ROOMS`, `STD.CONNECT`, `STD.PLACE` | `carve`, `region`, `footprint`, `stamp` ([STD 10](../vakiokirjasto/10-generointi.md)) | algoritmi on pelin valinta, ja lähdekoodi määrää toistettavuuden |
+| `STD.REACHABLE`, `STD.TILE_SHARE`, `STD.PATH_LENGTH`, `STD.DEAD_ENDS` | `reach`, `tiles`, `path`, `at`, `near` ([STD 10](../vakiokirjasto/10-generointi.md)) | hyvän kartan ehto on pelin valinta; algoritmit ovat moottorin ytimiä (luku [6.5.3](06-ajo.md#653-ytimet)), koska RogueScript-versio oli satoja kertoja hitaampi |
 
 Peli, joka ei tarvitse näitä, korvaa tai poistaa käsittelijät, eikä se maksa niistä mitään (luku [1.2](01-rajaus-ja-periaatteet.md#12-periaatteet)).
 
