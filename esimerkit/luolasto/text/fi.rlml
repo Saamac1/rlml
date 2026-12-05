@@ -24,3 +24,15 @@ PAD.WEST ←
 PAD.EAST →
 PAD.WAIT odota
 PAD.MENU valikko
+PAD.HELP ?
+SEEN.TITLE NÄKYVISSÄ
+SEEN_HELP.TITLE MERKIT
+SEEN_HELP.READ Sulje napauttamalla.
+
+GLYPH.HERO {#GLYPH.HERO}  sinä
+WALL {#WALL}  seinä
+FLOOR {#FLOOR}  lattia
+STAIR.DOWN {#STAIR.down}  portaat alas
+STAIR.UP {#STAIR.up}  portaat ylös
+GLYPH.RAT {#GLYPH.RAT}  rotta
+GLYPH.GOLD {#GLYPH.GOLD}  kultaa

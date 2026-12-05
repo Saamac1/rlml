@@ -8,6 +8,7 @@ game MINI
 - start CAVE_A
 - at SPAWN
 - keys GAME
+- layout WIDE when width >= 80
 - layout MAIN
 - layout PHONE when portrait and width < 70
 - walk STD.MOVE

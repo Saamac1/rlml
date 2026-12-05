@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 5.12.2026 (selite):** kysely `SEEN` luettelee näkyvien merkkien nimet paneelin selitettä varten. STD:n ja biomimoduulin merkeillä on selitetekstit (luku [9](09-aanet-viestit-ja-tekstit.md)).
+
 **Muutokset 5.12.2026 (biomit ja maailma):** moduuli `lib/std/biomes.rlml` on tehty (luku [10.3](10-generointi.md#103-biomit-ja-maailma)).
 - Uudet biomit: aavikko (`BIOME.DESERT`) sekä lehtimetsä ja niitty (`BIOME.WOODLAND`).
 - `BIOME_OF` saa järjestyksessä haettavat rajat, ja sen avaimet ovat maalarien nimet.

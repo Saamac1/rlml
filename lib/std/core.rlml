@@ -94,3 +94,27 @@ component TIMER(left: number, every: number = 0):
             remove(self, TIMER)
         emit TIMER_DONE(self)
 ```
+
+## Selite
+
+> Näkyvien merkkien selite (STD 9): näkyvien entiteettien `render`-tilet ja
+> pelaajan näkökentän maaston tilet ensimmäisen näkymisen järjestyksessä.
+> Paneeli näyttää jokaisen nimen tekstin, ja `{#TILE}` piirtää merkin.
+
+```roguescript
+query SEEN() -> list name:
+    out = []
+    for e in entities(in: tiles()) where it has render and in_view(it):
+        if not (e.render.tile in out):
+            out += e.render.tile
+    if player == none or player.at == none:
+        return out
+    radius = 8
+    if player has sight:
+        radius = player.sight.radius
+    for p in near(player.at, radius) where in_view(it):
+        t = tile_of(p)
+        if t != none and not (t in out):
+            out += t
+    return out
+```

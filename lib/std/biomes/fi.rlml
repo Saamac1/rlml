@@ -1,0 +1,37 @@
+> Biomimoduulin suomenkieliset tekstit (STD 10.3): näkyvien merkkien selite
+> (`STD.SEEN`, STD 9) tilen nimellä.
+
+language fi
+STD.WATER {#STD.WATER}  vesi
+STD.WATER.DEEP {#STD.WATER.deep}  syvä vesi
+STD.RIVER {#STD.RIVER}  puro
+STD.MARSH {#STD.MARSH}  suo
+STD.MARSH.MOSS {#STD.MARSH.moss}  rahka
+STD.REEDS {#STD.REEDS}  kaisla
+STD.SAND {#STD.SAND}  hiekka
+STD.SAND.DUNE {#STD.SAND.dune}  dyyni
+STD.GRASS {#STD.GRASS}  ruoho
+STD.GRASS.MEADOW {#STD.GRASS.meadow}  niitty
+STD.GRASS.FLOWERS {#STD.GRASS.flowers}  kukat
+STD.SHRUBS {#STD.SHRUBS}  pensaikko
+STD.FOREST.CONIFER {#STD.FOREST.conifer}  kuusi
+STD.FOREST.DECIDUOUS {#STD.FOREST.deciduous}  lehtipuu
+STD.FOREST.PALM {#STD.FOREST.palm}  palmu
+STD.HILL {#STD.HILL}  kukkula
+STD.MOUNTAIN {#STD.MOUNTAIN}  vuori
+STD.SNOW {#STD.SNOW}  lumi
+STD.ICE {#STD.ICE}  jää
+STD.FELL {#STD.FELL}  tunturi
+STD.STONES {#STD.STONES}  kivikko
+STD.LAVA {#STD.LAVA}  laava
+STD.LAVA.CRUST {#STD.LAVA.crust}  jäähtynyt laava
+STD.ASH {#STD.ASH}  tuhka
+STD.BASALT {#STD.BASALT}  basaltti
+STD.OBSIDIAN {#STD.OBSIDIAN}  obsidiaani
+STD.CLIFF {#STD.CLIFF}  kallio
+STD.TRAIL {#STD.TRAIL}  polku
+STD.TRAIL.BOARDS {#STD.TRAIL.boards}  pitkospuut
+STD.GLYPH.TREASURE {#STD.GLYPH.TREASURE}  aarre
+STD.GLYPH.KRAKEN {#STD.GLYPH.KRAKEN}  kraken
+STD.TREASURE.NAME aarre
+STD.KRAKEN.NAME kraken

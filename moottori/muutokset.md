@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 5.12.2026 (muunnelman teksti):** paneeli hakee tilen nimiarvon tekstin myös avaimesta, jossa nimi on isoin kirjaimin (`STAIR.down` → `STAIR.DOWN`), koska muunnelma ei kelpaa tekstiavaimeksi (luku [7.7](07-esitys.md#77-paneelit)).
+
 **Muutokset 5.12.2026 (generoinnin ytimet funktiossa):** satunnaiset ytimet ja muut generoinnin funktiot ovat sallittuja myös `fn`-funktiossa, jota generaattori kutsuu. Ajo antaa käyttöhetken virheen, jos niitä kutsutaan generoinnin ulkopuolella (luku [9.3](09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot)). Näin vakiokirjaston biomien maalarit voivat olla funktioita.
 
 **Muutokset 5.12.2026 (siemen):** käyttöliittymä näyttää uuden pelin arvotun siemenen, ja kehitystyökalut aloittavat siemenestä 1 (luku [5.1](05-aloitus-tallennus-ja-checkpointit.md#51-uusi-peli)). Pääte (`rlml play`) ja selainsivu käyttivät aiemmin aina siementä 1, vastoin lukua 5.1.

@@ -13,6 +13,8 @@
 
 namespace STD
 
+include biomes/fi.rlml
+
 tiles
 - WATER blocks move height -1
 - WATER.deep height -2

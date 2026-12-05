@@ -48,7 +48,7 @@ fn mini_with(edit: impl FnOnce(&mut String)) -> MemFiles {
     let mut f = mini_as_is();
     let g = f.game.get_mut("game.rlml").unwrap();
     *g = g.replace(
-        "- layout MAIN\n- layout PHONE when portrait and width < 70\n- walk STD.MOVE\n",
+        "- layout WIDE when width >= 80\n- layout MAIN\n- layout PHONE when portrait and width < 70\n- walk STD.MOVE\n",
         "",
     );
     let ui = f.game.get_mut("ui/main.rlml").unwrap();
@@ -57,6 +57,12 @@ fn mini_with(edit: impl FnOnce(&mut String)) -> MemFiles {
         ui.find("log LOG history").unwrap(),
     );
     *ui = format!("{}{}", &ui[..start], &ui[end..]).replace("- SAVE save\n", "");
+    // the wide window's layout with the legend goes too: one layout is left
+    let (start, end) = (
+        ui.find("layout WIDE\n").unwrap(),
+        ui.find("panel SIDE\n").unwrap(),
+    );
+    *ui = format!("{}{}", &ui[..start], &ui[end..]);
     edit(f.game.get_mut("game.rlml").unwrap());
     f
 }
@@ -2326,10 +2332,10 @@ fn the_minigames_buttons_show_on_a_phone_held_upright() {
     // a phone held upright: 40 columns, 60 rows
     app.resize(40, 60);
     let s = screen(&mut app);
-    for t in ["↑", "↓", "←", "→", "odota", "valikko"] {
+    for t in ["↑", "↓", "←", "→", "odota", "valikko", "?"] {
         assert!(s.contains(t), "{t}:\n{s}");
     }
-    assert_eq!(app.view.buttons.len(), 6);
+    assert_eq!(app.view.buttons.len(), 7);
 }
 
 #[test]
@@ -2358,10 +2364,10 @@ fn the_oz_example_plays_on_a_phone_held_upright() {
     let m = model(&oz());
     let mut app = App::new(&m, 7, (40, 60)).unwrap();
     let s = screen(&mut app);
-    for t in ["↑", "↓", "←", "→", "odota", "valikko", "loki"] {
+    for t in ["↑", "↓", "←", "→", "odota", "valikko", "loki", "?"] {
         assert!(s.contains(t), "{t}:\n{s}");
     }
-    assert_eq!(app.view.buttons.len(), 7);
+    assert_eq!(app.view.buttons.len(), 8);
     // taps answer the Guardian: the name field, then his line
     let tap_map = |app: &mut App, t: u64| {
         app.draw();
@@ -3234,4 +3240,49 @@ fn a_stop_outside_the_app_does_not_run_the_hurry_out() {
     assert_eq!(app.r.w.s.game.time, time, "the wait starts again");
     app.tick(ms(30_420)).unwrap();
     assert_eq!(app.r.w.s.game.time, time + 120);
+}
+
+/// An example game by its folder in esimerkit/.
+fn example(name: &str) -> MemFiles {
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut f = MemFiles::default();
+    read_tree(&repo, &repo.join("lib"), &mut f.engine);
+    let game = repo.join("esimerkit").join(name);
+    read_tree(&game, &game, &mut f.game);
+    f
+}
+
+/// The demos' legend of what is seen (STD 9 `SEEN`): beside the map in a
+/// wide window, behind the `?` button on a phone, as in Kapteeni Aaltola.
+#[test]
+fn the_demos_show_what_is_seen() {
+    for (name, seen) in [
+        ("mini", ["sinä", "seinä", "lattia"]),
+        ("luolasto", ["sinä", "seinä", "lattia"]),
+        ("biomit", ["sinä", "", ""]),
+        ("kohtaus", ["Dorothy", "seinä", "lattia"]),
+    ] {
+        let m = model(&example(name));
+        let mut app = App::new(&m, 7, (110, 30)).unwrap();
+        let s = screen(&mut app);
+        assert!(s.contains("NÄKYVISSÄ"), "{name}:\n{s}");
+        for t in seen {
+            assert!(s.contains(t), "{name}: no {t}:\n{s}");
+        }
+        // a phone: the same legend behind the button; the scene example
+        // starts in a scene, which takes the taps, so its button is only seen
+        app.resize(40, 60);
+        app.draw();
+        assert!(!screen(&mut app).contains("NÄKYVISSÄ"));
+        pad_button(&app, "open SEEN_HELP");
+        if name == "kohtaus" {
+            continue;
+        }
+        tap(&mut app, "open SEEN_HELP", 10);
+        let s = screen(&mut app);
+        assert!(
+            s.contains(seen[0]),
+            "{name}: the ? button shows the legend:\n{s}"
+        );
+    }
 }

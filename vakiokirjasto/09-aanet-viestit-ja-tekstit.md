@@ -71,6 +71,17 @@ STD.SOUND.SHOT.DESC Kuulet jänteen napsahduksen.
 - `{SOUND:DESC}` näyttää parametrina annetun nimen `DESC`-tekstin `NAME`-tekstin sijaan. Pääte valitsee parametrina annetun nimen tekstiavaimen (dataformaatit, luku [10](../dataformaatit/10-tekstit.md)).
 - Peli korvaa tekstin omassa kielitiedostossaan samalla avaimella.
 
+
+**Selite.** `SEEN() -> list name` luettelee näkyvien merkkien nimet ensimmäisen näkymisen järjestyksessä: ensin näkyvien entiteettien `render`-tilet ja sitten pelaajan näkökentän (`sight radius`, oletus 8) maaston tilet oletuskerroksesta. Paneeli näyttää jokaisen nimen tekstin (moottoridokumentti, luku [7.7](../moottori/07-esitys.md#77-paneelit)), joten selitteen rivi kirjoitetaan kielitiedostoon tilen nimellä, ja `{#TILE}` piirtää merkin tyylin väreissä:
+
+```
+GLYPH.RAT {#GLYPH.RAT}  rotta
+WALL {#WALL}  seinä
+STAIR.DOWN {#STAIR.down}  portaat alas
+```
+
+Muunnelman avain kirjoitetaan isoin kirjaimin (`STAIR.DOWN`), koska tekstiavain on NAME. STD:n omat merkit ovat tiedostossa `lib/std/text/fi.rlml` ja biomien merkit biomimoduulin tekstissä (luku [10.3](10-generointi.md#103-biomit-ja-maailma)). Peli näyttää selitteen paneelissa, esimerkiksi leveässä ikkunassa kartan vieressä ja puhelimessa `?`-napin takana (`- q button open SEEN_HELP text PAD.HELP`).
+
 ---
 
 ← [8. Käsittelijät](08-kasittelijat.md) · [Sisällys](README.md) · [10. Generointi](10-generointi.md) →

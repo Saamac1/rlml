@@ -18,6 +18,7 @@ game LUOLASTO
 - start DUNGEON
 - at ARRIVE
 - keys GAME
+- layout WIDE when width >= 80
 - layout MAIN
 - layout PHONE when portrait and width < 70
 - walk STD.MOVE

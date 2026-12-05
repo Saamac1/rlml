@@ -205,11 +205,14 @@ impl World<'_> {
                     if self.debug.is_some() {
                         self.debug_stmt(&stmt, env);
                     }
+                    // a pause from before, a scene waiting while a panel's
+                    // query runs, does not stop this body
+                    let paused = self.pause.is_some();
                     if let Some(flow) = self.exec(&stmt, frames, env)? {
                         return Ok(flow);
                     }
                     // `say` waits for the player after its statement
-                    if self.pause.is_some() {
+                    if !paused && self.pause.is_some() {
                         return Ok(Flow::Pause);
                     }
                 }

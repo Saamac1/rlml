@@ -168,6 +168,14 @@ fn shown(w: &World, lang: &str, v: &Value) -> Vec<Vec<Cell>> {
         {
             vec![styled(w, lang, n, &[])]
         }
+        // a tile's variant is in lower case, which no text key is: its
+        // text is under the name in upper case (`STAIR.down`, M 7.7)
+        Value::Name(n)
+            if w.m.kind(n) != Some(Kind::Entity)
+                && w.m.texts(lang).contains_key(n.to_uppercase().as_str()) =>
+        {
+            vec![styled(w, lang, &n.to_uppercase(), &[])]
+        }
         Value::Entity(_) | Value::Name(_) => vec![plain(&w.name_text(lang, v))],
         other => vec![plain(&other.to_string())],
     }
