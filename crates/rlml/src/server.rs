@@ -20,7 +20,8 @@
 //! | `GET`, `PUT /api/file?path=` | a file of the game, as it is |
 //! | `GET /api/paper` | the game's files with a paper style, and where a new one would go |
 //! | `GET /api/check` | the load report |
-//! | `POST /api/gen` | 501 until generators run |
+//! | `GET /api/generators` | the generators and their knobs |
+//! | `GET /api/gen?name=[&seed=][&arg=NAME=VALUE…][&show=]` | runs a generator: the JSON of `rlml gen --json`, 422 on an error |
 //!
 //! Everything else is a file of Kartografi's folder.
 
@@ -78,6 +79,15 @@ impl Request {
             .iter()
             .find(|(k, _)| k == name)
             .map(|(_, v)| v.as_str())
+    }
+
+    /// Every value of a parameter that may come more than once.
+    fn params(&self, name: &str) -> Vec<&str> {
+        self.query
+            .iter()
+            .filter(|(k, _)| k == name)
+            .map(|(_, v)| v.as_str())
+            .collect()
     }
 
     fn flag(&self, name: &str) -> bool {
@@ -354,12 +364,41 @@ impl Server<'_> {
             ("GET", "/api/template") => self.template(req),
             ("GET", "/api/file") => self.get_file(req),
             ("PUT", "/api/file") => self.put_file(req),
-            ("POST", "/api/gen") => Response::error(
-                501,
-                "generators do not run yet (RLML-generointi.md steps 1-4)",
-            ),
+            ("GET", "/api/generators") => {
+                Response::json(200, carto::generators_json(self.files, &self.main))
+            }
+            ("GET", "/api/gen") => self.generate(req),
             _ => Response::error(404, "no such request"),
         }
+    }
+
+    /// `name=` a generator or a generated map, `seed=`, `arg=NAME=VALUE`
+    /// for each knob and `show=NAME` for each local: the JSON of `rlml gen
+    /// --json` (RLML-kartografi.md step 3b).
+    fn generate(&self, req: &Request) -> Response {
+        let Some(name) = req.param("name") else {
+            return Response::error(400, "name= is a generator or a generated map");
+        };
+        let seed = match req.param("seed").map(str::parse::<u64>) {
+            None => 1,
+            Some(Ok(n)) => n,
+            Some(Err(_)) => return Response::error(400, "seed= is a number"),
+        };
+        let mut args = vec![];
+        for a in req.params("arg") {
+            let Some((k, v)) = a.split_once('=') else {
+                return Response::error(400, "arg= is NAME=VALUE");
+            };
+            args.push((k.to_string(), v.to_string()));
+        }
+        let show: Vec<String> = req.params("show").into_iter().map(str::to_string).collect();
+        let out = carto::generate_json(self.files, &self.main, name, &args, seed, &show);
+        let status = if out.starts_with("{\"error\"") {
+            422
+        } else {
+            200
+        };
+        Response::json(status, out)
     }
 
     /// The game's files that hold a paper style (D 9.6), in load order,

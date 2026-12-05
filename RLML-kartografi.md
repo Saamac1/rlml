@@ -369,7 +369,7 @@ Vaiheella on kaksi osaa. Osa 3a ei riipu generoinnista, joten sen voi tehdä het
 - **Poikkeamat:**
   - JS-generaattorit (`generate`, `generateCave`) jäävät rinnalle, koska STD:n saaristossa ei vielä ole nimiä, kyliä, raunioita eikä kalloluolaa, eikä STD:ssä ole luolageneraattoria.
   - Rinnevarjostusta ei tehty. Korkeuskäyrät riittävät käyttäjän pyyntöön.
-  - Generaattorit ovat vakiokirjaston. Projektitilan pelin omat generaattorit tulevat, kun palvelin antaa paketin.
+  - Generaattorit olivat ensin vain vakiokirjaston. **Tehty 5.12.2026:** projektitilassa lista ja generointi tulevat palvelimelta (`GET /api/generators`, `GET /api/gen`), joten pelin omat generaattorit ovat mukana. Projektin generoitu kartta avautuu vain luku -tilaan generaattorinsa nupeilla; karttarivin argumentit pysyvät voimassa, ja vain liikutetut nupit lähetetään.
 - **Wasmin kopiointi.** `tools/build-rlml.sh RLML_REPO` kopioi wasm-paketin ja STD:n tiedostot hakemistoon `vendor/rlml/`, ja `tools/build-sw.js` lisää ne välimuistiin.
 - **Uusi kartta → Generoi:**
   - generaattorilista
@@ -555,7 +555,8 @@ Vaiheella on kaksi osaa. Osa 3a ei riipu generoinnista, joten sen voi tehdä het
 | `GET`/`PUT /api/file?path=` | kuvat ja tyylitiedostot |
 | `POST /api/check` | `check` muutokset mukaan lukien |
 | `GET /api/paper` | paperityylin tiedostot ja uuden tyylin paikka (vaihe 6) |
-| `POST /api/gen` | `generate` |
+| `GET /api/generators` | generaattorit ja nupit (`generators_json`) |
+| `GET /api/gen?name=&seed=&arg=N=V&show=` | `generate_json`, sama JSON kuin `rlml gen --json`; virhe 422 |
 
 - **Testit:** väliaikainen projekti, polun pako (`../`), tunnukseton pyyntö ja vanhentunut `If-Match`.
 

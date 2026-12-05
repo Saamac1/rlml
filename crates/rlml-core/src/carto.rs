@@ -26,9 +26,48 @@ pub struct MapEntry {
     /// The block's first and last line, from 1; 0 for a generated map.
     pub first: usize,
     pub last: usize,
-    /// The drawing's width and height.
+    /// The drawing's width and height; a generated map's generator's
+    /// `size`.
     pub width: usize,
     pub height: usize,
+    /// A generated map's generator, by full name.
+    pub generator: Option<String>,
+}
+
+/// A generated map's generator and its `size`, from the map's line.
+fn generator_of(
+    m: &crate::model::Model,
+    def: &crate::model::Def,
+) -> Option<(String, usize, usize)> {
+    use crate::rs::ast::{ExprKind, ItemKind};
+    let crate::model::Source::Decl(d) = &def.source else {
+        return None;
+    };
+    let ItemKind::Map { generate, .. } = &d.item.kind else {
+        return None;
+    };
+    let ExprKind::Call(f, _) = &generate.kind else {
+        return None;
+    };
+    let ExprKind::Name { name, root } = &f.kind else {
+        return None;
+    };
+    let written = if *root {
+        format!(".{name}")
+    } else {
+        name.clone()
+    };
+    let g = m
+        .resolve_kind(d.namespace.as_deref(), &written, &[Kind::Generator])
+        .ok()?;
+    let size = match &g.source {
+        crate::model::Source::Decl(gd) => match &gd.item.kind {
+            ItemKind::Generator { size, .. } => size.unwrap_or((0, 0)),
+            _ => (0, 0),
+        },
+        _ => (0, 0),
+    };
+    Some((g.full.clone(), size.0 as usize, size.1 as usize))
 }
 
 /// The maps and prefabs in the game's own files, in file and line order,
@@ -62,17 +101,22 @@ pub fn project(files: &dyn Files, main: &str) -> (Vec<MapEntry>, Report) {
                     last,
                     width,
                     height: b.drawing.len(),
+                    generator: None,
                 });
             }
-            None => out.push(MapEntry {
-                name: def.full.clone(),
-                kind: "generated".into(),
-                file: def.file.clone(),
-                first: 0,
-                last: 0,
-                width: 0,
-                height: 0,
-            }),
+            None => {
+                let g = generator_of(&m, def);
+                out.push(MapEntry {
+                    name: def.full.clone(),
+                    kind: "generated".into(),
+                    file: def.file.clone(),
+                    first: 0,
+                    last: 0,
+                    width: g.as_ref().map_or(0, |g| g.1),
+                    height: g.as_ref().map_or(0, |g| g.2),
+                    generator: g.map(|g| g.0),
+                })
+            }
         }
     }
     out.sort_by(|a, b| (&a.file, a.first, &a.name).cmp(&(&b.file, b.first, &b.name)));
@@ -323,8 +367,12 @@ pub fn json_str(s: &str) -> String {
 }
 
 pub fn entry_json(m: &MapEntry) -> String {
+    let generator = m
+        .generator
+        .as_deref()
+        .map_or(String::new(), |g| format!(",\"generator\":{}", json_str(g)));
     format!(
-        "{{\"name\":{},\"kind\":{},\"file\":{},\"first\":{},\"last\":{},\"width\":{},\"height\":{}}}",
+        "{{\"name\":{},\"kind\":{},\"file\":{},\"first\":{},\"last\":{},\"width\":{},\"height\":{}{generator}}}",
         json_str(&m.name),
         json_str(&m.kind),
         json_str(&m.file),

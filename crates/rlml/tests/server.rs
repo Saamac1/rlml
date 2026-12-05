@@ -331,8 +331,9 @@ fn files_stay_in_the_game_and_writes_take_only_some_kinds() {
         GAME,
     );
     assert_eq!(status, 200);
+    // generation reads only: `GET /api/gen` (the projects' generators below)
     let (status, _, _) = http(&s, "POST", "/api/gen", &[("Cookie", &c)], "");
-    assert_eq!(status, 501);
+    assert_eq!(status, 404);
 }
 
 /// A tool may read the address and close the server's stdout: the server
@@ -374,4 +375,72 @@ fn the_paper_style_is_found_or_placed_where_the_game_loads_it() {
     .unwrap();
     let (_, _, body) = http(&s, "GET", "/api/paper", &[("Cookie", &c)], "");
     assert_eq!(body, "{\"files\":[\"style/paper.rlml\"],\"new\":null}");
+}
+
+/// The project's own generators for Kartografi (RLML-kartografi.md): the
+/// generated map names its generator, the generators have their knobs,
+/// and `/api/gen` makes a map as `rlml gen --json` does.
+#[test]
+fn the_projects_generators_run_on_the_server() {
+    let s = serve("gen");
+    let c = cookie(&s);
+    std::fs::write(
+        s.dir.join("game/maps/luola.rlml"),
+        "```roguescript\nmap DEEP generate CAVE(fill: 40%)\n\ngenerator CAVE(fill: percent = 45%) size 30x12:\n    carve(tiles(), WALL)\n    scatter_tiles(FLOOR, fill)\n    floor = at(FLOOR)\n    tile(pos(1, 1), FLOOR, label: START)\n```\n",
+    )
+    .unwrap();
+    let (status, _, body) = http(&s, "GET", "/api/project", &[("Cookie", &c)], "");
+    assert_eq!(status, 200);
+    assert!(
+        body.contains("{\"name\":\"DEEP\",\"kind\":\"generated\",\"file\":\"maps/luola.rlml\",\"first\":0,\"last\":0,\"width\":30,\"height\":12,\"generator\":\"CAVE\"}"),
+        "{body}"
+    );
+    let (status, _, body) = http(&s, "GET", "/api/generators", &[("Cookie", &c)], "");
+    assert_eq!(status, 200);
+    assert!(
+        body.contains("{\"name\":\"CAVE\",\"file\":\"maps/luola.rlml\"")
+            && body.contains(
+                "{\"name\":\"fill\",\"type\":\"percent\",\"default\":\"45%\",\"in\":null}"
+            ),
+        "{body}"
+    );
+    // the map by its name, a knob in place of its line's argument, a local
+    let (status, _, body) = http(
+        &s,
+        "GET",
+        "/api/gen?name=DEEP&seed=3&arg=fill=60%25&show=floor",
+        &[("Cookie", &c)],
+        "",
+    );
+    assert_eq!(status, 200, "{body}");
+    assert!(
+        field(&body, "map").starts_with("map DEEP size 30x12\n"),
+        "{body}"
+    );
+    assert!(
+        body.contains("\"shown\":{\"floor\":{\"kind\":\"area\",\"cells\":[["),
+        "{body}"
+    );
+    // the same as the command line
+    let lib = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let cli = Command::new(env!("CARGO_BIN_EXE_rlml"))
+        .args(["gen"])
+        .arg(s.dir.join("game"))
+        .args([
+            "DEEP", "--seed", "3", "--set", "fill=60%", "--show", "floor", "--json", "--lib",
+        ])
+        .arg(&lib)
+        .output()
+        .unwrap();
+    assert_eq!(String::from_utf8_lossy(&cli.stdout).trim(), body.trim());
+    // a wrong knob is the game's error
+    let (status, _, body) = http(
+        &s,
+        "GET",
+        "/api/gen?name=CAVE&arg=wet=1",
+        &[("Cookie", &c)],
+        "",
+    );
+    assert_eq!(status, 422);
+    assert!(body.contains("no parameter `wet`"), "{body}");
 }
