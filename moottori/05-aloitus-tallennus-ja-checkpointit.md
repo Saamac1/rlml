@@ -6,7 +6,7 @@
 
 Uuden pelin tila on laskettu oletustallennus, checkpoint 0 ([D 3.3](../dataformaatit/03-tiedostot-ja-include.md#33-aloitus), [RS 10](../roguescript/10-aloitus-ja-checkpointit.md)). Moottori laskee sen järjestyksessä:
 
-1. siemen: `game`-lohkon `seed`, tai uusi arvottu siemen, jos kenttä puuttuu,
+1. siemen: `game`-lohkon `seed`, tai uusi arvottu siemen, jos kenttä puuttuu; käyttöliittymä näyttää arvotun siemenen, jotta saman pelin voi pelata uudelleen, ja kehitystyökalut (`rlml run`, `inspect`, `bench`, `gen`) aloittavat toistettavasti siemenestä 1,
 2. profiilin tilannekuva: moottorin profiilitiedosto tai, jos sitä ei ole, `profile`-lohkon alkuarvot (luku [5.6](#56-profiili)),
 3. `shuffled`-pakkojen sekoitus täysien nimien aakkosjärjestyksessä,
 4. `game`-lohkon alkuarvot ja kokoelmien täyttö,

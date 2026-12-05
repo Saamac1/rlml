@@ -1,0 +1,138 @@
+//! The standard library's biomes and world (STD 10.3): every biome has
+//! land in the world, each painter's own map is made with a start, and
+//! the world is the same for the same seed.
+
+use std::path::Path;
+
+use rlml_core::load::MemFiles;
+use rlml_core::model::Model;
+use rlml_core::rt::generate::preview;
+
+fn read_tree(root: &Path, dir: &Path, out: &mut std::collections::BTreeMap<String, String>) {
+    for e in std::fs::read_dir(dir).unwrap().flatten() {
+        let p = e.path();
+        if e.file_name().to_string_lossy().starts_with('.') {
+            continue;
+        }
+        if p.is_dir() {
+            read_tree(root, &p, out);
+        } else {
+            out.insert(
+                p.strip_prefix(root)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/"),
+                std::fs::read_to_string(&p).unwrap(),
+            );
+        }
+    }
+}
+
+const GAME: &str = r#"game W
+- start EARTH
+
+include lib/std.rlml
+include lib/std/biomes.rlml
+
+settings
+- style ascii
+- language fi
+
+tiles
+- default blocks none lit
+
+```roguescript
+map EARTH generate STD.WORLD()
+map M1 generate STD.MARSH_MAP()
+map M2 generate STD.TAIGA_MAP()
+map M3 generate STD.ASHLANDS_MAP()
+map M4 generate STD.ISLANDS_MAP()
+map M5 generate STD.DESERT_MAP()
+map M6 generate STD.WOODLAND_MAP()
+map SHARES generate SHARES_GEN()
+
+// each biome's share of the world's land, by painter
+generator SHARES_GEN() size 256x120:
+    biomes = STD.PAINT_WORLD()
+    land = tiles() - STD.SEA(STD.HEIGHT(land: 40%, islands: 16))
+    map.ISLANDS = (biomes[STD.BIOME.ISLANDS] and land).count * 100 / land.count
+    map.TAIGA = biomes[STD.BIOME.TAIGA].count * 100 / land.count
+    map.ASHLANDS = biomes[STD.BIOME.ASHLANDS].count * 100 / land.count
+    map.DESERT = biomes[STD.BIOME.DESERT].count * 100 / land.count
+    map.MARSH = biomes[STD.BIOME.MARSH].count * 100 / land.count
+    map.WOODLAND = biomes[STD.BIOME.WOODLAND].count * 100 / land.count
+    map.LAND = land.count * 100 / tiles().count
+```
+"#;
+
+fn model() -> Model {
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut f = MemFiles::default();
+    read_tree(&repo, &repo.join("lib"), &mut f.engine);
+    f.game.insert("game.rlml".into(), GAME.into());
+    let (m, r) = rlml_core::check_game(&f, "game.rlml");
+    assert!(
+        !r.has_errors(),
+        "{:#?}",
+        r.errors().map(|d| d.to_string()).collect::<Vec<_>>()
+    );
+    m
+}
+
+#[test]
+fn every_biome_has_land_in_the_world() {
+    let m = model();
+    for seed in [1, 2, 3] {
+        let mut w = rlml_core::rt::world::World::new_record(&m, seed, None, None).unwrap();
+        let id = w.load_map("SHARES").unwrap();
+        let share = |k: &str| {
+            w.s.maps[id]
+                .vars
+                .iter()
+                .find(|(n, _)| n == k)
+                .and_then(|(_, v)| v.as_number())
+                .unwrap()
+        };
+        let land = share("LAND");
+        assert!((30..=45).contains(&land), "seed {seed}: land {land}%");
+        for b in [
+            "ISLANDS", "TAIGA", "ASHLANDS", "DESERT", "MARSH", "WOODLAND",
+        ] {
+            let s = share(b);
+            assert!((3..=50).contains(&s), "seed {seed}: {b} {s}% of the land");
+        }
+    }
+}
+
+#[test]
+fn each_map_is_made_with_a_start() {
+    let m = model();
+    for map in ["EARTH", "M1", "M2", "M3", "M4", "M5", "M6"] {
+        let p = preview(&m, map, 7, &[], None).unwrap_or_else(|e| panic!("{map}: {}", e.message));
+        assert!(p.map.iter().any(|r| !r.trim().is_empty()), "{map}");
+        let mut w = rlml_core::rt::world::World::new_record(&m, 7, None, None).unwrap();
+        let id = w.load_map(map).unwrap();
+        assert_eq!(w.s.maps[id].label("START").len(), 1, "{map}");
+    }
+}
+
+#[test]
+fn the_same_seed_makes_the_same_world() {
+    let m = model();
+    let a = preview(&m, "EARTH", 11, &[], None).unwrap().map;
+    let b = preview(&m, "EARTH", 11, &[], None).unwrap().map;
+    let c = preview(&m, "EARTH", 12, &[], None).unwrap().map;
+    assert_eq!(a, b);
+    assert_ne!(a, c);
+    assert_eq!(a.len(), 120);
+    // the painters' tiles and features are there
+    let text = a.join("\n");
+    for (glyph, what) in [
+        ('≈', "deep sea"),
+        ('♠', "spruces"),
+        ('♣', "broadleaves"),
+        ('∩', "dunes or hills"),
+    ] {
+        assert!(text.contains(glyph), "no {what}");
+    }
+}

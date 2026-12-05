@@ -9,6 +9,9 @@ RAT.DESC Iso harmaa rotta. Se on nälkäinen.
 GOLD.NAME kultaa
 GOLD.DESC Kasa vanhoja kolikoita.
 STAIRS_DOWN.NAME portaat alas
+STAIRS_UP.NAME portaat ylös
+TO_SURFACE.NAME portaat pinnalle
+TO_CAVE.NAME luolan suu
 STAIRS_DOWN.DESC Portaat vievät syvemmälle.
 PAUSE.TITLE Tauko
 PAUSE.RESUME Jatka

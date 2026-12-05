@@ -38,12 +38,44 @@ generator ROGUE_LEVEL() size 60x22 attempts 30 best 3 seed key(game.DEPTH.now):
     down = halls[halls.count - 1].choose()
     tile(down, STAIR.down, label: DOWN)
     spawn(STAIRS_DOWN, at: down)
+    // the stairs up lead to the surface from the first level
+    if depth == 1:
+        spawn(TO_SURFACE, at: up)
+    else:
+        spawn(STAIRS_UP, at: up)
+    // one arrives beside the stairs, not on them
+    tag((((near(up, 1) - up) and at(FLOOR)) - label(DOWN)).choose(), ARRIVE)
+    tag((((near(down, 1) - down) and at(FLOOR)) - label(START)).choose(), RETURN)
     require STD.REACHABLE(label(START), label(DOWN), mover: HERO)
     prefer STD.PATH_LENGTH(label(START), label(DOWN))
-    scatter(RAT, count: depth..depth + 2, in: at(FLOOR) - near(label(START), 6))
+    scatter(RAT, count: depth..depth + 2, in: at(FLOOR) - near(label(START), 6) - label(RETURN))
 
-// the stairs down lead one level deeper: the depth grows before the
+// the stairs lead a level deeper or higher: the depth changes before the
 // standard library's step onto the exit travels (`after enter`)
 on enter(who, p, prev) as DEEPER when seat_of(who) != none and (entities(in: p) where it has DESCENT).count > 0:
     game.DEPTH.now += 1
+
+on enter(who, p, prev) as HIGHER when seat_of(who) != none and (entities(in: p) where it has ASCENT).count > 0:
+    game.DEPTH.now -= 1
+```
+
+# Pinta
+
+> Pinta on vakiokirjaston maailma (`STD.PAINT_WORLD`), johon generaattori
+> lisää luolan suun suurimmalle yhtenäiselle maalle. Pinnalle tullaan
+> luolan suun viereen (`CAVE_EXIT`).
+
+```roguescript
+map SURFACE generate SURFACE_GEN()
+
+generator SURFACE_GEN() size 256x120 attempts 5:
+    STD.PAINT_WORLD()
+    walk = components(passable())
+    require walk.count > 0
+    mouth = walk[0].choose()
+    beside = ((near(mouth, 1) - mouth) and walk[0])
+    require beside.count > 0
+    tile(mouth, STAIR.down, label: CAVE)
+    spawn(TO_CAVE, at: mouth)
+    tag(beside.choose(), CAVE_EXIT)
 ```

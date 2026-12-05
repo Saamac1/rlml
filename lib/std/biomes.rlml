@@ -1,0 +1,303 @@
+# STD: Biomit ja maailma
+
+> Koottu vakiokirjaston luvusta 10.3. Valinnainen moduuli: `include
+> lib/std/biomes.rlml`. Speksi on normatiivinen rajapinnan osalta;
+> maalarien sisältö viritetään tässä tiedostossa.
+>
+> Kolme ilmastokenttää (korkeus, kylmyys, kosteus) kuvaa maailman, ja
+> `BIOME_OF` jakaa maan kuudeksi biomiksi. Jokainen biomi on maalari: `fn`,
+> joka maalaa annetun alueen ja lukee yhteisiä kenttiä. Maalarien
+> satunnaiset ytimet käyttävät kiinteitä avaimia, joten sama avain antaa
+> saman maaston kaikkialla. `PAINT_WORLD` maalaa koko maailman, ja
+> `WORLD` on sen generaattori.
+
+namespace STD
+
+tiles
+- WATER blocks move height -1
+- WATER.deep height -2
+- RIVER height -1
+- MARSH
+- MARSH.moss
+- REEDS
+- SAND
+- SAND.dune height 1
+- GRASS
+- GRASS.meadow
+- GRASS.flowers
+- SHRUBS
+- FOREST
+- FOREST.conifer
+- FOREST.deciduous
+- FOREST.palm
+- HILL height 2
+- MOUNTAIN height 5
+- SNOW
+- ICE
+- FELL height 3
+- STONES height 1
+- LAVA blocks move
+- LAVA.crust blocks none
+- ASH
+- BASALT
+- OBSIDIAN
+- CLIFF blocks move height 3
+- TRAIL
+- TRAIL.boards
+
+tiles.glyphs ascii
+- WATER ~ fg 3a6aaa
+- WATER.deep ≈ fg 1a3a7a bg 0a1a3a
+- RIVER ~ fg 5a8aca
+- MARSH ; fg 6a7a4a
+- MARSH.moss , fg 7a9a5a
+- REEDS | fg 9aa050
+- SAND . fg d0c080
+- SAND.dune ∩ fg c0a060
+- GRASS . fg 5a9a4a
+- GRASS.meadow , fg 6aaa4a
+- GRASS.flowers * fg d080c0
+- SHRUBS ″ fg 4a8a3a
+- FOREST.conifer ♠ fg 2a6a3a
+- FOREST.deciduous ♣ fg 3a8a2a
+- FOREST.palm ¶ fg 6aaa3a
+- HILL ∩ fg 8a9a5a
+- MOUNTAIN ▲ fg a0a0a0
+- SNOW . fg e0e8f0
+- ICE _ fg a0d0f0
+- FELL ^ fg 9a9aa0
+- STONES : fg 8a8a90
+- LAVA ≈ fg ff7020 bg 601000
+- LAVA.crust ≈ fg a05030 bg 301000
+- ASH : fg 8a8080
+- BASALT . fg 5a5050
+- OBSIDIAN * fg 30303a
+- CLIFF # fg 9a8a70
+- TRAIL · fg b09060
+- TRAIL.boards = fg a07040
+- GLYPH.TREASURE X fg f0d040
+- GLYPH.KRAKEN & fg c04060
+
+tiles.glyphs paper
+- WATER water
+- RIVER river
+- MARSH marsh
+- REEDS reeds
+- SAND beach
+- GRASS grass
+- SHRUBS shrubs
+- FOREST.conifer conifer
+- FOREST.deciduous deciduous
+- FOREST.palm palm
+- HILL hill
+- MOUNTAIN mountain
+- SNOW snow
+- ICE ice
+- FELL fell
+- STONES stones
+- LAVA lava
+- ASH ash
+- BASALT ash
+- OBSIDIAN ash
+- CLIFF cliff
+- TRAIL grass
+- TRAIL.boards grass pattern planks
+- TREASURE treasure
+- KRAKEN kraken decor
+
+entity TREASURE
+- render GLYPH.TREASURE
+
+entity KRAKEN
+- render GLYPH.KRAKEN
+
+```roguescript
+// ---- the climate (STD 10.3): fields the biomes share
+
+// height: noise and island cells; `land` of the cells lie above 50 %
+fn HEIGHT(land: percent = 40%, islands: number = 12) -> field:
+    noise = value_noise(scale: 24, octaves: 4, key: "STD.HEIGHT")
+    centres = cells(islands * 2, key: "STD.HEIGHT.islands")
+    bumps = gradient(from: centres, radius: islands)
+    rough = normalize(blend(noise, bumps, 40%))
+    sea_level = quantile(rough, tiles(), 100% - land)
+    return curve(rough, sea_level - 50%, sea_level + 50%)
+
+// a single terrain's relief without a sea: noise stretched to 0–100 %
+fn RELIEF() -> field:
+    return normalize(value_noise(scale: 16, octaves: 3, key: "STD.HEIGHT"))
+
+fn COLD(height: field, pole: percent = 50%) -> field:
+    climate = blend(value_noise(scale: 40, octaves: 2, key: "STD.COLD"), gradient(north), pole)
+    return blend(climate, height, 15%)
+
+fn WET(height: field, sea: area) -> field:
+    shore = gradient(from: sea, radius: 8)
+    return blend(value_noise(scale: 20, octaves: 3, key: "STD.WET"), shore, 35%)
+
+query SEA(height: field) -> area:
+    return height.below(50%)
+
+// the biomes of the land and the sea, by painter: a Whittaker-like table
+// whose edges small noise makes rough
+fn BIOME_OF(height: field, cold: field, wet: field) -> dict name area:
+    rough = value_noise(scale: 3, key: "STD.BIOME.edge")
+    c = blend(cold, rough, 12%)
+    w = blend(wet, rough, 12%)
+    h = blend(height, rough, 6%)
+    sea = height.below(50%)
+    land = tiles() - sea
+    coast = gradient(from: sea, radius: 3).above(1%) and land
+    taiga = land and c.above(64%)
+    ash = (land - taiga) and h.above(86%)
+    shore = (coast - taiga - ash) and c.below(48%)
+    rest = land - taiga - ash - shore
+    desert = rest and w.below(42%)
+    marsh = (rest - desert) and w.above(58%)
+    biomes = {}
+    biomes[BIOME.ISLANDS] = sea or shore
+    biomes[BIOME.TAIGA] = taiga
+    biomes[BIOME.ASHLANDS] = ash
+    biomes[BIOME.DESERT] = desert
+    biomes[BIOME.MARSH] = marsh
+    biomes[BIOME.WOODLAND] = rest - desert - marsh
+    return biomes
+
+// ---- the painters
+
+fn BIOME.MARSH(a: area, height: field, wet: field, trees: percent = 40%, reeds: percent = 50%):
+    damp = blend(wet, value_noise(scale: 4, key: "STD.MARSH.relief"), 30%)
+    pools = a and damp.above(74%)
+    deep = a and damp.above(86%)
+    carve(a, GRASS)
+    carve(a and damp.above(48%), MARSH.moss)
+    carve(a and damp.above(60%), MARSH)
+    rim = (a and gradient(from: pools, radius: 2).above(40%)) - pools
+    carve(sprinkle(rim, share: reeds, key: "STD.MARSH.reeds"), REEDS)
+    birches = sprinkle(a - pools, share: trees, density: hump(damp, 12%, 50%), spaced: true, key: "STD.MARSH.trees")
+    carve(birches, FOREST.deciduous)
+    carve(pools, WATER)
+    carve(deep, WATER.deep)
+
+fn BIOME.TAIGA(a: area, height: field, cold: field, forest: percent = 55%, stones: percent = 45%):
+    lakes = a and value_noise(scale: 7, octaves: 2, key: "STD.TAIGA.lakes").below(22%)
+    ice = lakes and cold.above(72%)
+    fells = a and height.above(80%)
+    snow = a and cold.above(78%)
+    carve(a, MARSH.moss)
+    carve(snow, SNOW)
+    carve(fells, FELL)
+    carve(sprinkle(fells, share: stones, key: "STD.TAIGA.stones"), STONES)
+    spruces = sprinkle(a - lakes - fells, share: forest, density: curve(height, 50%, 64%), key: "STD.TAIGA.forest")
+    carve(spruces, FOREST.conifer)
+    carve(lakes - ice, WATER)
+    carve(ice, ICE)
+
+fn BIOME.ASHLANDS(a: area, height: field, heat: field, ash: percent = 50%, cracks: number in 0..3 = 1):
+    flows = river(cracks, width: 1..2, wander: 40%, from: north, key: "STD.ASH.flows")
+    lava = a and (value_noise(scale: 8, octaves: 2, key: "STD.ASH.lava").above(72%) or flows)
+    crust = lava and value_noise(scale: 3, key: "STD.ASH.crust").below(30%)
+    glass = (a and gradient(from: lava, radius: 2).above(40%)) - lava
+    carve(a, BASALT)
+    carve(a and value_noise(scale: 5, key: "STD.ASH.ash").below(lerp(20%, 70%, ash)), ASH)
+    carve(sprinkle(glass, share: 35%, key: "STD.ASH.glass"), OBSIDIAN)
+    carve(lava, LAVA)
+    carve(crust, LAVA.crust)
+
+fn BIOME.ISLANDS(a: area, height: field, wet: field, names: list text = []):
+    sea = a and height.below(50%)
+    deep = a and height.below(34%)
+    land = a - sea
+    carve(land, GRASS)
+    carve(land and height.below(53%), SAND)
+    carve(land and value_noise(scale: 4, key: "STD.ISLANDS.cliffs").above(72%) and height.below(56%), CLIFF)
+    carve(sprinkle(land and height.between(51%, 58%), share: 25%, key: "STD.ISLANDS.palms"), FOREST.palm)
+    carve(sprinkle(land and height.between(58%, 70%), share: 45%, key: "STD.ISLANDS.woods"), FOREST.deciduous)
+    carve(land and height.above(76%), HILL)
+    carve(land and height.above(86%), MOUNTAIN)
+    carve(sea, WATER)
+    carve(deep, WATER.deep)
+    if deep.count > 0:
+        spawn(KRAKEN, at: deep)
+    inland = land and height.above(56%)
+    if inland.count > 0:
+        spawn(TREASURE, at: inland)
+
+fn BIOME.DESERT(a: area, height: field, wet: field, dunes: percent = 50%, oases: percent = 30%):
+    carve(a, SAND)
+    carve(a and value_noise(scale: 3, key: "STD.DESERT.dunes").above(lerp(80%, 40%, dunes)), SAND.dune)
+    carve(a and height.above(72%), STONES)
+    carve(a and height.above(80%) and value_noise(scale: 4, key: "STD.DESERT.cliffs").above(55%), CLIFF)
+    for p in cells(18, key: "STD.DESERT.oases"):
+        if p in a and chance(oases):
+            carve(near(p, 1) and a, WATER)
+            carve(sprinkle((near(p, 3) - near(p, 1)) and a, share: 50%, key: "STD.DESERT.palms"), FOREST.palm)
+
+fn BIOME.WOODLAND(a: area, height: field, wet: field, trees: percent = 50%, flowers: percent = 40%):
+    woods = a and value_noise(scale: 9, octaves: 2, key: "STD.WOODLAND.woods").above(lerp(72%, 32%, trees))
+    edge = (a and gradient(from: woods, radius: 2).above(40%)) - woods
+    carve(a, GRASS.meadow)
+    carve(sprinkle(a - woods, share: lerp(0%, 30%, flowers), key: "STD.WOODLAND.flowers"), GRASS.flowers)
+    carve(sprinkle(edge, share: 40%, key: "STD.WOODLAND.shrubs"), SHRUBS)
+    carve(woods, FOREST.deciduous)
+    carve(a and height.above(84%), HILL)
+    carve(a and river(1..2, wander: 35%, from: north, key: "STD.WOODLAND.brooks"), RIVER)
+
+// ---- the world and the single maps
+
+// paints the whole map from the climate and gives the biomes' areas
+fn PAINT_WORLD(land: percent = 40%, pole: percent = 50%, names: list text = []) -> dict name area:
+    height = HEIGHT(land: land, islands: 16)
+    sea = SEA(height)
+    cold = COLD(height, pole: pole)
+    wet = WET(height, sea)
+    biomes = BIOME_OF(height, cold, wet)
+    BIOME.ISLANDS(biomes[BIOME.ISLANDS], height, wet, names: names)
+    BIOME.TAIGA(biomes[BIOME.TAIGA], height, cold)
+    BIOME.ASHLANDS(biomes[BIOME.ASHLANDS], height, invert(cold))
+    BIOME.DESERT(biomes[BIOME.DESERT], height, wet)
+    BIOME.MARSH(biomes[BIOME.MARSH], height, wet)
+    BIOME.WOODLAND(biomes[BIOME.WOODLAND], height, wet)
+    return biomes
+
+// `START`: a cell of the largest land one can walk
+fn LAND_START():
+    walk = components(passable())
+    if walk.count > 0:
+        tag(walk[0].choose(), START)
+
+generator WORLD(land: percent = 40%, pole: percent = 50%, names: list text = []) size 256x120:
+    PAINT_WORLD(land: land, pole: pole, names: names)
+    LAND_START()
+
+generator MARSH_MAP(trees: percent = 40%, reeds: percent = 50%) size 64x30:
+    height = RELIEF()
+    wet = blend(WET(height, SEA(height)), field_of(tiles(), 70%), 50%)
+    BIOME.MARSH(tiles(), height, wet, trees: trees, reeds: reeds)
+    LAND_START()
+
+generator TAIGA_MAP(forest: percent = 55%, stones: percent = 45%) size 64x30:
+    height = RELIEF()
+    BIOME.TAIGA(tiles(), height, COLD(height, pole: 70%), forest: forest, stones: stones)
+    LAND_START()
+
+generator ASHLANDS_MAP(ash: percent = 50%, cracks: number in 0..3 = 1) size 64x30:
+    height = RELIEF()
+    BIOME.ASHLANDS(tiles(), height, invert(COLD(height)), ash: ash, cracks: cracks)
+    LAND_START()
+
+generator ISLANDS_MAP(land: percent = 40%, names: list text = []) size 64x30:
+    height = HEIGHT(land: land)
+    BIOME.ISLANDS(tiles(), height, WET(height, SEA(height)), names: names)
+    LAND_START()
+
+generator DESERT_MAP(dunes: percent = 50%, oases: percent = 30%) size 64x30:
+    height = RELIEF()
+    BIOME.DESERT(tiles(), height, field_of(tiles(), 20%), dunes: dunes, oases: oases)
+    LAND_START()
+
+generator WOODLAND_MAP(trees: percent = 50%, flowers: percent = 40%) size 64x30:
+    height = RELIEF()
+    BIOME.WOODLAND(tiles(), height, WET(height, SEA(height)), trees: trees, flowers: flowers)
+    LAND_START()
+```

@@ -46,7 +46,7 @@ Jokaisesta funktiosta kerrotaan samat asiat:
   - *muuttaa vastaanottajaa:* muuttaa pelin tilaa vain, jos vastaanottaja kuuluu siihen; paikallinen kopio tai lista kelpaa kyselyssä ([RS 5.5](../roguescript/05-funktiot-ja-lausekkeet.md#55-pakat-ja-taulut)),
   - *kysely:* ei muuta tilaa; satunnaisuus kulkee kutsujan virrasta, kyselyssä kopiosta (luku [4.1](04-satunnaisuus-ja-toistettavuus.md#41-satunnaisvirrat)),
   - *esitys:* ei muuta tilaa ja käyttää esityksen virtaa.
-- **Konteksti:** kaikkialla, vain generaattorissa tai vain korutiinissa.
+- **Konteksti:** kaikkialla, vain generoinnissa tai vain korutiinissa. *Generoinnissa* tarkoittaa generaattorin runkoa ja `fn`-funktiota, jota generaattori kutsuu, esimerkiksi vakiokirjaston biomin maalaria ([STD 10.3](../vakiokirjasto/10-generointi.md#103-biomit-ja-maailma)). Lataus sallii kutsun `fn`-funktiossa, ja ajo antaa käyttöhetken virheen, jos funktio ajetaan generoinnin ulkopuolella. `external` on sallittu vain generaattorin rungossa.
 - **Lähettää:** moottorin tapahtumat järjestyksessä (luku [9.6](#96-tapahtumat)).
 
 Laji ratkaisee latauksen tarkistukset ja ohituksen yhdellä säännöllä:
@@ -164,7 +164,7 @@ Pakan `.count` on kenttä, ei kutsu. Esto ja maasto (kyselyjä): blocks(p: alue,
 | `view_width()`, `view_height()` | `number` | kartta-alueen kirjoitettu koko soluina, ilman sitä kartan koko; ei riipu ruudun koosta (luku [7.1](07-esitys.md#71-asettelu)) |
 | `text_of(key: name, …)` | `text` | kielen mukainen teksti paikkamerkit täytettyinä; vain kyselyssä, esityksessä, paneelissa, listavalikossa ja `naming`-kyselyssä (luku [7.3](07-esitys.md#73-tekstit)) |
 
-**Generointi** (generoinnin virta tai avain, luku [6.5](06-ajo.md#65-generointi); `footprint`, `passable`, `reach` ja kenttäytimet ovat kyselyjä, muut muuttavat; satunnaiset ytimet ja `external` vain generaattorissa)
+**Generointi** (generoinnin virta tai avain, luku [6.5](06-ajo.md#65-generointi); `footprint`, `passable`, `reach` ja kenttäytimet ovat kyselyjä, muut muuttavat; satunnaiset ytimet vain generoinnissa ja `external` vain generaattorissa)
 
 | Kutsu | Paluu | Huomiot |
 | --- | --- | --- |
@@ -173,15 +173,15 @@ Pakan `.count` on kenttä, ei kutsu. Esto ja maasto (kyselyjä): blocks(p: alue,
 | `stamp(p: name, at: pos)` | `none` | painaa prefabin tilet, nimiöt ja entiteetit; prefabin tyhjät ruudut jättävät alla olevan |
 | `external(program: text, …)` | `bool` | vain generaattorissa; ajaa ulkoisen ohjelman ja painaa sen kartan (alla) |
 | `scatter(x: name\|card\|deck\|table, count: number\|range\|dice, in: area)` | `collection` | ensimmäinen parametri kuten `spawn`; jokainen synnytys saa eri ruudun joukosta (kortin kappaleet samaan ruutuun), ja varattuja ruutuja se ei väistä; jos ruudut loppuvat, loput jätetään synnyttämättä ja moottori kirjaa ajon varoituksen |
-| `scatter_tiles(t: name, share: percent, area: area = tiles())` | `none` | vain generaattorissa; generoinnin virta ([RS 8.3](../roguescript/08-generointi.md#83-ytimet)) |
-| `smooth(floor: name, wall: name, area: area = tiles())` | `none` | vain generaattorissa; ei satunnaisuutta |
-| `rooms(count: range, width: range, height: range, area: area = tiles())` | `list area` | vain generaattorissa; generoinnin virta; ei kaiva |
-| `connect(floor: name, with: name = floor)` | `none` | vain generaattorissa; ei satunnaisuutta |
-| `place(p: name, area: area = tiles())` | `area` tai `none` | vain generaattorissa; generoinnin virta |
+| `scatter_tiles(t: name, share: percent, area: area = tiles())` | `none` | vain generoinnissa; generoinnin virta ([RS 8.3](../roguescript/08-generointi.md#83-ytimet)) |
+| `smooth(floor: name, wall: name, area: area = tiles())` | `none` | vain generoinnissa; ei satunnaisuutta |
+| `rooms(count: range, width: range, height: range, area: area = tiles())` | `list area` | vain generoinnissa; generoinnin virta; ei kaiva |
+| `connect(floor: name, with: name = floor)` | `none` | vain generoinnissa; ei satunnaisuutta |
+| `place(p: name, area: area = tiles())` | `area` tai `none` | vain generoinnissa; generoinnin virta |
 | `passable(for: name\|entity = none)` | `area` | kysely; ruudut, joihin liikkujan määrittely tai entiteetti voi astua: liikkumistapa, `through`-joukko ja tilejen esto; ilman `for`-argumenttia ruudut, joiden tile ei estä liikettä |
 | `reach(from: area, for: name\|entity = none)` | `area` | kysely; `passable`-ruudut, joihin pääsee alueesta askelin kahdeksaan suuntaan, kulmasääntö mukaan lukien (luku [6.5.3](06-ajo.md#653-ytimet)) |
 
-**Kentät** (kyselyjä paitsi `name_area`; `value_noise`, `sprinkle`, `river` ja `cells` vain generaattorissa, ja ne vaativat avaimen, [RS 8.4](../roguescript/08-generointi.md#84-kentät); algoritmit luvussa [6.5.3](06-ajo.md#653-ytimet))
+**Kentät** (kyselyjä paitsi `name_area`; `value_noise`, `sprinkle`, `river` ja `cells` vain generoinnissa, ja ne vaativat avaimen, [RS 8.4](../roguescript/08-generointi.md#84-kentät); algoritmit luvussa [6.5.3](06-ajo.md#653-ytimet))
 
 | Kutsu | Paluu | Huomiot |
 | --- | --- | --- |
@@ -204,8 +204,8 @@ Pakan `.count` on kenttä, ei kutsu. Esto ja maasto (kyselyjä): blocks(p: alue,
 | `quantile(f: field, a: area, p: percent)` | `percent` tai `none` | kentän arvo, jota alueen ruuduista osuus `p` ei ylitä; tyhjä alue `none` |
 | `downhill(from: pos, f: field, until: area = none)` | `area` | jyrkimmän laskun reitti järjestyksessä; päättyy kuoppaan tai `until`-alueeseen |
 | `bounds(a: area)` | `area` | rajaava suorakaide; tyhjä alue antaa tyhjän |
-| `cells(size: number, key: text)` | `list pos` | vain generaattorissa; yksi arvottu piste jokaista maailman `size` × `size` -solua kohden |
-| `name_area(a: area, n: name, exact: bool = false, text: text = none)` | `none` | muuttaa; vain generaattorissa; nimetty alue ([D 8.11](../dataformaatit/08-kartat-ja-prefabit.md#811-nimetyt-alueet-areas)) |
+| `cells(size: number, key: text)` | `list pos` | vain generoinnissa; yksi arvottu piste jokaista maailman `size` × `size` -solua kohden |
+| `name_area(a: area, n: name, exact: bool = false, text: text = none)` | `none` | muuttaa; vain generoinnissa; nimetty alue ([D 8.11](../dataformaatit/08-kartat-ja-prefabit.md#811-nimetyt-alueet-areas)) |
 
 **Korkeus** ([D 7.5](../dataformaatit/07-tilet-maastokerrokset-tilejoukot-ja-ominaisuudet.md#75-tilen-ominaisuudet-tiles))
 

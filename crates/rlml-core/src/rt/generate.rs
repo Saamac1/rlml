@@ -454,6 +454,27 @@ impl World<'_> {
         env: &mut Env,
         pos: Pos,
     ) -> RtResult<Option<Value>> {
+        // a generator's kernels run only while a map is generated, also in
+        // a `fn` the generator calls (M 9.3)
+        const GENERATING: [&str; 10] = [
+            "scatter_tiles",
+            "smooth",
+            "rooms",
+            "connect",
+            "place",
+            "value_noise",
+            "sprinkle",
+            "river",
+            "cells",
+            "name_area",
+        ];
+        if GENERATING.contains(&f) && self.generating.is_none() {
+            return Err(self.rt_err(
+                env,
+                pos,
+                format!("`{f}` runs only while a map is generated: in a generator or a `fn` it calls (M 9.3)"),
+            ));
+        }
         let a0 = args.first().map(|(_, v)| v.clone()).unwrap_or(Value::None);
         let map = env.map;
         let need_map = |w: &World, env: &Env| {

@@ -149,7 +149,7 @@ areas.labels paper
 
 **Tilen piirto: tiles.glyphs paper.** Paperiesitystavassa tilen ulkoasu on piirtotapa eikä merkki. Rivi on `- TILE [LAJI] [määreet] [decor]`, ja haku on sama kuin luvussa [9.2](#92-tilejen-ulkoasu-tilesglyphs): tarkin nimi, perusnimi ja `default`.
 
-- **Lajit merikartalla:** `water`, `grass`, `shrubs`, `conifer`, `deciduous`, `palm`, `mountain`, `hill`, `river`, `cliff`, `beach`, `building`, `ruins`, `skullcave`, `volcano`, `treasure` ja `kraken`. Biomien lajit ovat `marsh`, `reeds`, `snow`, `ice`, `fell`, `stones`, `lava` ja `ash` (vakiokirjasto, luku [10.3](../vakiokirjasto/10-generointi.md#103-biomit-ja-merikartta)).
+- **Lajit merikartalla:** `water`, `grass`, `shrubs`, `conifer`, `deciduous`, `palm`, `mountain`, `hill`, `river`, `cliff`, `beach`, `building`, `ruins`, `skullcave`, `volcano`, `treasure` ja `kraken`. Biomien lajit ovat `marsh`, `reeds`, `snow`, `ice`, `fell`, `stones`, `lava` ja `ash` (vakiokirjasto, luku [10.3](../vakiokirjasto/10-generointi.md#103-biomit-ja-maailma)).
 - **Lajit luolassa ja laivassa:** `solid` (seinä, kallio, runko), `floor` (kuljettava lattia), `void` (ulkopuoli: meri tai tyhjä), `door`, `stairs` ja `exit` (poistuminen kartalta).
 - **Määreet:** `rough` ja `straight` (seinän muoto), `thin` (ohut seinä, esimerkiksi kaide), `pattern planks|boards|gangplank|moss|runes` (lattian tai seinän kuvio), `symbol NIMI|KUVA …` (piirretty symboli tai kuva, alla), `anchor`, `scale` ja `density` (kuvan sijoitus, alla), `locked` (ovi) sekä `up` ja `down` (portaat).
 - **Symbolit:** `chest`, `key`, `gold`, `gem`, `goblet`, `amulet`, `ornament`, `pillar`, `barrel`, `cannon`, `mast`, `helm`, `crate`, `table`, `anchor`, `crew`, `torch`, `window`, `port`, `lantern`, `hatch` ja `ladder`.

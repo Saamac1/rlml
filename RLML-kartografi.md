@@ -259,6 +259,28 @@ Testit: testivektorit kuten generointisuunnitelman vaiheessa 4.
 
 ### 2. `lib/std/biomes.rlml` (RLML)
 
+**Tehty 5.12.2026** (käyttäjän päätökset 5.12.2026: biomit vakiokirjastoon, esimerkit erikseen, lisää biomeja, yksi iso maailmakartta 256×120).
+- **Moduuli** `lib/std/biomes.rlml`:
+  - Tilet estoineen ja korkeuksineen sekä ASCII- ja paperityyli.
+  - Ilmastofunktiot `HEIGHT`, `RELIEF`, `COLD`, `WET`, `SEA` ja `BIOME_OF`.
+  - Kuusi maalaria: `ISLANDS`, `TAIGA`, `ASHLANDS`, `DESERT`, `MARSH` ja `WOODLAND`. Aavikko sekä lehtimetsä ja niitty ovat uusia.
+  - `PAINT_WORLD`, `LAND_START`, `STD.WORLD` (256×120) ja kuusi yhden maaston generaattoria.
+  - Speksi on kirjoitettu toteutuksen mukaan (STD 10.3).
+- **Maalarit ovat `fn`-funktioita.** Moottori salli satunnaiset ytimet vain generaattorin rungossa, joten lataus sallii ne nyt myös funktiossa ja ajo tarkistaa, että generointi on käynnissä (M 9.3).
+- **Biomien osuudet maasta** siemenillä 3–8: lehtimetsä 23–33 %, taiga 15–32 %, rannikko 13–21 %, aavikko 10–15 %, suo 11–15 % ja tuhka 6–11 %. Merta on noin 60 % (`land: 40%`). Maailma syntyy release-käännöksellä noin 0,12 sekunnissa.
+- **Esimerkit:**
+  - `esimerkit/biomit` on nyt maailmakartta `EARTH`.
+  - `esimerkit/luolasto` saa pinnan: oma generaattori kutsuu `PAINT_WORLD`-funktiota ja lisää luolan suun. Ensimmäisen tason portaat ylös vievät sen viereen, ja syvemmillä tasoilla portaat ylös vievät edelliselle tasolle. Saapumisruudut ovat portaiden vieressä.
+- **Testit:**
+  - `tests/std_biomes.rs`: jokaisella biomilla on maata kolmella siemenellä, jokainen kartta saa aloitusruudun, ja sama siemen antaa saman maailman.
+  - `tests/examples_gen.rs`: portaat ylös ja alas, edestakainen matka pinnalle ja kävely maailmassa.
+  - Golden-transkriptit on päivitetty.
+- **Ei vielä:**
+  - Saumatesti 2×2 lehdellä, koska ajossa ei ole lehtien origoja. Lisäksi `HEIGHT` valitsee merenpinnan kartan kvantiilista (STD 14).
+  - Siirtymävyöhyke.
+  - Nimetyt alueet (`name_area`).
+  - Kartografin merikartan muut piirteet: talo, rauniot, kalloluola ja tulivuori.
+
 - **Sisältö:**
   - tilet, tilejoukot ja ascii-glyfit
   - paperityyli Kartografin nykyisille tyypeille ja uusille tyypeille (suo, lumi, laava …)

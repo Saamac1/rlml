@@ -1898,7 +1898,7 @@ fn golden_the_dungeon_example() {
 
 #[test]
 fn golden_the_biome_example() {
-    golden_of(example("biomit"), "biomit", "l l l k k l j s");
+    golden_of(example("biomit"), "biomit", "l k s");
 }
 
 #[test]

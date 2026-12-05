@@ -1,17 +1,14 @@
 # Biomit
 
-> Generoinnin toteutustesti (RLML-generointi.md, vaihe 7): kolme
-> maastoa kenttäytimillä. Suo, taiga ja tuhkaerämaa ovat generaattoreita,
-> joiden nupit ovat parametreja. Pelaaja aloittaa suon länsireunalta, ja
-> itäreunan portaat vievät seuraavaan maastoon: suolta taigaan, taigasta
-> tuhkaerämaahan ja sieltä takaisin suolle. Polku itään on aina olemassa,
-> koska generaattori hylkää maaston, jossa sitä ei ole. Polku on
-> kahdeksansuuntainen, joten sankari saa oikaista kulman yli
-> (`movement corners true`), muuten vinoaskeleen silta laavan tai veden yli
-> ei kantaisi.
+> Vakiokirjaston biomimoduulin (STD 10.3) esimerkki: yksi 256×120 ruudun
+> maailmakartta, jossa on saaristo ja meri, taiga, tuhkaerämaa, aavikko,
+> suo sekä lehtimetsä ja niitty. Biomit jatkuvat toisiinsa, koska ne
+> lukevat samoja ilmastokenttiä. Vesi, laava ja kalliot estävät kulun, ja
+> kukkulat ja vuoret ovat korkeita (`height`). Sankari saa oikaista kulman
+> yli (`movement corners true`).
 
 game BIOMIT
-- start MARSH_MAP
+- start EARTH
 - at START
 - keys GAME
 - layout MAIN
@@ -21,6 +18,7 @@ game BIOMIT
 - PLAYER HERO
 
 include lib/std.rlml
+include lib/std/biomes.rlml
 include maps/*
 include ui/*
 include style/*
@@ -32,36 +30,8 @@ settings
 - round 250ms
 
 tiles
-- WATER blocks move
-- DEEP blocks move
-- LAVA blocks move
-- LAVA.crust blocks none
-- STAIR.up
-- STAIR.down
-- GRASS
-- MOSS
-- REED
-- BIRCH
-- TRAIL
-- SNOW
-- ICE
-- FELL
-- STONES
-- FOREST
-- BASALT
-- ASH
-- OBSIDIAN
 - default blocks none lit
 
 entity HERO extends STD.DEFAULT.PLAYER
 - render GLYPH.HERO
 - movement corners true
-
-entity TO_TAIGA
-- EXIT to TAIGA_MAP step true
-
-entity TO_ASH
-- EXIT to ASH_MAP step true
-
-entity TO_MARSH
-- EXIT to MARSH_MAP step true

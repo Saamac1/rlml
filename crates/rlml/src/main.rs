@@ -161,7 +161,10 @@ run plays a new game without a screen: each key is one player's turn,
 and the map, HP and log are printed after it. Keys are the key names of
 the game's `keys` contexts, separated by spaces (`l l > j`).
 play plays a new game in the terminal: the game's keys, esc for its
-pause menu where it binds one, ctrl+c to leave at once. A runtime error
+pause menu where it binds one, ctrl+c to leave at once. Without --seed
+(or the game block's `seed`) a new game takes a seed of its own, which
+play prints, so --seed N plays the same game again; the other commands
+start from seed 1. A runtime error
 ends the game and is printed after the terminal is restored.
 --log-out writes the session's input log (M 4.4) to FILE; with play it
 is the last game's log, written also when a runtime error ends it.
@@ -236,7 +239,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut game = None;
     let mut lib = std::env::var_os("RLML_LIB").map(PathBuf::from);
-    let mut seed: u64 = 1;
+    let mut seed: Option<u64> = None;
     let mut keys = String::new();
     let mut log_out: Option<PathBuf> = None;
     let mut log_in: Option<PathBuf> = None;
@@ -288,7 +291,7 @@ fn main() -> ExitCode {
             }
             "--seed" if command != "check" && i + 1 < args.len() => {
                 match args[i + 1].parse() {
-                    Ok(n) => seed = n,
+                    Ok(n) => seed = Some(n),
                     Err(_) => {
                         eprintln!("--seed takes a number");
                         return ExitCode::from(2);
@@ -455,6 +458,9 @@ fn main() -> ExitCode {
         eprintln!("{USAGE}");
         return ExitCode::from(2);
     };
+    // a new game without `--seed` takes a seed of its own when played
+    // (M 5.1); the other commands are reproducible from 1
+    let seed = seed.unwrap_or_else(|| if command == "play" { random_seed() } else { 1 });
     let (root, main) = if game.is_dir() {
         let main = ["game.rlml", "game.rlml.md", "game.md"]
             .into_iter()
@@ -601,6 +607,11 @@ fn main() -> ExitCode {
                 overrides: layers.overrides,
             }) as rlml_tui::term::Reloader<'_>
         });
+        // the seed stays on the screen after the game, to play it again
+        eprintln!(
+            "seed {seed} (rlml play {} --seed {seed} plays it again)",
+            game.display()
+        );
         return match rlml_tui::term::play(
             &model,
             seed,
@@ -1121,4 +1132,15 @@ fn generate(
         );
     }
     Ok(out)
+}
+
+/// A seed for a new game: the clock and the process mixed (M 5.1).
+fn random_seed() -> u64 {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos() as u64)
+        .unwrap_or(0);
+    let mut s = nanos ^ ((std::process::id() as u64) << 32);
+    // a seed fits a page's 32 bits too, so the same game plays in both
+    rlml_core::rt::rng::splitmix64(&mut s) >> 32
 }

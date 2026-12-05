@@ -1510,7 +1510,9 @@ impl Body<'_> {
         let context = fitting[0].context;
         let allowed = match context {
             sigs::Context::Anywhere => true,
-            sigs::Context::Generator => self.ctx == Ctx::Generator,
+            // a generator's kernels also run in a `fn` it calls, a painter
+            // (M 9.3, STD 10.3); the run checks that a generation is on
+            sigs::Context::Generator => matches!(self.ctx, Ctx::Generator | Ctx::Function),
             sigs::Context::Coroutine => matches!(self.ctx, Ctx::Scene | Ctx::Timeline),
             sigs::Context::QueryOrPresent => self.ctx.pure(),
         };
@@ -1518,7 +1520,7 @@ impl Body<'_> {
             let where_ = match context {
                 sigs::Context::Coroutine => "a coroutine scene or a timeline",
                 sigs::Context::QueryOrPresent => "a `query` or `present fn`",
-                _ => "a generator",
+                _ => "a generator or a `fn` it calls",
             };
             self.error(pos, format!("`{w}` is allowed only in {where_} (M 9.3)"));
         }

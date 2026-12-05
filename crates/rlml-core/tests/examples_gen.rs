@@ -1,7 +1,7 @@
 //! The generation examples played through (RLML-generointi.md step 7):
-//! `esimerkit/luolasto` goes down its stairs to a new level, and
-//! `esimerkit/biomit` walks east through the marsh, the taiga and the
-//! ash lands back to the marsh. The player walks by the engine's routes.
+//! `esimerkit/luolasto` goes down its stairs to a new level, up again and
+//! out to the surface and back, and `esimerkit/biomit` walks on the
+//! standard library's world. The player walks by the engine's routes.
 
 use std::path::Path;
 
@@ -120,18 +120,50 @@ fn the_dungeons_stairs_lead_to_a_new_deeper_level() {
     let m = model("luolasto");
     let mut r = start(&m, 7);
     assert_eq!(depth(&r), 1);
-    assert_eq!(here(&r), label(&r, "DUNGEON", "START"));
+    assert_eq!(here(&r), label(&r, "DUNGEON", "ARRIVE"));
     let first = tiles(&r, "DUNGEON");
     let down = label(&r, "DUNGEON", "DOWN");
     walk(&mut r, down, 200);
     assert_eq!(depth(&r), 2, "the stairs went one level down");
     assert_ne!(tiles(&r, "DUNGEON"), first, "a new level in the same map");
-    assert_eq!(here(&r), label(&r, "DUNGEON", "START"));
+    assert_eq!(
+        here(&r),
+        label(&r, "DUNGEON", "ARRIVE"),
+        "beside the stairs up"
+    );
+    // up again: the first level as it was, beside its stairs down
+    let second = tiles(&r, "DUNGEON");
+    let up = label(&r, "DUNGEON", "START");
+    walk(&mut r, up, 200);
+    assert_eq!(depth(&r), 1);
+    assert_eq!(
+        tiles(&r, "DUNGEON"),
+        first,
+        "the keyed seed: the same level"
+    );
+    assert_eq!(here(&r), label(&r, "DUNGEON", "RETURN"));
     // the keyed seed: depth 2 is the same level in another game too
     let mut other = start(&m, 7);
     let down = label(&other, "DUNGEON", "DOWN");
     walk(&mut other, down, 200);
-    assert_eq!(tiles(&other, "DUNGEON"), tiles(&r, "DUNGEON"));
+    assert_eq!(tiles(&other, "DUNGEON"), second);
+}
+
+#[test]
+fn the_first_levels_stairs_lead_up_to_the_surface_and_back() {
+    let m = model("luolasto");
+    let mut r = start(&m, 7);
+    let up = label(&r, "DUNGEON", "START");
+    walk(&mut r, up, 200);
+    let s = &r.w.s;
+    assert_eq!(s.maps[here(&r).map].name, "SURFACE");
+    assert_eq!(here(&r), label(&r, "SURFACE", "CAVE_EXIT"));
+    assert_eq!(depth(&r), 1);
+    let cave = label(&r, "SURFACE", "CAVE");
+    walk(&mut r, cave, 10);
+    assert_eq!(r.w.s.maps[here(&r).map].name, "DUNGEON");
+    assert_eq!(here(&r), label(&r, "DUNGEON", "ARRIVE"));
+    assert_eq!(depth(&r), 1);
 }
 
 #[test]
@@ -157,18 +189,21 @@ fn a_vault_with_gold_from_depth_three() {
 }
 
 #[test]
-fn the_terrains_lead_east_round_to_the_marsh() {
+fn the_world_is_walked_on() {
     let m = model("biomit");
     let mut r = start(&m, 7);
-    let mut seen = vec![];
-    for map in ["MARSH_MAP", "TAIGA_MAP", "ASH_MAP"] {
-        assert_eq!(r.w.s.maps[here(&r).map].name, map);
-        assert_eq!(here(&r), label(&r, map, "START"));
-        seen.push(tiles(&r, map));
-        let exit = label(&r, map, "ONWARD");
-        walk(&mut r, exit, 300);
-    }
-    // back on the marsh, which is kept as it was
-    assert_eq!(r.w.s.maps[here(&r).map].name, "MARSH_MAP");
-    assert_eq!(tiles(&r, "MARSH_MAP"), seen[0]);
+    let s = &r.w.s;
+    let at = here(&r);
+    assert_eq!(s.maps[at.map].name, "EARTH");
+    assert_eq!((s.maps[at.map].width, s.maps[at.map].height), (256, 120));
+    assert_eq!(at, label(&r, "EARTH", "START"));
+    // a cell eight steps away that the hero can reach, and there
+    let me = s.player.unwrap();
+    let goal = (0..120)
+        .flat_map(|y| (0..256).map(move |x| Pos { map: at.map, x, y }))
+        .filter(|p| p.distance(at) == 8)
+        .find(|p| r.w.route(at, &[*p], Some(me)).len() == 8)
+        .expect("a cell eight steps away");
+    walk(&mut r, goal, 20);
+    assert_eq!(here(&r), goal);
 }

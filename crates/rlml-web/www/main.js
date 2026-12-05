@@ -4,13 +4,20 @@
 // `ctrl+q`, `click`), the pointer's cell, the window's size in cells and
 // the pads' raw events, which only the page can read.
 //
-// URL parameters: `seed=N` (default 1, as `rlml run`), `stats` shows the
-// times of draw and the steps in the corner.
+// URL parameters: `seed=N`, `stats` shows the times of draw and the steps
+// in the corner. Without a seed the page takes a new one (M 5.1) and writes
+// it in the address, so a reload or a shared link plays the same game.
 
 import init, { key_binding, mouse_binding, wheel_binding, Pads } from './pkg/rlml_web.js';
 
 const params = new URLSearchParams(location.search);
-const seed = Number(params.get('seed') ?? 1) >>> 0;
+const seed = params.has('seed')
+  ? Number(params.get('seed')) >>> 0
+  : crypto.getRandomValues(new Uint32Array(1))[0];
+if (!params.has('seed')) {
+  params.set('seed', String(seed));
+  history.replaceState(null, '', `${location.pathname}?${params}${location.hash}`);
+}
 const message = document.getElementById('message');
 const statsBox = document.getElementById('stats');
 const canvas = document.getElementById('screen');

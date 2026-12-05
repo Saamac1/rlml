@@ -10,7 +10,12 @@
 - **`SOLO`-haara** toistuu neljässä viestikäsittelijässä. Valitsisiko moottori sinä-muodon avaimen itse?
 - **`SWITCH`** pysyy STD:ssä, koska verbivalikko, hinta ja korvattavuus kuuluvat komennolle.
 - **`AMMO`** korvaa pinot, joita moottorilla ei ole kartalla. Tarvitaanko kartan pinoja?
-- **Generointi:** `SMOOTH` ja `CONNECT` saisivat moottorilta kyselyt `count_near` ja `regions`.
+- **Generointi:** `SMOOTH` ja `CONNECT` saisivat moottorilta kyselyt `count_near` ja `regions`. Ratkaistu 4.12.2026: ne ovat moottorin ytimiä (luku [10.2](10-generointi.md#102-ytimien-entinen-koodi)).
+
+**Biomit 5.12.2026.**
+
+- **Saumat lehti kerrallaan.** `HEIGHT` valitsee merenpinnan kartan kvantiilista (`land`), joten lehti kerrallaan generoidun atlaksen lehdet saisivat eri merenpinnan, eivätkä ne jatkuisi toisiinsa (luku [10.3](10-generointi.md#103-biomit-ja-maailma)). Ratkaisuksi käy kiinteä merenpinta ja kohinan siirto `land`-nupista ilman kvantiilia. Asia tulee ajankohtaiseksi, kun atlas antaa lehdille origot (moottoridokumentti, luku [6.5.2](../moottori/06-ajo.md#652-kentät)).
+- **Siirtymävyöhyke.** Biomirajalla maasto vaihtuu kerralla, vain kohinan rosoisuus pehmentää rajaa. Harvennettu kasvillisuus kahden ruudun vyöhykkeellä (`sprinkle`) tehdään, jos raja näyttää kovalta.
 
 **Ajon ensimmäinen versio 31.10.2026.**
 

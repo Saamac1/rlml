@@ -9,10 +9,14 @@
 > Generaattori hylkää tason, jonka portaat alas eivät ole saavutettavissa,
 > ja valitsee kolmesta kelvollisesta pisimmän matkan portaiden välillä.
 > Siemen on avaimellinen (`seed key`), joten sama syvyys on aina sama taso.
+>
+> Ensimmäisen tason portaat ylös vievät pinnalle: vakiokirjaston
+> biomimaailmaan (STD 10.3), jossa luolan suu vie takaisin alas.
+> Syvemmillä tasoilla portaat ylös vievät edelliselle tasolle.
 
 game LUOLASTO
 - start DUNGEON
-- at START
+- at ARRIVE
 - keys GAME
 - layout MAIN
 - layout PHONE when portrait and width < 70
@@ -22,6 +26,7 @@ game LUOLASTO
 - DEPTH
 
 include lib/std.rlml
+include lib/std/biomes.rlml
 include maps/*
 include ui/*
 include style/*
@@ -40,6 +45,7 @@ tiles
 
 entity HERO extends STD.DEFAULT.PLAYER
 - render GLYPH.HERO
+- movement corners true
 
 entity RAT
 - HP now 3
@@ -55,10 +61,22 @@ entity GOLD
 - render GLYPH.GOLD
 
 entity STAIRS_DOWN
-- EXIT to DUNGEON step true
+- EXIT to DUNGEON at ARRIVE step true
 - DESCENT
+
+entity STAIRS_UP
+- EXIT to DUNGEON at RETURN step true
+- ASCENT
+
+entity TO_SURFACE
+- EXIT to SURFACE at CAVE_EXIT step true
+
+entity TO_CAVE
+- EXIT to DUNGEON at ARRIVE step true
 
 component DEPTH
 - now number default 1
 
 component DESCENT
+
+component ASCENT

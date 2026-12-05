@@ -4,9 +4,6 @@ language fi
 > lib/std/text/fi.rlml.
 
 HERO.NAME sinä
-TO_TAIGA.NAME polku taigaan
-TO_ASH.NAME polku tuhkaerämaahan
-TO_MARSH.NAME polku suolle
 PAUSE.TITLE Tauko
 PAUSE.RESUME Jatka
 PAUSE.SAVE Tallenna
