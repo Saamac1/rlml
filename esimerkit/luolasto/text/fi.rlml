@@ -1,0 +1,23 @@
+language fi
+
+> Pelin omat tekstit. Vakiokirjaston viestit tulevat tiedostosta
+> lib/std/text/fi.rlml.
+
+HERO.NAME sinä
+RAT.NAME rotta
+RAT.DESC Iso harmaa rotta. Se on nälkäinen.
+GOLD.NAME kultaa
+GOLD.DESC Kasa vanhoja kolikoita.
+STAIRS_DOWN.NAME portaat alas
+STAIRS_DOWN.DESC Portaat vievät syvemmälle.
+PAUSE.TITLE Tauko
+PAUSE.RESUME Jatka
+PAUSE.SAVE Tallenna
+PAUSE.QUIT Lopeta
+
+PAD.NORTH ↑
+PAD.SOUTH ↓
+PAD.WEST ←
+PAD.EAST →
+PAD.WAIT odota
+PAD.MENU valikko

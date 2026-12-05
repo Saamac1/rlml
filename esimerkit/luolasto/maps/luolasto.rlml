@@ -1,0 +1,49 @@
+# Taso
+
+> Generaattori `ROGUE_LEVEL` tekee tason syvyydestä `game.DEPTH.now`.
+> Avaimellinen siemen tekee samasta syvyydestä aina saman tason, ja
+> `best 3` valitsee kolmesta hyväksytystä yrityksestä sen, jossa portaiden
+> välinen matka on pisin (`prefer`). Portaat alas ovat viimeisessä
+> huoneessa, ja `require` varmistaa, että niihin pääsee.
+
+prefab VAULT
+
+```
+#####
+#.$.#
+#####
+```
+
+legend:
+- # WALL
+- . FLOOR
+- $ FLOOR with GOLD
+
+```roguescript
+map DUNGEON transient generate ROGUE_LEVEL()
+
+generator ROGUE_LEVEL() size 60x22 attempts 30 best 3 seed key(game.DEPTH.now):
+    depth = game.DEPTH.now
+    map.DEPTH = depth
+    carve(tiles(), WALL)
+    halls = rooms(count: 5..8, width: 4..10, height: 3..6, area: rect(pos(1, 1), 58, 20))
+    require halls.count >= 4
+    for hall in halls:
+        carve(hall, FLOOR)
+    if depth >= 3:
+        map.VAULT = place(VAULT, area: at(WALL) - edge(north) - edge(south) - edge(west) - edge(east))
+    connect(floor: FLOOR)
+    up = halls[0].choose()
+    tile(up, STAIR.up, label: START)
+    down = halls[halls.count - 1].choose()
+    tile(down, STAIR.down, label: DOWN)
+    spawn(STAIRS_DOWN, at: down)
+    require STD.REACHABLE(label(START), label(DOWN), mover: HERO)
+    prefer STD.PATH_LENGTH(label(START), label(DOWN))
+    scatter(RAT, count: depth..depth + 2, in: at(FLOOR) - near(label(START), 6))
+
+// the stairs down lead one level deeper: the depth grows before the
+// standard library's step onto the exit travels (`after enter`)
+on enter(who, p, prev) as DEEPER when seat_of(who) != none and (entities(in: p) where it has DESCENT).count > 0:
+    game.DEPTH.now += 1
+```

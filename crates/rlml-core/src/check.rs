@@ -920,6 +920,9 @@ impl Checker<'_> {
                 Err(_) if drawn.is_some() => Err(format!(
                     "map `{map}` has no label `{w}`, and no tile or tileset has that name"
                 )),
+                // a generated map's labels are the generator's (RS 8.1): the
+                // start search finds them, or fails, when the map is made
+                Err(_) if c.m.defs.get(map).is_some_and(|d| d.block().is_none()) => Ok(()),
                 Err(e) => Err(e),
             }
         };

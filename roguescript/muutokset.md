@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Korjaus 5.12.2026 (nimiö):** luvun [8.4](08-generointi.md#84-kentät) suoesimerkin nimiö `EXIT` oli vakiokirjaston komponentin nimi, joten `tile(…, label: EXIT)` ei nimennyt ruutua. Nimiö on nyt `GOAL`. Nimiötä tekevän kutsun (`tile`, `tag`, `name_area`) nimiö, joka on myös yleinen nimi, on nyt latausvirhe, kuten piirretyn kartan nimiö (dataformaatit, luku [8.5](../dataformaatit/08-kartat-ja-prefabit.md#85-nimiöt-ryhmät-ja-johtimet)).
+
 **Muutokset 4.12.2026 (korkeus):** generaattori maalaa korkeuden karttaan tilen indeksinä tai ruudun omana korkeutena (`set_height`), ja peli lukee sen kyselyillä `height` ja `heights` (luku [8.4](08-generointi.md#84-kentät)).
 
 **Muutokset 3.12.2026 (muodot ja nimet):** generaattorin apufunktiot saarten, korkeuksien, jokien ja nimettyjen alueiden tekemiseen (luku [8.4](08-generointi.md#84-kentät)).

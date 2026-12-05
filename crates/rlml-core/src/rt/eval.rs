@@ -3501,6 +3501,19 @@ impl World<'_> {
             self.s.maps[c.map].set_tile(layer, c.x, c.y, tile.clone());
         }
         // `label:` names the cell, an arrival for `travel` (RS 8.1)
+        match self.arg(args, usize::MAX, "label") {
+            None | Some(Value::Name(_)) => {}
+            Some(v) => {
+                return Err(self.rt_err(
+                    env,
+                    pos,
+                    format!(
+                        "`label:` takes a label, and this name is a {} already; a label is not a general name (D 2.1, D 8.5)",
+                        v.type_name()
+                    ),
+                ));
+            }
+        }
         if let Some(Value::Name(l)) = self.arg(args, usize::MAX, "label") {
             let l = l.clone();
             for c in &cells {

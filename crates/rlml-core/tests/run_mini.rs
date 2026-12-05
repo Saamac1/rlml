@@ -1882,6 +1882,25 @@ fn the_group_example() {
     assert_eq!(r.awaiting(), Some(2));
 }
 
+/// A generation example (RLML-generointi.md step 7) with the standard
+/// library.
+fn example(name: &str) -> MemFiles {
+    let mut f = files(&[]);
+    let game = repo().join("esimerkit").join(name);
+    read_tree(&game, &game, &mut f.game);
+    f
+}
+
+#[test]
+fn golden_the_dungeon_example() {
+    golden_of(example("luolasto"), "luolasto", "h h k k l l l j s s");
+}
+
+#[test]
+fn golden_the_biome_example() {
+    golden_of(example("biomit"), "biomit", "l l l k k l j s");
+}
+
 #[test]
 fn golden_the_group_example() {
     golden_of(ryhma(), "ryhma", "l d tab l . q . q");

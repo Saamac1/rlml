@@ -37,8 +37,8 @@ generator MARSH(wet: percent = 55%, trees: percent = 40%, reeds: percent = 50%) 
     carve(trail and (water or moss or reedbed), BOARD)
     carve(trail - water - moss - reedbed, TRAIL)
     tile(start, STAIR.up, label: START)
-    tile(exit, STAIR.down, label: EXIT)
-    require STD.REACHABLE(label(START), label(EXIT), mover: WALKER)
+    tile(exit, STAIR.down, label: GOAL)
+    require STD.REACHABLE(label(START), label(GOAL), mover: WALKER)
     require STD.TILE_SHARE(at(WATER) or at(DEEP), min: 8%, max: 45%)
 ```
 
@@ -361,6 +361,42 @@ Käyttäjän päätös 4.12.2026: korkeutta tarvitaan visualisointiin, liikkeen 
 - **`KEHITYSTYOKALUT.md`** saa luvun generaattoreista. Syntetisaattorinäkymä webissä jätetään myöhemmäksi (ks. Avoimet kysymykset).
 
 ### 7. Toteutustesti
+
+**Tehty 5.12.2026.**
+- **`esimerkit/luolasto`:**
+  - `transient`-kartta `DUNGEON`, jonka generaattori `ROGUE_LEVEL` lukee syvyyden `game.DEPTH.now`-kentästä (`seed key`, `attempts 30 best 3`).
+  - Tason osat: `rooms`, `connect`, `place(VAULT)` syvyydestä 3 ja `scatter(RAT, count: depth..depth + 2)`.
+  - Ehdot `require halls.count >= 4` ja `require STD.REACHABLE` sekä `prefer STD.PATH_LENGTH`.
+  - Portaiden alas `on enter` -käsittelijä kasvattaa syvyyttä ennen STD:n `after enter` -uloskäyntiä, joten `travel` generoi jo uuden syvyyden tason.
+  - Pohja (käyttöliittymä, tyyli ja tekstit) on minipelistä.
+- **`esimerkit/biomit`:**
+  - Generaattorit `MARSH` (RS 8.4), `TAIGA` ja `ASHLANDS` nuppeineen.
+  - Polku itään lasketaan ennen maalausta (`path(…, cost:, avoid:)`). Suon yli polku kulkee laudoilla (`TRAIL.boards`) ja laavan yli kuorena (`LAVA.crust`).
+  - Itäreunan portaat vievät kehänä takaisin suolle.
+  - Sankarilla on `movement corners true`, koska kahdeksansuuntaisen polun vinoaskel veden tai laavan yli ei muuten kanna.
+- **Testit:**
+  - Golden-transkriptit `tests/golden/luolasto.txt` ja `biomit.txt` (`run_mini.rs`), joissa tallennus ja lataus jokaisella vuorolla ja syötelokin toisto.
+  - Läpipeluu reitinhaulla `tests/examples_gen.rs`: portaat alas tekevät uuden, syvemmän tason, ja sama syvyys on toisessa pelissä sama taso. Holvi ja kulta ilmestyvät syvyydestä 3, ja rottia on syvyys–syvyys+2. Maastot kiertävät suolta taigan ja tuhkan kautta takaisin, ja suo säilyy.
+- **`rlml gen --samples 200`** (release, siemenet 1–200):
+
+| Kartta | Yrityksiä karttaa kohden (enintään) | Hylkäykset | Valinta | Aika |
+| --- | --- | --- | --- | --- |
+| `DUNGEON` | 3,0 (3), `best 3` | ei yhtään | 200 hyväksytty, pisteet 11–67, mediaani 41 | 1,0 s |
+| `MARSH_MAP` | 1,4 (5) | `REACHABLE` 1,1 %, `TILE_SHARE` 25,4 % | 200 hyväksytty | 1,7 s |
+| `TAIGA_MAP` | 1,0 (3) | `REACHABLE` 3,4 % | 200 hyväksytty | 1,0 s |
+| `ASH_MAP` | 1,0 (1) | ei yhtään | 200 hyväksytty | 4,6 s |
+
+  Ennen kulmasääntöä tuhkaerämaa hylkäsi 98 % ja suo 21 % yrityksistä `REACHABLE`-ehdolla (vinoaskel laavan tai veden yli).
+- **Selain:**
+  - Wasm-moduuli käännettiin Nodelle (`wasm-bindgen --target nodejs`).
+  - `WebGame` ja natiivi `Game` piirsivät molemmista esimerkeistä siemenellä 7 bitilleen samat solut: aloituskartan generoinnin, kaksi askelta ja yhden askeleen.
+  - Natiivi puoli on testi `the_generation_examples_draw` (`crates/rlml-web/tests/web.rs`), joka kirjoittaa solut, kun `RLML_WEB_DRAW_OUT` on annettu.
+  - Pages julkaisee luolaston osoitteeseen `/luolasto/`.
+- **Löydetyt viat:**
+  - Nimiö, joka on myös yleinen nimi (`label: EXIT`, STD:n komponentti), jäi asettamatta mitään ilmoittamatta. Se on nyt latausvirhe ja käyttöhetken virhe. RS 8.4:n esimerkissä nimiö on nyt `GOAL`.
+  - Aloitushaku (`at START`) ei hyväksynyt generoidun kartan nimiötä.
+  - `passable` ja `reach` eivät lukeneet perittyä `movement`-riviä (`extends`).
+- **Ei tehty:** web-vertailu ei ole CI:ssä, koska Check- ja Pages-työnkuluissa ei ole Nodea. Se on yllä kuvattu kertaluonteinen tarkistus.
 
 - `esimerkit/luolasto`: Rogue-tyyppinen `transient`-luolasto. Generaattori lukee syvyyden `game`-tilasta ja käyttää funktioita `rooms`, `connect`, `place` (prefab-holvi syvyydestä 3) ja `scatter` (hirviöt). Ehtoina ovat `require STD.REACHABLE` ja `prefer STD.PATH_LENGTH`.
 - `esimerkit/biomit`: demon kolme patchia (suo, taiga ja tuhkaerämaa) generaattoreina. Pelaaja kulkee niiden läpi portaista.

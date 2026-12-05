@@ -97,7 +97,7 @@ generator MARSH(wet: percent = 55%, trees: percent = 40%) size 64x30:
     carve(trail and water, BOARD)
     carve(trail - water, TRAIL)
     tile(start, STAIR.up, label: START)
-    tile(exit, STAIR.down, label: EXIT)
+    tile(exit, STAIR.down, label: GOAL)
     map.WET = wetness.above(50%)
     map.RELIEF = relief.below(40%)
     map.WATER = water

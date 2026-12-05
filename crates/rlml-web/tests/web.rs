@@ -443,3 +443,45 @@ fn the_scene_example_plays_in_the_workers_loop() {
     }
     assert_ne!(soldier(&g), start, "PATROL, a background scene");
 }
+
+/// The generation examples draw in the native worker loop
+/// (RLML-generointi.md step 7). With `RLML_WEB_DRAW_OUT=DIR` the cells go
+/// to `DIR/NAME.json`, to compare with the wasm module's in Node.
+#[test]
+fn the_generation_examples_draw() {
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    for name in ["luolasto", "biomit"] {
+        let (mut g, mut e) = (vec![], vec![]);
+        let dir = repo.join("esimerkit").join(name);
+        read_tree(&dir, &dir, &mut g);
+        read_tree(&repo, &repo.join("lib"), &mut e);
+        let f = rlml_web::bundle::files(g, e);
+        let m = Box::leak(Box::new(rlml_web::bundle::load(&f, "game.rlml").unwrap()));
+        let mut game = Game::new(m, 7, (80, 30)).unwrap();
+        let mut frames = vec![game.draw()];
+        for k in ["l", "l", "j"] {
+            game.push(Event::Key(parse_binding(k).unwrap()));
+            game.input(Duration::from_millis(10)).unwrap();
+            frames.push(game.draw());
+        }
+        assert_eq!(frames[0][2], 1, "{name}: the first frame is whole");
+        assert!(frames[0].len() > 80 * 20, "{name}: the map shows");
+        if let Some(out) = std::env::var_os("RLML_WEB_DRAW_OUT") {
+            let text = format!(
+                "[{}]",
+                frames
+                    .iter()
+                    .map(|f| format!(
+                        "[{}]",
+                        f.iter()
+                            .map(|c| c.to_string())
+                            .collect::<Vec<_>>()
+                            .join(",")
+                    ))
+                    .collect::<Vec<_>>()
+                    .join(",")
+            );
+            std::fs::write(Path::new(&out).join(format!("{name}.json")), text).unwrap();
+        }
+    }
+}

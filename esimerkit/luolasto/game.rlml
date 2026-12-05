@@ -1,0 +1,64 @@
+# Luolasto
+
+> Generoinnin toteutustesti (RLML-generointi.md, vaihe 7): Rogue-tyyppinen
+> luolasto. Taso on yksi `transient`-kartta, jonka generaattori lukee
+> syvyyden `game`-tilasta. Portaat alas kasvattavat syvyyttä ja vievät
+> samaan karttaan, joka generoidaan uudelleen. Huoneet ja käytävät tulevat
+> moottorin ytimistä (`rooms`, `connect`), aarreholvi painetaan prefabina
+> syvyydestä 3 alkaen (`place`), ja rotat sirotellaan (`scatter`).
+> Generaattori hylkää tason, jonka portaat alas eivät ole saavutettavissa,
+> ja valitsee kolmesta kelvollisesta pisimmän matkan portaiden välillä.
+> Siemen on avaimellinen (`seed key`), joten sama syvyys on aina sama taso.
+
+game LUOLASTO
+- start DUNGEON
+- at START
+- keys GAME
+- layout MAIN
+- layout PHONE when portrait and width < 70
+- walk STD.MOVE
+- walk_avoid STD.EXIT_CELL
+- PLAYER HERO
+- DEPTH
+
+include lib/std.rlml
+include maps/*
+include ui/*
+include style/*
+include text/*
+
+settings
+- style ascii
+- language fi
+- round 250ms
+
+tiles
+- WALL blocks move sight sound
+- STAIR.up
+- STAIR.down
+- default blocks none lit
+
+entity HERO extends STD.DEFAULT.PLAYER
+- render GLYPH.HERO
+
+entity RAT
+- HP now 3
+- MELEE 1d2
+- blocks move
+- ALIGNMENT -100
+- sight radius 6
+- hearing
+- ai behavior HUNTER
+- render GLYPH.RAT
+
+entity GOLD
+- render GLYPH.GOLD
+
+entity STAIRS_DOWN
+- EXIT to DUNGEON step true
+- DESCENT
+
+component DEPTH
+- now number default 1
+
+component DESCENT

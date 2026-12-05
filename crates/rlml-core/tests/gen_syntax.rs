@@ -63,7 +63,7 @@ generator MARSH(wet: percent = 55%, rivers: number in 0..3 = 1) size 64x30 attem
     start = edge(west).choose()
     exit = edge(east).choose()
     tile(start, FLOOR, label: START)
-    tile(exit, FLOOR, label: EXIT)
+    tile(exit, FLOOR, label: GOAL)
     require (path(start, exit, cost: field_of(water, 40%)) and water).count < 10
     prefer path(start, exit).count
 ```

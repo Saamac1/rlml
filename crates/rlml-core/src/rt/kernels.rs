@@ -300,10 +300,29 @@ impl World<'_> {
             }
             Some(Value::Name(n)) => {
                 let mut out = Mover::default();
-                let Some(b) = self.m.defs.get(&n).and_then(|d| d.block()) else {
-                    return out;
-                };
-                for item in b.items.iter().filter(|i| i.key() == "movement") {
+                // the definition and those it extends, the base first
+                let mut chain = vec![];
+                let mut name = Some(n);
+                while let Some(b) = name
+                    .as_ref()
+                    .and_then(|n| self.m.defs.get(n))
+                    .and_then(|d| d.block())
+                    .filter(|_| chain.len() < 16)
+                {
+                    name = b.arg_after("extends").and_then(|base| {
+                        self.m
+                            .resolve(b.namespace.as_deref(), base)
+                            .ok()
+                            .map(|d| d.full.clone())
+                    });
+                    chain.push(b);
+                }
+                for item in chain
+                    .iter()
+                    .rev()
+                    .flat_map(|b| b.items.iter())
+                    .filter(|i| i.key() == "movement")
+                {
                     let w: Vec<&str> = item.tokens.iter().map(|t| t.text.as_str()).collect();
                     let ns = item.namespace.as_deref();
                     for i in 1..w.len() {

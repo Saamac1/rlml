@@ -1325,6 +1325,19 @@ impl Body<'_> {
                 }
                 let mut tys = Vec::new();
                 for a in args {
+                    // a label the call makes must not be a general name (D 2.1, D 8.5)
+                    if ["tile", "tag", "name_area"].contains(&w.as_str())
+                        && self.is_label_arg(&w, a, args)
+                        && let ExprKind::Name { name, .. } = &a.value.kind
+                        && let Ok(d) = self.m.resolve(self.ns(), name)
+                    {
+                        let msg = format!(
+                            "`{name}` is a {} ({}); a label is not a general name (D 2.1, D 8.5)",
+                            d.kind,
+                            d.place()
+                        );
+                        self.error(a.value.pos, msg);
+                    }
                     let t = if self.is_label_arg(&w, a, args) {
                         Ty::Unknown
                     } else {

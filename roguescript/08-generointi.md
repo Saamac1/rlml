@@ -112,8 +112,8 @@ generator MARSH(wet: percent = 55%, trees: percent = 40%) size 64x30:
     carve(trail and water, BOARD)
     carve(trail - water, TRAIL)
     tile(start, STAIR.up, label: START)
-    tile(exit, STAIR.down, label: EXIT)
-    require STD.REACHABLE(label(START), label(EXIT), mover: WALKER)
+    tile(exit, STAIR.down, label: GOAL)
+    require STD.REACHABLE(label(START), label(GOAL), mover: WALKER)
     require STD.TILE_SHARE(at(WATER) or at(DEEP), min: 8%, max: 45%)
 ```
 
