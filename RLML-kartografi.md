@@ -345,6 +345,31 @@ Vaiheella on kaksi osaa. Osa 3a ei riipu generoinnista, joten sen voi tehdä het
 
 ### 4. Kartografi: generointi wasmilla (Kartografi)
 
+**Tehty 5.12.2026** (Kartografin haara `vaihe-4`).
+- **Wasm:** `tools/build-rlml.js RLML_REPO` kääntää `rlml-web`in (`wasm-bindgen --target web`) hakemistoon `vendor/rlml/pkg/` ja kirjoittaa STD:n tiedostot tiedostoon `vendor/rlml/lib.json`. `tools/build-sw.js` lisää ne välimuistiin, joten generointi toimii ilman verkkoa.
+- **`src/rlmlwasm.js`:**
+  - Lataa moduulin selaimessa `import()`-kutsulla. Testit antavat sen Nodessa (`initSync`).
+  - Pienin peli ottaa mukaan STD:n ja biomit.
+  - Funktiot `generators`, `generate`, `knob` (nupin päät oletuksesta, välistä tai prosentista) ja `toDoc`. `toDoc` poistaa nimistä `STD.`-etuliitteen, jotta sisäänrakennettu paperityyli tunnistaa lajit, ja tuo korkeudet ja skoopin.
+- **Uusi kartta → Sisältö: RLML-generaattori:**
+  - Generaattorilista ja nupit liukusäätiminä. Koko tulee generaattorista.
+  - Nupin, siemenen tai skoopin muutos generoi valitun kartan uudelleen. Ensimmäinen säätö menee Palauta edellinen -pinoon.
+  - Tietorivillä ovat yritykset, hylkäykset ja aika.
+  - Skooppi (”Näytä kartalla”) näyttää generaattorin paikallisen kentän harmaan sävyinä tai alueen punaisena.
+- **Atlas:** `STD.WORLD` jaetaan lehdiksi nykyisellä lehtijaolla. Testi jakaa maailman 4×4 lehdeksi, ja kraken siirtyy lehdelleen.
+- **Korkeuskäyrät:**
+  - Tulostus → Mukaan → Korkeuskäyrät, oletuksena pois, muistetaan (`kg.contours`).
+  - Marching squares jokaiselle kokonaiselle tasolle, joka viides taso paksumpana, rannan päällä ja symbolien alla.
+  - Korkeudet tulevat generoinnista tai muuten lajista: kukkula 2, vuori 5, tunturi 3.
+  - Tulostus ja vienti piirtävät käyrät vain, kun valinta on päällä.
+- **`rlml.js`:** `at:`-rivin osat (`height`, `with`, `as`) missä järjestyksessä tahansa, ja legendin `height`.
+- **Testit:**
+  - `tests/rlmlwasm.test.js`, 8 testiä: generaattorit ja nupit, kartta ja korkeudet, siemen ja nuppi, maailma, korkeuskäyrät kahdesta lähteestä, skooppi ja atlas.
+  - UI-testi palvelee sovelluksen omalla http-palvelimellaan. Ajettu headless Firefoxilla: nuppi generoi uudelleen, korkeuskäyrät ovat oletuksena pois ja tulevat valinnalla, ja skooppi piirtyy.
+- **Poikkeamat:**
+  - JS-generaattorit (`generate`, `generateCave`) jäävät rinnalle, koska STD:n saaristossa ei vielä ole nimiä, kyliä, raunioita eikä kalloluolaa, eikä STD:ssä ole luolageneraattoria.
+  - Rinnevarjostusta ei tehty. Korkeuskäyrät riittävät käyttäjän pyyntöön.
+  - Generaattorit ovat vakiokirjaston. Projektitilan pelin omat generaattorit tulevat, kun palvelin antaa paketin.
 - **Wasmin kopiointi.** `tools/build-rlml.sh RLML_REPO` kopioi wasm-paketin ja STD:n tiedostot hakemistoon `vendor/rlml/`, ja `tools/build-sw.js` lisää ne välimuistiin.
 - **Uusi kartta → Generoi:**
   - generaattorilista
