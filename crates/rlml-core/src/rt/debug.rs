@@ -31,6 +31,9 @@ pub struct Stop {
     pub calls: Vec<String>,
     /// The body's names and their values.
     pub locals: Vec<(String, String)>,
+    /// Fields and areas among the locals as pictures of the map (RS 8.4,
+    /// RLML-generointi.md step 6).
+    pub pictures: Vec<(String, Vec<String>)>,
     /// The breakpoint hit, or `None` for the end of a step.
     pub breakpoint: Option<(String, usize)>,
 }
@@ -295,6 +298,21 @@ impl World<'_> {
                 locals.push((n.into(), format!("entity#{e} {}", self.s.get(e).kind)));
             }
         }
+        let size = env
+            .map
+            .map(|m| (self.s.maps[m].width, self.s.maps[m].height))
+            .unwrap_or((0, 0));
+        let pictures = env
+            .locals
+            .iter()
+            .filter(|(_, v)| {
+                matches!(
+                    v,
+                    super::value::Value::Field(_) | super::value::Value::Area(_)
+                )
+            })
+            .filter_map(|(n, v)| Some((n.clone(), super::generate::picture(v, size)?)))
+            .collect();
         let stop = Stop {
             file: env.file.clone(),
             line,
@@ -303,6 +321,7 @@ impl World<'_> {
             depth,
             calls,
             locals,
+            pictures,
             breakpoint,
         };
         let step = (d.hook)(self, &stop);

@@ -91,6 +91,12 @@ impl DebugView {
     /// the state as the inspector reads it.
     fn read_path(&self, path: &str, w: &World) -> Vec<String> {
         if let Some(name) = path.strip_prefix("locals.") {
+            // a field or an area shows as a picture of the map (RS 8.4)
+            if let Some((n, rows)) = self.stop.pictures.iter().find(|(n, _)| n == name) {
+                let mut out = vec![format!("{n}:")];
+                out.extend(rows.iter().cloned());
+                return out;
+            }
             return match self.stop.locals.iter().find(|(n, _)| n == name) {
                 Some((n, v)) => vec![format!("{n}: {v}")],
                 None => vec![format!("no local `{name}` here")],

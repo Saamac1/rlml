@@ -342,6 +342,18 @@ Käyttäjän päätös 4.12.2026: korkeutta tarvitaan visualisointiin, liikkeen 
 
 ### 6. Kehitystyökalu
 
+**Tehty 5.12.2026.**
+- **`rlml gen PELI KARTTA`** (`crates/rlml/src/main.rs`) ja ytimen `rt::generate::preview`.
+  - Kartta tehdään yksinään pelin tilaan ilman aloituskarttaa (`World::new_record`, M 5.1:n vaiheet 1–4) ja piirretään pelin ASCII-tyylillä entiteetteineen.
+  - Ensimmäinen rivi kertoo generaattorin, siemenen, valitun yrityksen ja pisteet, ja toinen hylkäykset riveittäin.
+- **`--set NIMI=ARVO`** (`World::gen_set`) korvaa karttarivin argumentin nimellä. Positionaaliset argumentit nimetään ensin parametrien mukaan.
+- **`--show NIMI`** ottaa valitun yrityksen paikallisen nimen (`World::gen_show`) tai kartan muuttujan. Kenttä näkyy numeroina 0–9 ja alue merkkeinä `#`.
+- **`--samples N`** generoi N karttaa peräkkäisistä siemenistä `--seed`-arvosta alkaen ja tulostaa yritykset, valintatavat, hylkäysten osuuden riveittäin ja `prefer`-pisteiden jakauman (min, mediaani, max).
+  - Poikkeama: STD:n mittareita ei lasketa erikseen. Ne näkyvät, kun generaattori käyttää niitä `prefer`-rivillä.
+- **Debugger:** `Stop::pictures` sisältää paikalliset kentät ja alueet kuvina, ja `:locals.NIMI` näyttää kuvan.
+- **Dokumentaatio:** `KEHITYSTYOKALUT.md` sai luvun Generaattorit ja pikaoppaan rivit. Myös README on päivitetty.
+- **Testit:** `crates/rlml/tests/gen.rs` (tuloste, `--show`, `--samples`, tuntematon parametri) ja `tests/gen_fields.rs` (breakpoint näyttää kentän ja alueen).
+
 - **`rlml gen PELI KARTTA`** tulostaa generoidun kartan ASCII-muodossa.
   - Valitsimet `--seed S`, `--set wet=0.7` (parametrit) ja `--show water` (paikallinen muuttuja kenttänä tai maskina kuten demon skooppi).
   - `--samples 500` tulostaa hylkäysten osuuden ehdoittain sekä `prefer`-pisteiden ja STD-mittareiden jakaumat (luonnos).

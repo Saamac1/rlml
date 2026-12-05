@@ -319,7 +319,7 @@ rlml inspect /tmp/mini entity#0.HP
 
 ## Karttaeditorit
 
-> Tekstieditori ja Kartografin paikallinen palvelin toimivat jo. Kartografin sivu ei vielä käytä palvelinta projektin karttoihin (vaihe 9), ja terminaaliversio ja `rlml gen` ovat tulossa. Järjestys on suunnitelmassa [RLML-kartografi.md](RLML-kartografi.md).
+> Tekstieditori ja Kartografin paikallinen palvelin toimivat jo. Terminaaliversio on tulossa, ja generaattorit kokeillaan toistaiseksi komennolla `rlml gen` (alla). Järjestys on suunnitelmassa [RLML-kartografi.md](RLML-kartografi.md).
 
 Projektin karttoja muokataan komennolla:
 
@@ -376,6 +376,41 @@ maps/cellar.rlml: added map CELLAR (lines 1-20)
 
 Ilman karttaa komento listaa kartat numeroineen ja kysyy numeron. Generoitua karttaa ei voi muokata tekstinä: komento neuvoo muokkaamaan sen generaattoria. Muu tiedosto, kuten RogueScript ja muut kartat, ei muutu. Uudessa lohkossa on oltava sama kartta samalla nimellä. Jos tiedosto muuttui editoinnin aikana, mitään ei kirjoiteta. Generoitua karttaa voi kokeilla komennolla `rlml gen PELI KARTTA [--seed S] [--set nuppi=arvo] [--show muuttuja]`.
 
+## Generaattorit
+
+Generoidun kartan (`map TASO generate LUOLA(…)`, [RS 8](roguescript/08-generointi.md)) voi tehdä yksinään pelaamatta:
+
+```
+rlml gen PELI KARTTA [--seed N] [--set NIMI=ARVO …] [--show NIMI] [--samples N]
+```
+
+Tuloste kertoo generaattorin, siemenen, valitun yrityksen ja sen pisteet sekä hylkäykset riveittäin. Kartta piirretään pelin ASCII-tyylillä entiteetteineen:
+
+```
+LEVEL: generator CAVE, seed 7, attempt 2 of 2 accepted, score 27
+rejected: line 48: 1
+#######..#####################
+#####......####........#......
+…
+```
+
+- `--seed N` valitsee siemenen. Sama siemen tuottaa aina saman kartan.
+- `--set wet=70%` antaa generaattorin parametrin karttarivin argumentin sijaan. Arvo voi olla prosentti, luku, väli `2..5`, `true`, `false`, `none`, nimi tai teksti. Tuntematon parametri on virhe.
+- `--show NIMI` tulostaa valitun yrityksen paikallisen nimen tai kartan muuttujan kartan alle. Kenttä näkyy numeroina 0–9 (kymmenyksittäin 0–100 %), ja alue tai reitti näkyy merkkeinä `#` muuten `.`-ruuduilla. Muu arvo tulostuu sellaisenaan. Tämä vastaa syntetisaattorin skooppia.
+- `--samples N` tekee N karttaa peräkkäisistä siemenistä `--seed`-arvosta alkaen (oletus 1) ja tulostaa yritysten määrän, valinnan tavat (`accepted`, `else best`, `else KARTTA`, `failed`), hylkäysten osuuden `require`-riveittäin ja `prefer`-pisteiden jakauman:
+
+```
+LEVEL: generator CAVE, 100 samples from seed 1
+attempts: 1987 in all, 19.9 a map, at most 20
+chosen: accepted 1, failed 99
+rejected at line 47: 125/1987 attempts (6.3 %)
+rejected at line 48: 1861/1987 attempts (93.7 %)
+```
+
+Esimerkissä rivin 48 ehto (`TILE_SHARE` vähintään 35 %) kaatuu, kun täyttöä lasketaan (`--set fill=40%`). Ehto on liian tiukka nupin arvolle, tai yrityksiä tarvitaan enemmän.
+
+**Breakpoint generaattorissa** toimii kuten muuallakin (`--break TIEDOSTO:RIVI`). Pysähdyksessä `:locals.NIMI` näyttää kentän tai alueen kuvana kartan kokoisena, samoin numeroin ja merkein kuin `--show`.
+
 ## Pikaopas
 
 | Tehtävä | Komento tai näppäin |
@@ -396,3 +431,5 @@ Ilman karttaa komento listaa kartat numeroineen ja kysyy numeron. Generoitua kar
 | Modi peliin pistekorjauksina | `rlml mod merge PELI NIMI [--dry-run] [--yes]` |
 | Kartan muokkaus tekstieditorilla | `rlml mapeditor PELI [KARTTA] --editor text` tai `RLML_MAPEDITOR=nano` |
 | Uusi kartta | `rlml mapeditor PELI --new NIMI [--size LxK] [--file POLKU]` |
+| Generoitu kartta yksinään | `rlml gen PELI KARTTA [--seed N] [--set NIMI=ARVO] [--show NIMI]` |
+| Generaattorin hylkäykset ja pisteet | `rlml gen PELI KARTTA --samples N` |

@@ -77,6 +77,13 @@ pub struct World<'m> {
     /// The local name a random kernel's call is assigned to, by the call's
     /// position: its key (M 6.5.1). Not state.
     pub(crate) gen_key: Option<(crate::rs::ast::Pos, String)>,
+    /// Development tools (RLML-generointi.md step 6): parameters given
+    /// instead of the map line's, a local to keep from the chosen attempt,
+    /// and the last generation's figures. Not state.
+    pub gen_set: Vec<(String, Value)>,
+    pub gen_show: Option<String>,
+    pub gen_shown: Option<Value>,
+    pub gen_last: Option<super::generate::GenStats>,
     /// Where each listener's wake interval starts in the sound count.
     pub heard_mark: std::collections::BTreeMap<EntityId, u64>,
     /// What each listener heard at its last wake, loudest first (M 6.8).
@@ -265,6 +272,10 @@ impl<'m> World<'m> {
             sounds_made: 0,
             generating: None,
             gen_key: None,
+            gen_set: vec![],
+            gen_show: None,
+            gen_shown: None,
+            gen_last: None,
             heard_mark: Default::default(),
             heard: Default::default(),
             last_view: None,
@@ -1201,6 +1212,56 @@ impl<'m> World<'m> {
         seats: Option<u8>,
         profile: Option<&[ComponentValue]>,
     ) -> RtResult<World<'m>> {
+        let mut w = Self::new_record(m, seed, seats, profile)?;
+        let g = m.named_game().ok_or("no named `game` block")?.clone();
+        let field = |name: &str| {
+            g.items
+                .iter()
+                .find(|i| i.key() == name)
+                .map(|i| i.rest(1).to_string())
+        };
+        // 5. the start map
+        let ns = g.namespace.as_deref();
+        let start = field("start").ok_or("the game has no `start`")?;
+        let start_def = m.resolve(ns, &start)?;
+        let start_map = match start_def.kind {
+            Kind::Map => start_def.full.clone(),
+            Kind::Deck | Kind::Table => {
+                let card = w.card(&toks(&start), ns)?;
+                let cards = match start_def.kind {
+                    Kind::Deck => w.draw_deck(&start_def.full, Some(1))?,
+                    _ => w.draw_table(&card.entity.clone().unwrap_or_default())?,
+                };
+                cards
+                    .first()
+                    .and_then(|c| c.entity.clone())
+                    .ok_or("the start draw gave no map")?
+            }
+            k => return Err(format!("`start` is a {k}")),
+        };
+        w.s.game.start = Some(start_map.clone());
+        // 6. load it
+        let map = w.load_map(&start_map)?;
+        // 7. the start search
+        let at = field("at").unwrap_or_else(|| "START".into());
+        w.s.game.at = w.search(map, &at, ns)?;
+        if w.s.game.at.is_empty() {
+            return Err(format!(
+                "the start search `at {at}` finds no cell on map `{start_map}` (D 3.3)"
+            ));
+        }
+        Ok(w)
+    }
+
+    /// A new game's steps 1–4 (M 5.1): the seed, seats, limits, profile,
+    /// decks and the `game` block's components, without the start map.
+    /// `rlml gen` makes a generated map alone on it.
+    pub fn new_record(
+        m: &'m Model,
+        seed: u64,
+        seats: Option<u8>,
+        profile: Option<&[ComponentValue]>,
+    ) -> RtResult<World<'m>> {
         let g = m.named_game().ok_or("no named `game` block")?.clone();
         let field = |name: &str| {
             g.items
@@ -1300,36 +1361,6 @@ impl<'m> World<'m> {
                     w.fill(GAME, &row.component, &f, &draw, ns)?;
                 }
             }
-        }
-        // 5. the start map
-        let ns = g.namespace.as_deref();
-        let start = field("start").ok_or("the game has no `start`")?;
-        let start_def = m.resolve(ns, &start)?;
-        let start_map = match start_def.kind {
-            Kind::Map => start_def.full.clone(),
-            Kind::Deck | Kind::Table => {
-                let card = w.card(&toks(&start), ns)?;
-                let cards = match start_def.kind {
-                    Kind::Deck => w.draw_deck(&start_def.full, Some(1))?,
-                    _ => w.draw_table(&card.entity.clone().unwrap_or_default())?,
-                };
-                cards
-                    .first()
-                    .and_then(|c| c.entity.clone())
-                    .ok_or("the start draw gave no map")?
-            }
-            k => return Err(format!("`start` is a {k}")),
-        };
-        w.s.game.start = Some(start_map.clone());
-        // 6. load it
-        let map = w.load_map(&start_map)?;
-        // 7. the start search
-        let at = field("at").unwrap_or_else(|| "START".into());
-        w.s.game.at = w.search(map, &at, ns)?;
-        if w.s.game.at.is_empty() {
-            return Err(format!(
-                "the start search `at {at}` finds no cell on map `{start_map}` (D 3.3)"
-            ));
         }
         Ok(w)
     }

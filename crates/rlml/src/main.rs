@@ -145,10 +145,18 @@ const USAGE: &str = "usage: rlml check GAME [--lib DIR]
        rlml bench GAME [--seed N] [--keys \"KEY …\" | --keys-file FILE] [--repeat N] [--lib DIR]
        rlml mod export GAME NAME [--dry-run] [--lib DIR]
        rlml mod merge GAME NAME [--dry-run] [--yes] [--lib DIR]
+       rlml gen GAME MAP [--seed N] [--set NAME=VALUE …] [--show NAME] [--samples N] [--lib DIR]
        rlml mapeditor GAME [MAP | --new NAME [--size WxH] [--file PATH]] [--editor EDITOR]
                 [--port N] [--app DIR] [--no-open] [--lib DIR]
 
 check loads the game and reports load errors and warnings (M 2).
+gen makes the generated map MAP alone and prints it in the game's ASCII
+style, with its attempts and rejections (RS 8.5). --set gives a
+generator parameter instead of the map line's (`--set wet=70%`), --show
+prints a local of the chosen attempt or a map variable, a field as
+digits 0-9 and an area as `#`. --samples N makes N maps from the seed
+on, one seed after another, and prints the share of rejections by `require` line, how the
+maps were chosen and the scores.
 run plays a new game without a screen: each key is one player's turn,
 and the map, HP and log are printed after it. Keys are the key names of
 the game's `keys` contexts, separated by spaces (`l l > j`).
@@ -253,6 +261,8 @@ fn main() -> ExitCode {
     let mut port: u16 = 0;
     let mut app: Option<PathBuf> = None;
     let mut open = true;
+    let mut show: Option<String> = None;
+    let mut samples: u32 = 0;
     if ![
         "check",
         "run",
@@ -262,6 +272,7 @@ fn main() -> ExitCode {
         "inspect",
         "mod",
         "mapeditor",
+        "gen",
     ]
     .contains(&command.as_str())
     {
@@ -325,7 +336,21 @@ fn main() -> ExitCode {
                 }
                 i += 1;
             }
-            "--set" if command == "inspect" && i + 1 < args.len() => {
+            "--show" if command == "gen" && i + 1 < args.len() => {
+                show = Some(args[i + 1].clone());
+                i += 1;
+            }
+            "--samples" if command == "gen" && i + 1 < args.len() => {
+                match args[i + 1].parse() {
+                    Ok(n) if n >= 1 => samples = n,
+                    _ => {
+                        eprintln!("--samples takes a number from 1");
+                        return ExitCode::from(2);
+                    }
+                }
+                i += 1;
+            }
+            "--set" if (command == "inspect" || command == "gen") && i + 1 < args.len() => {
                 let Some((p, v)) = args[i + 1].split_once('=') else {
                     eprintln!("--set takes PATH=VALUE");
                     return ExitCode::from(2);
@@ -379,6 +404,13 @@ fn main() -> ExitCode {
             "--file" if command == "mapeditor" && i + 1 < args.len() => {
                 new_file = Some(args[i + 1].clone());
                 i += 1;
+            }
+            a if command == "gen"
+                && game.is_some()
+                && map_name.is_none()
+                && !a.starts_with('-') =>
+            {
+                map_name = Some(a.to_string())
             }
             a if command == "mapeditor"
                 && game.is_some()
@@ -580,6 +612,32 @@ fn main() -> ExitCode {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {
                 eprintln!("{e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    if command == "gen" {
+        if report.has_errors() {
+            for d in report.errors() {
+                eprintln!("{d}");
+            }
+            return ExitCode::FAILURE;
+        }
+        let Some(map) = map_name else {
+            eprintln!("gen needs a map\n\n{USAGE}");
+            return ExitCode::from(2);
+        };
+        let set: Vec<(String, rlml_core::rt::value::Value)> = sets
+            .iter()
+            .map(|(k, v)| (k.clone(), rlml_core::rt::generate::literal(&model, v)))
+            .collect();
+        return match generate(&model, &map, seed, &set, show.as_deref(), samples) {
+            Ok(text) => {
+                print!("{text}");
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                eprint!("{e}");
                 ExitCode::FAILURE
             }
         };
@@ -942,4 +1000,125 @@ fn mod_merge(files: &DiskFiles, main: &str, name: &str, dry_run: bool, yes: bool
             ExitCode::FAILURE
         }
     }
+}
+
+/// One generated map, or with `samples` the figures of many
+/// (RLML-generointi.md step 6).
+fn generate(
+    model: &rlml_core::model::Model,
+    map: &str,
+    seed: u64,
+    set: &[(String, rlml_core::rt::value::Value)],
+    show: Option<&str>,
+    samples: u32,
+) -> Result<String, String> {
+    use rlml_core::rt::generate::{GenStats, preview};
+    use std::fmt::Write;
+    let fails_line = |s: &GenStats| {
+        s.fails
+            .iter()
+            .map(|(l, n)| format!("line {l}: {n}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    if samples == 0 {
+        let p = match preview(model, map, seed, set, show) {
+            Ok(p) => p,
+            Err(rlml_core::rt::generate::GenFailure { message, stats }) => {
+                let mut out = format!("{message}\n");
+                if let Some(s) = stats {
+                    let _ = writeln!(out, "{} attempts; rejected: {}", s.tried, fails_line(&s));
+                }
+                return Err(out);
+            }
+        };
+        let s = &p.stats;
+        let mut out = String::new();
+        let how = match (&s.fell_back, s.chosen) {
+            (Some(f), Some((k, sc))) => {
+                format!("{f}: attempt {} of {}, score {sc}", k + 1, s.tried)
+            }
+            (Some(f), None) => format!("{f} after {} attempts", s.tried),
+            (None, Some((k, sc))) => {
+                format!("attempt {} of {} accepted, score {sc}", k + 1, s.tried)
+            }
+            (None, None) => "drawn".to_string(),
+        };
+        let _ = writeln!(out, "{map}: generator {}, seed {seed}, {how}", s.generator);
+        if !s.fails.is_empty() {
+            let _ = writeln!(out, "rejected: {}", fails_line(s));
+        }
+        for row in &p.map {
+            let _ = writeln!(out, "{row}");
+        }
+        if let (Some(name), Some(rows)) = (show, &p.shown) {
+            let _ = writeln!(out, "\n{name}:");
+            for row in rows {
+                let _ = writeln!(out, "{row}");
+            }
+        }
+        return Ok(out);
+    }
+    let mut attempts: Vec<u32> = vec![];
+    let mut fails: std::collections::BTreeMap<usize, u32> = Default::default();
+    let mut how: std::collections::BTreeMap<String, u32> = Default::default();
+    let mut scores: Vec<i64> = vec![];
+    let mut generator = String::new();
+    for k in 0..samples as u64 {
+        let stats = match preview(model, map, seed + k, set, None) {
+            Ok(p) => p.stats,
+            Err(f) => match f.stats {
+                Some(s) => *s,
+                None => return Err(format!("{}\n", f.message)),
+            },
+        };
+        generator = stats.generator.clone();
+        attempts.push(stats.tried);
+        for (l, n) in &stats.fails {
+            *fails.entry(*l).or_default() += n;
+        }
+        let key = stats.fell_back.clone().unwrap_or_else(|| "accepted".into());
+        *how.entry(key).or_default() += 1;
+        if let Some((_, sc)) = stats.chosen {
+            scores.push(sc);
+        }
+    }
+    let total: u32 = attempts.iter().sum();
+    let mut out = String::new();
+    let _ = writeln!(
+        out,
+        "{map}: generator {generator}, {samples} samples from seed {seed}"
+    );
+    let _ = writeln!(
+        out,
+        "attempts: {total} in all, {:.1} a map, at most {}",
+        total as f64 / samples as f64,
+        attempts.iter().max().copied().unwrap_or(0)
+    );
+    let _ = writeln!(
+        out,
+        "chosen: {}",
+        how.iter()
+            .map(|(h, n)| format!("{h} {n}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+    for (l, n) in &fails {
+        let _ = writeln!(
+            out,
+            "rejected at line {l}: {n}/{total} attempts ({:.1} %)",
+            *n as f64 * 100.0 / total.max(1) as f64
+        );
+    }
+    if !scores.is_empty() {
+        scores.sort();
+        let _ = writeln!(
+            out,
+            "score: min {}, median {}, max {}",
+            scores[0],
+            scores[scores.len() / 2],
+            scores[scores.len() - 1]
+        );
+    }
+    Ok(out)
 }

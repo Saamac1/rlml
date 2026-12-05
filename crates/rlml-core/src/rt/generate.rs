@@ -30,6 +30,19 @@ pub struct Generating {
     pub lenient: bool,
 }
 
+/// A generation's figures (RLML-generointi.md step 6): the attempts run,
+/// the rejections by `require` line and how the map was chosen.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct GenStats {
+    pub generator: String,
+    pub tried: u32,
+    pub fails: std::collections::BTreeMap<usize, u32>,
+    /// The chosen attempt and its score; `None` for `else MAP` or failure.
+    pub chosen: Option<(u32, i64)>,
+    /// `else best` chose, `else MAP` loaded, or the generation failed.
+    pub fell_back: Option<String>,
+}
+
 /// A generator call: what every attempt runs.
 struct Call {
     map: MapId,
@@ -151,7 +164,7 @@ impl World<'_> {
 
         // the arguments are constant expressions, computed at the load (RS 8.2)
         let mut aenv = Env::new(BodyKind::Function, full, ns.clone(), &file);
-        let mut argv = Vec::new();
+        let mut argv: Vec<(Option<String>, Value)> = Vec::new();
         for a in args {
             argv.push((a.name.clone(), self.eval(&a.value, &mut aenv)?));
         }
@@ -186,6 +199,26 @@ impl World<'_> {
             }
         };
 
+        // development's parameters replace the map line's, by name
+        if !self.gen_set.is_empty() {
+            let mut named: Vec<(Option<String>, Value)> = vec![];
+            let mut k = 0;
+            for (n, v) in argv {
+                let n = n.or_else(|| {
+                    k += 1;
+                    params.get(k - 1).map(|p| p.name.clone())
+                });
+                named.push((n, v));
+            }
+            for (n, v) in self.gen_set.clone() {
+                if !params.iter().any(|p| p.name == n) {
+                    return Err(format!("generator `{gen_full}` has no parameter `{n}`"));
+                }
+                named.retain(|(m, _)| m.as_deref() != Some(n.as_str()));
+                named.push((Some(n), v));
+            }
+            argv = named;
+        }
         // the seed G from the header's parameters (M 6.5.1)
         let mut header = Env::new(BodyKind::Generator, &gen_full, gns.clone(), &gfile);
         header.map = Some(id);
@@ -238,6 +271,18 @@ impl World<'_> {
                 Some((_, bs)) if bs >= sc => b,
                 _ => Some((k, sc)),
             });
+        self.gen_last = Some(GenStats {
+            generator: gen_full.clone(),
+            tried,
+            fails: fails.clone(),
+            chosen,
+            fell_back: None,
+        });
+        let fell = |w: &mut World, how: &str| {
+            if let Some(s) = w.gen_last.as_mut() {
+                s.fell_back = Some(how.to_string());
+            }
+        };
         match (chosen, &tries.otherwise) {
             (Some((k, _)), _) => {
                 if last != Some(k) {
@@ -248,10 +293,15 @@ impl World<'_> {
             (None, Some(Otherwise::Best)) => {
                 let (_, _, k) = best_failed.unwrap_or((0, 0, 0));
                 base.restore(self);
-                self.attempt(&call, k, true)?;
+                let g = self.attempt(&call, k, true)?;
+                fell(self, "else best");
+                if let Some(s) = self.gen_last.as_mut() {
+                    s.chosen = Some((k, g.score));
+                }
             }
             (None, Some(Otherwise::Map(m))) => {
                 base.restore(self);
+                fell(self, &format!("else {m}"));
                 let fallback = self
                     .m
                     .resolve_kind(call.ns.as_deref(), m, &[Kind::Map])?
@@ -266,6 +316,7 @@ impl World<'_> {
             }
             (None, None) => {
                 base.restore(self);
+                fell(self, "failed");
                 let lines: Vec<String> = fails
                     .iter()
                     .map(|(l, n)| format!("line {l}: {n}/{tried}"))
@@ -319,6 +370,9 @@ impl World<'_> {
             });
         let g = std::mem::replace(&mut self.generating, before);
         self.rng = game_rng;
+        if let Some(name) = &self.gen_show {
+            self.gen_shown = env.locals.get(name).cloned();
+        }
         flow?;
         Ok(g.expect("the attempt's generation"))
     }
@@ -693,4 +747,158 @@ fn localize(r: &RawItem, locals: &[String], k: usize) -> RtResult<RawItem> {
         }
     }
     RawItem::new(&r.file, r.line, r.namespace.clone(), &out.join(" ")).map_err(|d| d.message)
+}
+
+/// A field or an area as rows of text (RLML-generointi.md step 6): a
+/// field's cell is a digit 0–9 by tenths of 100 %, an area's cells are `#`
+/// and the others `.`. Other values have no picture.
+pub fn picture(v: &Value, size: (i32, i32)) -> Option<Vec<String>> {
+    let (w, h) = size;
+    match v {
+        Value::Field(f) => Some(
+            (0..f.height)
+                .map(|y| {
+                    (0..f.width)
+                        .map(|x| char::from(b'0' + (f.at(x, y) as u32 * 10 / 65536) as u8))
+                        .collect()
+                })
+                .collect(),
+        ),
+        Value::Area(_) | Value::Pos(_) | Value::List(_) => {
+            let cells: Vec<Cell> = match v {
+                Value::Area(a) => a.cells().to_vec(),
+                Value::Pos(p) => vec![*p],
+                Value::List(l) => l
+                    .iter()
+                    .map(|x| match x {
+                        Value::Pos(p) => Some(*p),
+                        Value::Area(a) => a.cells().first().copied(),
+                        _ => None,
+                    })
+                    .collect::<Option<Vec<_>>>()?,
+                _ => vec![],
+            };
+            // a list of areas shows them all
+            let all: Vec<Cell> = match v {
+                Value::List(l) if l.iter().all(|x| matches!(x, Value::Area(_))) => l
+                    .iter()
+                    .flat_map(|x| match x {
+                        Value::Area(a) => a.cells().to_vec(),
+                        _ => vec![],
+                    })
+                    .collect(),
+                _ => cells,
+            };
+            let set: std::collections::HashSet<(i32, i32)> =
+                all.iter().map(|c| (c.x, c.y)).collect();
+            Some(
+                (0..h)
+                    .map(|y| {
+                        (0..w)
+                            .map(|x| if set.contains(&(x, y)) { '#' } else { '.' })
+                            .collect()
+                    })
+                    .collect(),
+            )
+        }
+        _ => None,
+    }
+}
+
+/// A preview that failed: the error, and the figures when the generator
+/// ran.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GenFailure {
+    pub message: String,
+    pub stats: Option<Box<GenStats>>,
+}
+
+/// What `rlml gen` shows of one generation.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Preview {
+    /// The map in the game's ASCII style, entities on it.
+    pub map: Vec<String>,
+    pub stats: GenStats,
+    /// The local asked for, as a picture or its value.
+    pub shown: Option<Vec<String>>,
+}
+
+/// Makes the map `map` alone in a new game of seed `seed`, with `set`
+/// in place of the map line's arguments, and keeps the local `show` of
+/// the chosen attempt (RLML-generointi.md step 6).
+pub fn preview(
+    m: &crate::model::Model,
+    map: &str,
+    seed: u64,
+    set: &[(String, Value)],
+    show: Option<&str>,
+) -> Result<Preview, GenFailure> {
+    let full = m
+        .resolve_kind(None, map, &[Kind::Map])
+        .map_err(|message| GenFailure {
+            message,
+            stats: None,
+        })?
+        .full
+        .clone();
+    let mut w = World::new_record(m, seed, None, None).map_err(|message| GenFailure {
+        message,
+        stats: None,
+    })?;
+    w.gen_set = set.to_vec();
+    w.gen_show = show.map(str::to_string);
+    let id = match w.load_map(&full) {
+        Ok(id) => id,
+        Err(message) => {
+            return Err(GenFailure {
+                message,
+                stats: w.gen_last.clone().map(Box::new),
+            });
+        }
+    };
+    let size = (w.s.maps[id].width, w.s.maps[id].height);
+    let shown = match (show, &w.gen_shown) {
+        (None, _) => None,
+        (Some(_), Some(v)) => {
+            Some(picture(v, size).unwrap_or_else(|| vec![super::inspect::show(v)]))
+        }
+        (Some(name), None) => match w.s.maps[id].vars.iter().find(|(n, _)| n == name) {
+            Some((_, v)) => Some(picture(v, size).unwrap_or_else(|| vec![super::inspect::show(v)])),
+            None => Some(vec![format!("no local or map variable `{name}`")]),
+        },
+    };
+    let rows = w.render(id);
+    Ok(Preview {
+        map: rows,
+        stats: w.gen_last.clone().unwrap_or_default(),
+        shown,
+    })
+}
+
+/// A value written on the command line (`--set wet=70%`): a percent, a
+/// whole number, a range `a..b`, `true`, `false`, `none`, a name or text.
+pub fn literal(m: &crate::model::Model, text: &str) -> Value {
+    let t = text.trim();
+    if let Some(p) = t.strip_suffix('%').and_then(|p| p.parse().ok()) {
+        return Value::Percent(p);
+    }
+    if let Ok(n) = t.parse() {
+        return Value::Number(n);
+    }
+    if let Some((a, b)) = t.split_once("..")
+        && let (Ok(a), Ok(b)) = (a.parse(), b.parse())
+    {
+        return Value::Range(a, Some(b));
+    }
+    match t {
+        "true" => Value::Bool(true),
+        "false" => Value::Bool(false),
+        "none" => Value::None,
+        _ if crate::names::is_name(t) => Value::Name(
+            m.resolve(None, t)
+                .map(|d| d.full.clone())
+                .unwrap_or_else(|_| t.to_string()),
+        ),
+        _ => Value::Text(t.trim_matches('"').to_string()),
+    }
 }

@@ -419,3 +419,58 @@ fn a_field_is_not_kept_in_a_map_variable() {
         .unwrap_err();
     assert!(e.contains("a field is a generation value"), "{e}");
 }
+
+#[test]
+fn a_breakpoint_in_a_generator_shows_fields_and_areas_as_pictures() {
+    use rlml_core::rt::debug::{Debugger, Step};
+    use std::sync::{Arc, Mutex};
+    let m = model();
+    let line = GAME
+        .lines()
+        .position(|l| l == "    map.PARTS = components(island)")
+        .unwrap()
+        + 1;
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let kept = seen.clone();
+    let mut d = Debugger::new(Box::new(move |_, stop| {
+        kept.lock().unwrap().push(stop.clone());
+        Step::Continue
+    }));
+    d.add(&m, &format!("game.rlml:{line}")).unwrap();
+    let mut w = World::new_game(&m, 7).unwrap();
+    w.begin().unwrap();
+    let mut r = Runner::new(w);
+    r.run(0).unwrap();
+    r.w.debug = Some(d.shared());
+    let n = r.awaiting().unwrap();
+    r.input(
+        n,
+        &CommandValue {
+            name: "GO".into(),
+            args: vec![(None, Value::Name("SHAPE_MAP".into()))],
+        },
+    )
+    .unwrap();
+    r.run(0).unwrap();
+    let stops = seen.lock().unwrap().clone();
+    assert_eq!(stops.len(), 1);
+    let pic = |n: &str| {
+        stops[0]
+            .pictures
+            .iter()
+            .find(|(k, _)| k == n)
+            .map(|(_, rows)| rows.clone())
+            .unwrap_or_else(|| panic!("no picture of {n}: {:?}", stops[0].pictures))
+    };
+    // the gradient east: digits rise from 0 to 9 along each row
+    assert!(
+        pic("g")
+            .iter()
+            .all(|r| r.starts_with('0') && r.ends_with('9') && r.len() == 12)
+    );
+    // the island's cells are `#`
+    let island = pic("island");
+    assert_eq!(&island[1][1..4], "###");
+    assert_eq!(island[0].chars().nth(10), Some('#'));
+    assert_eq!(island.len(), 8);
+}
