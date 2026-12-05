@@ -142,6 +142,27 @@ impl World<'_> {
                 f.pos.line
             )
         })?;
+        // the arguments are constant expressions, computed at the load (RS 8.2)
+        let mut aenv = Env::new(BodyKind::Function, full, ns.clone(), &file);
+        let mut argv: Vec<(Option<String>, Value)> = Vec::new();
+        for a in args {
+            argv.push((a.name.clone(), self.eval(&a.value, &mut aenv)?));
+        }
+        self.run_generator(full, &gen_full, argv, *transient, slot)
+    }
+
+    /// Runs the generator `gen_full` with `argv` on a new map `full`: in
+    /// `slot`, or in a new place. A tool runs a generator with no map line
+    /// (`carto::generate`).
+    pub fn run_generator(
+        &mut self,
+        full: &str,
+        gen_full: &str,
+        mut argv: Vec<(Option<String>, Value)>,
+        transient: bool,
+        slot: Option<MapId>,
+    ) -> RtResult<MapId> {
+        let gen_full = gen_full.to_string();
         let (item, gns, gfile) = self
             .decl_of(&gen_full)
             .ok_or_else(|| format!("no generator `{gen_full}`"))?;
@@ -162,13 +183,6 @@ impl World<'_> {
         })?;
         let (w, h) = (w as i32, h as i32);
 
-        // the arguments are constant expressions, computed at the load (RS 8.2)
-        let mut aenv = Env::new(BodyKind::Function, full, ns.clone(), &file);
-        let mut argv: Vec<(Option<String>, Value)> = Vec::new();
-        for a in args {
-            argv.push((a.name.clone(), self.eval(&a.value, &mut aenv)?));
-        }
-
         // the empty map: the layers' fills (D 7.2)
         let layers = self.layers();
         let mut map = MapState::new(
@@ -178,7 +192,7 @@ impl World<'_> {
             layers.iter().map(|(n, _, _)| n.clone()).collect(),
             self.s.game.time,
         );
-        map.transient = *transient;
+        map.transient = transient;
         for (i, (_, _, fill)) in layers.iter().enumerate() {
             if let Some(t) = fill {
                 for y in 0..h {
@@ -311,7 +325,7 @@ impl World<'_> {
                         format!("generator `{gen_full}`: `else {m}` takes a drawn map (RS 8.5)")
                     })?;
                 let id = self.load_drawn(full, &fallback, Some(id))?;
-                self.s.maps[id].transient = *transient;
+                self.s.maps[id].transient = transient;
                 return Ok(id);
             }
             (None, None) => {
@@ -372,6 +386,9 @@ impl World<'_> {
         self.rng = game_rng;
         if let Some(name) = &self.gen_show {
             self.gen_shown = env.locals.get(name).cloned();
+        }
+        if self.gen_capture {
+            self.gen_locals = env.locals.clone().into_iter().collect();
         }
         flow?;
         Ok(g.expect("the attempt's generation"))

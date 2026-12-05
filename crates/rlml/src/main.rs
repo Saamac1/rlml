@@ -145,7 +145,7 @@ const USAGE: &str = "usage: rlml check GAME [--lib DIR]
        rlml bench GAME [--seed N] [--keys \"KEY …\" | --keys-file FILE] [--repeat N] [--lib DIR]
        rlml mod export GAME NAME [--dry-run] [--lib DIR]
        rlml mod merge GAME NAME [--dry-run] [--yes] [--lib DIR]
-       rlml gen GAME MAP [--seed N] [--set NAME=VALUE …] [--show NAME] [--samples N] [--lib DIR]
+       rlml gen GAME MAP [--seed N] [--set NAME=VALUE …] [--show NAME] [--samples N] [--json] [--lib DIR]
        rlml mapeditor GAME [MAP | --new NAME [--size WxH] [--file PATH]] [--editor EDITOR]
                 [--port N] [--app DIR] [--no-open] [--lib DIR]
 
@@ -156,7 +156,8 @@ generator parameter instead of the map line's (`--set wet=70%`), --show
 prints a local of the chosen attempt or a map variable, a field as
 digits 0-9 and an area as `#`. --samples N makes N maps from the seed
 on, one seed after another, and prints the share of rejections by `require` line, how the
-maps were chosen and the scores.
+maps were chosen and the scores. --json prints the map, its figures,
+heights and locals as Kartografi reads them (MAP may be a generator).
 run plays a new game without a screen: each key is one player's turn,
 and the map, HP and log are printed after it. Keys are the key names of
 the game's `keys` contexts, separated by spaces (`l l > j`).
@@ -266,6 +267,7 @@ fn main() -> ExitCode {
     let mut open = true;
     let mut show: Option<String> = None;
     let mut samples: u32 = 0;
+    let mut json = false;
     if ![
         "check",
         "run",
@@ -339,6 +341,7 @@ fn main() -> ExitCode {
                 }
                 i += 1;
             }
+            "--json" if command == "gen" => json = true,
             "--show" if command == "gen" && i + 1 < args.len() => {
                 show = Some(args[i + 1].clone());
                 i += 1;
@@ -638,6 +641,16 @@ fn main() -> ExitCode {
             eprintln!("gen needs a map\n\n{USAGE}");
             return ExitCode::from(2);
         };
+        // the structure Kartografi reads, also from the wasm module
+        // (RLML-kartografi.md step 3b)
+        if json {
+            let shown: Vec<String> = show.iter().cloned().collect();
+            println!(
+                "{}",
+                rlml_core::carto::generate_json(&files, &main, &map, &sets, seed, &shown)
+            );
+            return ExitCode::SUCCESS;
+        }
         let set: Vec<(String, rlml_core::rt::value::Value)> = sets
             .iter()
             .map(|(k, v)| (k.clone(), rlml_core::rt::generate::literal(&model, v)))

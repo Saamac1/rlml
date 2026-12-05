@@ -409,6 +409,8 @@ rejected at line 48: 1861/1987 attempts (93.7 %)
 
 Esimerkissä rivin 48 ehto (`TILE_SHARE` vähintään 35 %) kaatuu, kun täyttöä lasketaan (`--set fill=40%`). Ehto on liian tiukka nupin arvolle, tai yrityksiä tarvitaan enemmän.
 
+**JSON työkaluille.** `--json` tulostaa saman rakenteen kuin Kartografin wasm-funktio `carto_generate` (RLML-kartografi.md, vaihe 3b): karttatekstin (piirros, legendi ja `at:`-rivit entiteeteille, nimiöille, johtimille ja omille korkeuksille), tilastot, ruutujen korkeudet, valitun yrityksen paikallisten nimien lajit ja `--show`-nimien arvot (kenttä arvoina 0–65535, alue ruutuina). KARTTA voi olla myös generaattorin nimi, esimerkiksi `rlml gen esimerkit/biomit STD.MARSH_MAP --set trees=80% --json`.
+
 **Breakpoint generaattorissa** toimii kuten muuallakin (`--break TIEDOSTO:RIVI`). Pysähdyksessä `:locals.NIMI` näyttää kentän tai alueen kuvana kartan kokoisena, samoin numeroin ja merkein kuin `--show`.
 
 ## Pikaopas
@@ -433,3 +435,4 @@ Esimerkissä rivin 48 ehto (`TILE_SHARE` vähintään 35 %) kaatuu, kun täyttö
 | Uusi kartta | `rlml mapeditor PELI --new NIMI [--size LxK] [--file POLKU]` |
 | Generoitu kartta yksinään | `rlml gen PELI KARTTA [--seed N] [--set NIMI=ARVO] [--show NIMI]` |
 | Generaattorin hylkäykset ja pisteet | `rlml gen PELI KARTTA --samples N` |
+| Generointi JSONina (Kartografi) | `rlml gen PELI KARTTA\|GENERAATTORI --json [--show NIMI]` |

@@ -373,6 +373,344 @@ pub fn check_json(files: &dyn Files, main: &str) -> String {
     diagnostics_json(&report)
 }
 
+// ---- generation for tools (RLML-kartografi.md step 3b) ----
+
+/// The game's generators with their knobs:
+/// `{"generators": [{name, file, line, width, height, params: [{name, type,
+/// default, in}]}], "diagnostics": [...]}`. `in` is a parameter's range
+/// (`in 0..3`, RS 2.5), which a tool offers as the knob's ends.
+pub fn generators_json(files: &dyn Files, main: &str) -> String {
+    let (m, report) = crate::check_game(files, main);
+    let mut rows = vec![];
+    for d in m.defs.values().filter(|d| d.kind == Kind::Generator) {
+        let crate::model::Source::Decl(decl) = &d.source else {
+            continue;
+        };
+        let crate::rs::ast::ItemKind::Generator { params, size, .. } = &decl.item.kind else {
+            continue;
+        };
+        // an expression as written, without the outer parentheses a range
+        // prints with
+        let opt = |e: &Option<crate::rs::ast::Expr>| match e {
+            Some(e) => {
+                let t = e.to_string();
+                let t = t
+                    .strip_prefix('(')
+                    .and_then(|t| t.strip_suffix(')'))
+                    .filter(|t| !t.contains('(') && !t.contains(')'))
+                    .unwrap_or(&t);
+                json_str(t)
+            }
+            None => "null".into(),
+        };
+        let ps: Vec<String> = params
+            .iter()
+            .map(|p| {
+                format!(
+                    "{{\"name\":{},\"type\":{},\"default\":{},\"in\":{}}}",
+                    json_str(&p.name),
+                    json_str(&p.ty.to_string()),
+                    opt(&p.default),
+                    opt(&p.within)
+                )
+            })
+            .collect();
+        let (w, h) = size.unwrap_or((0, 0));
+        rows.push(format!(
+            "{{\"name\":{},\"file\":{},\"line\":{},\"width\":{w},\"height\":{h},\"params\":[{}]}}",
+            json_str(&d.full),
+            json_str(&d.file),
+            d.line,
+            ps.join(",")
+        ));
+    }
+    format!(
+        "{{\"generators\":[{}],\"diagnostics\":{}}}",
+        rows.join(","),
+        diagnostics_json(&report)
+    )
+}
+
+/// Generates `name`, a generator or a map, alone with seed `seed` and the
+/// parameters `args` (`("wet", "70%")`) in place of the map line's, and
+/// gives the map as map text with its figures, cell heights and locals:
+/// `{"map", "width", "height", "stats", "heights", "locals", "shown",
+/// "warnings", "diagnostics"}`, or `{"error", "diagnostics"}`. `show`
+/// names the locals or map variables to give whole: a field as its values
+/// 0–65535, an area as its cells.
+pub fn generate_json(
+    files: &dyn Files,
+    main: &str,
+    name: &str,
+    args: &[(String, String)],
+    seed: u64,
+    show: &[String],
+) -> String {
+    let (m, report) = crate::check_game(files, main);
+    let fail = |e: &str, report: &Report| {
+        format!(
+            "{{\"error\":{},\"diagnostics\":{}}}",
+            json_str(e),
+            diagnostics_json(report)
+        )
+    };
+    if report.has_errors() {
+        return fail("the game has load errors", &report);
+    }
+    let def = match m.resolve(None, name) {
+        Ok(d) if matches!(d.kind, Kind::Generator | Kind::Map) => d.clone(),
+        Ok(d) => {
+            return fail(
+                &format!("`{name}` is a {}, not a generator or a map", d.kind),
+                &report,
+            );
+        }
+        Err(e) => return fail(&e, &report),
+    };
+    let mut w = match crate::rt::world::World::new_record(&m, seed, None, None) {
+        Ok(w) => w,
+        Err(e) => return fail(&e, &report),
+    };
+    w.gen_set = args
+        .iter()
+        .map(|(k, v)| (k.clone(), crate::rt::generate::literal(&m, v)))
+        .collect();
+    w.gen_capture = true;
+    let made = match def.kind {
+        Kind::Generator => w.run_generator(&def.full, &def.full, vec![], false, None),
+        _ => w.load_map(&def.full),
+    };
+    let id = match made {
+        Ok(id) => id,
+        Err(e) => {
+            let mut out = fail(&e, &report);
+            if let Some(st) = &w.gen_last {
+                out.insert_str(out.len() - 1, &format!(",\"stats\":{}", stats_json(st)));
+            }
+            return out;
+        }
+    };
+    let map = &w.s.maps[id];
+    let (width, height) = (map.width, map.height);
+    let heights: Vec<String> = (0..height)
+        .flat_map(|y| (0..width).map(move |x| (x, y)))
+        .map(|(x, y)| {
+            w.cell_height(crate::rt::value::Pos { map: id, x, y })
+                .to_string()
+        })
+        .collect();
+    let mut locals = vec![];
+    let mut shown = vec![];
+    let vars: Vec<(String, crate::rt::value::Value)> = map.vars.clone();
+    for (n, v) in w.gen_locals.iter().chain(vars.iter()) {
+        let kind = value_kind(v);
+        if !locals
+            .iter()
+            .any(|l: &String| l.starts_with(&format!("{{\"name\":{},", json_str(n))))
+        {
+            locals.push(format!("{{\"name\":{},\"kind\":\"{kind}\"}}", json_str(n)));
+        }
+        if show.iter().any(|s| s == n)
+            && !shown
+                .iter()
+                .any(|s: &String| s.starts_with(&format!("{}:", json_str(n))))
+        {
+            shown.push(format!("{}:{}", json_str(n), value_json(v)));
+        }
+    }
+    format!(
+        "{{\"map\":{},\"width\":{width},\"height\":{height},\"stats\":{},\"heights\":[{}],\"locals\":[{}],\"shown\":{{{}}},\"warnings\":[{}],\"diagnostics\":{}}}",
+        json_str(&map_state_text(&w, id)),
+        w.gen_last
+            .as_ref()
+            .map(stats_json)
+            .unwrap_or_else(|| "null".into()),
+        heights.join(","),
+        locals.join(","),
+        shown.join(","),
+        w.warnings
+            .iter()
+            .map(|s| json_str(s))
+            .collect::<Vec<_>>()
+            .join(","),
+        diagnostics_json(&report)
+    )
+}
+
+fn stats_json(s: &crate::rt::generate::GenStats) -> String {
+    let fails: Vec<String> = s
+        .fails
+        .iter()
+        .map(|(l, n)| format!("\"{l}\":{n}"))
+        .collect();
+    format!(
+        "{{\"generator\":{},\"tried\":{},\"fails\":{{{}}},\"chosen\":{},\"fell_back\":{}}}",
+        json_str(&s.generator),
+        s.tried,
+        fails.join(","),
+        s.chosen
+            .map_or("null".into(), |(k, sc)| format!("[{k},{sc}]")),
+        s.fell_back.as_deref().map_or("null".into(), json_str)
+    )
+}
+
+fn value_kind(v: &crate::rt::value::Value) -> &'static str {
+    use crate::rt::value::Value;
+    match v {
+        Value::Field(_) => "field",
+        Value::Area(_) => "area",
+        Value::List(l) if !l.is_empty() && l.iter().all(|x| matches!(x, Value::Pos(_))) => "area",
+        Value::List(l) if !l.is_empty() && l.iter().all(|x| matches!(x, Value::Area(_))) => "areas",
+        _ => "value",
+    }
+}
+
+/// A field as its values, an area (or a route, or a list of areas) as its
+/// cells, another value as its text.
+fn value_json(v: &crate::rt::value::Value) -> String {
+    use crate::rt::value::Value;
+    let cells = |cs: &mut dyn Iterator<Item = (i32, i32)>| {
+        cs.map(|(x, y)| format!("[{x},{y}]"))
+            .collect::<Vec<_>>()
+            .join(",")
+    };
+    match v {
+        Value::Field(f) => format!(
+            "{{\"kind\":\"field\",\"width\":{},\"height\":{},\"values\":[{}]}}",
+            f.width,
+            f.height,
+            f.values
+                .iter()
+                .map(|x| x.to_string())
+                .collect::<Vec<_>>()
+                .join(",")
+        ),
+        Value::Area(a) => format!(
+            "{{\"kind\":\"area\",\"cells\":[{}]}}",
+            cells(&mut a.cells().iter().map(|c| (c.x, c.y)))
+        ),
+        Value::List(l) if value_kind(v) != "value" => format!(
+            "{{\"kind\":\"area\",\"cells\":[{}]}}",
+            cells(&mut l.iter().flat_map(|x| match x {
+                Value::Pos(p) => vec![(p.x, p.y)],
+                Value::Area(a) => a.cells().iter().map(|c| (c.x, c.y)).collect(),
+                _ => vec![],
+            }))
+        ),
+        v => format!(
+            "{{\"kind\":\"value\",\"text\":{}}}",
+            json_str(&crate::rt::inspect::show(v))
+        ),
+    }
+}
+
+/// A map's state as map text (D 8.1): the drawing with a legend character
+/// for each set of layer tiles, the game's ASCII glyph when it is free,
+/// and `at:` rows for entities, labels, wires and own heights.
+pub fn map_state_text(w: &crate::rt::world::World, id: crate::rt::value::MapId) -> String {
+    let map = &w.s.maps[id];
+    let default = w.default_layer();
+    let layers = map.layers.len();
+    let combo = |x: i32, y: i32| -> Vec<Option<String>> {
+        (0..layers)
+            .map(|l| map.tile(l, x, y).map(str::to_string))
+            .collect()
+    };
+    const POOL: &str = ".#,;:~=+*%&$@!?^<>|-_/\\(){}[]0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    let mut legend: Vec<(Vec<Option<String>>, char)> = vec![];
+    let mut rows = vec![];
+    for y in 0..map.height {
+        let mut row = String::new();
+        for x in 0..map.width {
+            let c = combo(x, y);
+            if c.iter().all(Option::is_none) {
+                row.push(' ');
+                continue;
+            }
+            let ch = match legend.iter().find(|(k, _)| *k == c) {
+                Some((_, ch)) => *ch,
+                None => {
+                    let top = c.iter().rev().flatten().next().cloned().unwrap_or_default();
+                    let glyph = w.glyph(&top);
+                    let used = |ch: char| legend.iter().any(|(_, c)| *c == ch);
+                    let ch = if glyph != '?' && glyph != ' ' && glyph != '`' && !used(glyph) {
+                        glyph
+                    } else {
+                        POOL.chars().find(|ch| !used(*ch)).unwrap_or('?')
+                    };
+                    legend.push((c.clone(), ch));
+                    ch
+                }
+            };
+            row.push(ch);
+        }
+        rows.push(row);
+    }
+    let mut out = format!(
+        "map {} size {}x{}\n\n```\n{}\n```\n\nlegend:\n",
+        map.name,
+        map.width,
+        map.height,
+        rows.join("\n")
+    );
+    for (c, ch) in &legend {
+        let mut words = vec![c[default].clone().unwrap_or_else(|| "none".into())];
+        for (l, t) in c.iter().enumerate() {
+            if l != default
+                && let Some(t) = t
+            {
+                words.push(map.layers[l].clone());
+                words.push(t.clone());
+            }
+        }
+        let lead = if *ch == ' ' {
+            "' '".to_string()
+        } else {
+            ch.to_string()
+        };
+        out.push_str(&format!("- {lead} {}\n", words.join(" ")));
+    }
+    // at: one row a cell, in reading order
+    let mut at: std::collections::BTreeMap<(i32, i32), Vec<String>> = Default::default();
+    for &((x, y), h) in &map.heights {
+        at.entry((y, x)).or_default().push(format!("height {h}"));
+    }
+    for e in w.s.entities_on(id) {
+        if let Some(p) = w.s.at(e)
+            && matches!(w.s.get(e).place, crate::rt::state::Place::Map(_))
+        {
+            let words = at.entry((p.y, p.x)).or_default();
+            if !words.iter().any(|w| w.starts_with("with ")) {
+                words.push(format!("with {}", w.s.get(e).kind));
+            }
+        }
+    }
+    for (l, cells) in &map.labels {
+        for &(x, y) in cells {
+            let words = at.entry((y, x)).or_default();
+            if !words.iter().any(|w| w.starts_with("as ")) {
+                words.push(format!("as {l}"));
+            }
+        }
+    }
+    for ((x, y), wire) in &map.wires {
+        at.entry((*y, *x)).or_default().push(format!("wire {wire}"));
+    }
+    if !at.is_empty() {
+        out.push_str("\nat:\n");
+        for ((y, x), mut words) in at {
+            // the order of the row's parts: height, with, as, wire (D 8.9)
+            words.sort_by_key(|w| {
+                ["height", "with", "as", "wire"]
+                    .iter()
+                    .position(|k| w.starts_with(k))
+            });
+            out.push_str(&format!("- {x},{y} {}\n", words.join(" ")));
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

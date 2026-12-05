@@ -17,6 +17,23 @@ pub fn check(files: &MemFiles, main: &str) -> String {
     rlml_core::carto::check_json(files, main)
 }
 
+/// `{"generators": [...], "diagnostics": [...]}`: the knobs (step 3b).
+pub fn generators(files: &MemFiles, main: &str) -> String {
+    rlml_core::carto::generators_json(files, main)
+}
+
+/// One generation as `rlml gen --json` prints it (step 3b).
+pub fn generate(
+    files: &MemFiles,
+    main: &str,
+    name: &str,
+    args: &[(String, String)],
+    seed: u64,
+    show: &[String],
+) -> String {
+    rlml_core::carto::generate_json(files, main, name, args, seed, show)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

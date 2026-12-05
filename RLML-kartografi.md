@@ -317,6 +317,25 @@ Vaiheella on kaksi osaa. Osa 3a ei riipu generoinnista, joten sen voi tehdä het
   - Yhden ruudun muutos muuttaa yhden rivin.
 
 **3b. Generointi:**
+
+**Tehty 5.12.2026.**
+- **Ydin** (`rlml-core/src/carto.rs`):
+  - `generators_json` luettelee pelin ja STD:n generaattorit kokoineen ja parametreineen. Parametrin oletus ja väli (`in a..b`) ovat nupin päät.
+  - `generate_json` generoi generaattorin tai kartan yksinään siemenellä ja nuppien arvoilla. Tulos on karttateksti (`map_state_text`: piirros, legendi pelin ASCII-merkein ja `at:`-rivit entiteeteille, nimiöille, johtimille ja omille korkeuksille), tilastot, ruutujen korkeudet (korkeuskäyriä varten), valitun yrityksen paikalliset nimet lajeineen ja pyydettyjen nimien arvot.
+  - `World::run_generator` ajaa generaattorin ilman karttariviä, ja `gen_capture` tallentaa valitun yrityksen paikalliset nimet.
+- **CLI:** `rlml gen … --json` tulostaa saman rakenteen.
+- **Wasm:** `carto_generators(bundle)` ja `carto_generate(bundle, name, args, seed, show)`.
+- **Sama tulos:** `crates/rlml-web/node/compare.sh` kääntää wasmin Nodelle ja vertaa sen JSONia natiiviin. Pages-työnkulku ajaa vertailun ennen julkaisua.
+  - Neljä tapausta tuottivat merkilleen saman tuloksen: biomimaailma, luolasto, luolaston pinta ja saaristokartta nupin kanssa.
+  - Biomimaailma (256×120) syntyy Nodessa noin 0,26 sekunnissa, ja sen JSON on noin 114 kt.
+- **Paketin koko:** wasm on 3,3 Mt, joten kevyttä `carto`-ominaisuutta ei tarvita nyt.
+- **Testit** (`tests/carto.rs`):
+  - Generoitu kartta (luolasto ja biomimaailma, omat korkeudet ja johdin mukana) ladataan tekstinä takaisin samoina tileinä, nimiöinä, entiteetteinä ja korkeuksina.
+  - JSON-rakenne, nupit ja virheet.
+- **Ei tehty:**
+  - `origin` (lehden sijainti maailmassa), koska ajossa ei ole vielä lehtien origoja.
+  - `areas` ja `texts`, koska `name_area` ei vielä toimi ajossa.
+- **Poikkeama:** `wasm-pack test` korvattiin Node-skriptillä, koska ympäristössä ei ole `wasm-pack`ia.
 - `gen::run(model, generator, args, seed, origin, want_locals)` jaetaan `rlml gen`-komennon kanssa. `rlml gen --json` tulostaa saman rakenteen kuin wasm.
 
 **Molemmat wasmiin:**

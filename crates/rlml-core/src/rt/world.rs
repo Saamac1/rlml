@@ -83,6 +83,10 @@ pub struct World<'m> {
     pub gen_set: Vec<(String, Value)>,
     pub gen_show: Option<String>,
     pub gen_shown: Option<Value>,
+    /// Keep every local of the chosen attempt in `gen_locals` (Kartografi's
+    /// scope, RLML-kartografi.md step 3b).
+    pub gen_capture: bool,
+    pub gen_locals: Vec<(String, Value)>,
     pub gen_last: Option<super::generate::GenStats>,
     /// Where each listener's wake interval starts in the sound count.
     pub heard_mark: std::collections::BTreeMap<EntityId, u64>,
@@ -275,6 +279,8 @@ impl<'m> World<'m> {
             gen_set: vec![],
             gen_show: None,
             gen_shown: None,
+            gen_capture: false,
+            gen_locals: vec![],
             gen_last: None,
             heard_mark: Default::default(),
             heard: Default::default(),

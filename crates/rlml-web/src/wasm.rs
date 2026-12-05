@@ -295,6 +295,51 @@ pub fn carto_patch_map(file: &str, src: &str, name: &str, text: &str) -> Result<
     rlml_core::carto::patch_map(file, src, name, text).map_err(err)
 }
 
+/// The game's generators and their knobs as JSON (RLML-kartografi.md
+/// step 3b).
+#[wasm_bindgen]
+pub fn carto_generators(bundle: JsValue) -> Result<String, JsValue> {
+    let (files, main) = carto_files(&bundle)?;
+    Ok(crate::carto::generators(&files, &main))
+}
+
+/// Generates a generator or a map alone: `args` is an object of parameter
+/// texts (`{"wet": "70%"}`), `show` an array of local names. JSON as
+/// `rlml gen --json`.
+#[wasm_bindgen]
+pub fn carto_generate(
+    bundle: JsValue,
+    name: &str,
+    args: JsValue,
+    seed: u32,
+    show: js_sys::Array,
+) -> Result<String, JsValue> {
+    let (files, main) = carto_files(&bundle)?;
+    let mut pairs = vec![];
+    if args.is_object() {
+        let obj: &js_sys::Object = args.unchecked_ref();
+        for k in js_sys::Object::keys(obj).iter() {
+            if let Some(k) = k.as_string() {
+                let v = Reflect::get(&args, &JsValue::from_str(&k))?;
+                let v = v
+                    .as_string()
+                    .or_else(|| v.as_f64().map(|n| n.to_string()))
+                    .unwrap_or_default();
+                pairs.push((k, v));
+            }
+        }
+    }
+    let show: Vec<String> = show.iter().filter_map(|v| v.as_string()).collect();
+    Ok(crate::carto::generate(
+        &files,
+        &main,
+        name,
+        &pairs,
+        seed as u64,
+        &show,
+    ))
+}
+
 fn carto_files(bundle: &JsValue) -> Result<(rlml_core::load::MemFiles, String), JsValue> {
     let main = Reflect::get(bundle, &JsValue::from_str("main"))?
         .as_string()

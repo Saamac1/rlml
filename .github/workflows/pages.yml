@@ -51,6 +51,11 @@ jobs:
       - name: Build
         run: crates/rlml-web/build.sh esimerkit/mini
 
+      # the wasm module generates what the native engine does: the same
+      # JSON as `rlml gen --json` (RLML-kartografi.md step 3b)
+      - name: Wasm and native generate the same
+        run: crates/rlml-web/node/compare.sh
+
       - name: Publish to gh-pages
         run: |
           site=$(mktemp -d)
