@@ -1,4 +1,4 @@
-//! The standard library's biomes and world (STD 10.3): every biome has
+//! The standard library's biomes and world (STD 10.3): all ten biomes have
 //! land in the world, each painter's own map is made with a start, and
 //! the world is the same for the same seed.
 
@@ -49,6 +49,10 @@ map M3 generate STD.ASHLANDS_MAP()
 map M4 generate STD.ISLANDS_MAP()
 map M5 generate STD.DESERT_MAP()
 map M6 generate STD.WOODLAND_MAP()
+map M7 generate STD.TUNDRA_MAP()
+map M8 generate STD.MOUNTAINS_MAP()
+map M9 generate STD.JUNGLE_MAP()
+map M10 generate STD.SAVANNA_MAP()
 map SHARES generate SHARES_GEN()
 
 // each biome's share of the world's land, by painter
@@ -61,6 +65,10 @@ generator SHARES_GEN() size 256x120:
     map.DESERT = biomes[STD.BIOME.DESERT].count * 100 / land.count
     map.MARSH = biomes[STD.BIOME.MARSH].count * 100 / land.count
     map.WOODLAND = biomes[STD.BIOME.WOODLAND].count * 100 / land.count
+    map.TUNDRA = biomes[STD.BIOME.TUNDRA].count * 100 / land.count
+    map.MOUNTAINS = biomes[STD.BIOME.MOUNTAINS].count * 100 / land.count
+    map.JUNGLE = biomes[STD.BIOME.JUNGLE].count * 100 / land.count
+    map.SAVANNA = biomes[STD.BIOME.SAVANNA].count * 100 / land.count
     map.LAND = land.count * 100 / tiles().count
 ```
 "#;
@@ -95,11 +103,24 @@ fn every_biome_has_land_in_the_world() {
         };
         let land = share("LAND");
         assert!((30..=45).contains(&land), "seed {seed}: land {land}%");
-        for b in [
-            "ISLANDS", "TAIGA", "ASHLANDS", "DESERT", "MARSH", "WOODLAND",
-        ] {
-            let s = share(b);
-            assert!((3..=50).contains(&s), "seed {seed}: {b} {s}% of the land");
+        let names = [
+            "ISLANDS",
+            "TUNDRA",
+            "MOUNTAINS",
+            "ASHLANDS",
+            "TAIGA",
+            "DESERT",
+            "JUNGLE",
+            "MARSH",
+            "SAVANNA",
+            "WOODLAND",
+        ];
+        let shares: Vec<(&str, i64)> = names.iter().map(|b| (*b, share(b))).collect();
+        for (b, s) in &shares {
+            assert!(
+                (2..=40).contains(s),
+                "seed {seed}: {b} {s}% of the land: {shares:?}"
+            );
         }
     }
 }
@@ -107,7 +128,9 @@ fn every_biome_has_land_in_the_world() {
 #[test]
 fn each_map_is_made_with_a_start() {
     let m = model();
-    for map in ["EARTH", "M1", "M2", "M3", "M4", "M5", "M6"] {
+    for map in [
+        "EARTH", "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "M9", "M10",
+    ] {
         let p = preview(&m, map, 7, &[], None).unwrap_or_else(|e| panic!("{map}: {}", e.message));
         assert!(p.map.iter().any(|r| !r.trim().is_empty()), "{map}");
         let mut w = rlml_core::rt::world::World::new_record(&m, 7, None, None).unwrap();

@@ -1,8 +1,9 @@
 # Biomit
 
 > Vakiokirjaston biomimoduulin (STD 10.3) esimerkki: yksi 256×120 ruudun
-> maailmakartta, jossa on saaristo ja meri, taiga, tuhkaerämaa, aavikko,
-> suo sekä lehtimetsä ja niitty. Biomit jatkuvat toisiinsa, koska ne
+> maailmakartta, jossa on saaristo ja meri, tundra ja jäätikkö, vuoristo,
+> tuhkaerämaa, taiga, aavikko, sademetsä, suo, savanni sekä lehtimetsä ja
+> niitty. Biomit jatkuvat toisiinsa, koska ne
 > lukevat samoja ilmastokenttiä. Vesi, laava ja kalliot estävät kulun, ja
 > kukkulat ja vuoret ovat korkeita (`height`). Sankari saa oikaista kulman
 > yli (`movement corners true`).

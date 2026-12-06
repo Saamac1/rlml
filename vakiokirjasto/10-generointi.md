@@ -102,7 +102,7 @@ fn PLACE(p: name, area: area = tiles()) -> area:
 
 ## 10.3 Biomit ja maailma
 
-Biomit ovat maaston tyyppejä: saaristo ja meri, taiga, tuhkaerämaa, aavikko, suo sekä lehtimetsä ja niitty. Jokainen biomi maalaa annetun alueen yhteisten ilmastokenttien mukaan. Koska kaikki biomit lukevat samoja kenttiä, vesi, rannat ja joet jatkuvat biomirajan yli. Kentät lasketaan maailman koordinaateista (moottoridokumentti, luku [6.5.2](../moottori/06-ajo.md#652-kentät)). Moduuli otetaan mukaan erikseen:
+Biomit ovat maaston tyyppejä: saaristo ja meri, tundra ja jäätikkö, vuoristo, tuhkaerämaa, taiga, aavikko, sademetsä, suo, savanni sekä lehtimetsä ja niitty. Jokainen biomi maalaa annetun alueen yhteisten ilmastokenttien mukaan. Koska kaikki biomit lukevat samoja kenttiä, vesi, rannat ja joet jatkuvat biomirajan yli. Kentät lasketaan maailman koordinaateista (moottoridokumentti, luku [6.5.2](../moottori/06-ajo.md#652-kentät)). Moduuli otetaan mukaan erikseen:
 
 ```
 include lib/std/biomes.rlml
@@ -122,12 +122,16 @@ include lib/std/biomes.rlml
 `BIOME_OF` on Whittaker-tyyppinen taulukko. Pieni kohina rikkoo rajat rosoisiksi. Ruutu kuuluu ensimmäiseen sopivaan biomiin:
 
 1. **Meri** kuuluu saaristoon (`BIOME.ISLANDS`).
-2. **Taiga:** kylmyys vähintään 64 %.
-3. **Tuhkaerämaa:** korkeus vähintään 86 %.
-4. **Saaristo:** lämmin rannikko, eli kolmen ruudun vyöhyke meren ympärillä, jossa kylmyys on alle 48 %.
-5. **Aavikko:** kosteus alle 42 %.
-6. **Suo:** kosteus vähintään 58 %.
-7. **Lehtimetsä ja niitty:** muu maa.
+2. **Tuhkaerämaa:** korkeus vähintään 89 %.
+3. **Vuoristo:** korkeus vähintään 80 %.
+4. **Tundra ja jäätikkö:** kylmyys vähintään 70 %.
+5. **Taiga:** kylmyys vähintään 62 %.
+6. **Saaristo:** lämmin rannikko, eli kolmen ruudun vyöhyke meren ympärillä, jossa kylmyys on alle 42 %.
+7. **Aavikko:** kosteus alle 40 %.
+8. **Sademetsä:** kuuma (kylmyys alle 50 %) ja kosteus vähintään 54 %.
+9. **Savanni:** muu kuuma maa.
+10. **Suo:** kosteus vähintään 58 %.
+11. **Lehtimetsä ja niitty:** muu maa.
 
 Rajat ovat kiinteitä prosentteja, joten sama kenttä antaa saman biomin kaikkialla. Peli voi korvata taulukon (`override STD.BIOME_OF`).
 
@@ -136,9 +140,13 @@ Rajat ovat kiinteitä prosentteja, joten sama kenttä antaa saman biomin kaikkia
 | Maalari | Nupit |
 | --- | --- |
 | `BIOME.ISLANDS(a, height, wet, names: list text = [])` | meri ja syvänne, rannat, rantakalliot, hiekka, palmut, lehtimetsä, kukkulat ja vuoret; kraken syvänteeseen ja aarre sisämaahan |
+| `BIOME.TUNDRA(a, height, cold, glacier: percent = 40%, stones: percent = 30%)` | jäkälikkö, lumilaikut, varvikko, kivikko, tunturit, lammet ja jää; jäätikkö kylmimmässä päässä (`glacier` laajentaa sitä) |
+| `BIOME.MOUNTAINS(a, height, cold, peaks: percent = 50%, passes: number in 0..3 = 1)` | harjanteet (`hump`), rakka, vuoret, lumihuiput, kalliot, alarinteiden niityt, lumi kylmässä ja solapolut (`river`) |
 | `BIOME.TAIGA(a, height, cold, forest: percent = 55%, stones: percent = 45%)` | sammal, tunturit, lumi, jäätyneet ja sulat järvet, kuusikko ja kivikko |
 | `BIOME.ASHLANDS(a, height, heat: field, ash: percent = 50%, cracks: number in 0..3 = 1)` | basaltti, tuhka, laava, jäähtynyt kuori, laavavirrat (`river`) ja obsidiaani |
 | `BIOME.DESERT(a, height, wet, dunes: percent = 50%, oases: percent = 30%)` | hiekka, dyynit, kivikot, kalliot ja keitaat (lampi ja palmut) |
+| `BIOME.JUNGLE(a, height, wet, trees: percent = 70%, ruins: percent = 40%)` | tiheä sademetsä, aluskasvillisuus, palmut aukeilla, kukkulat, mutkittelevat joet (`river`) ja rauniot aukiolla |
+| `BIOME.SAVANNA(a, height, wet, trees: percent = 25%, waterholes: percent = 30%)` | kuiva ruoho, vihreä ruoho kosteassa, harvat akaasiat, pensaat, kukkulat, kuivat hiekkauomat ja vesikuopat |
 | `BIOME.MARSH(a, height, wet, trees: percent = 40%, reeds: percent = 50%)` | ruoho, rahka, suo, avovesi ja silmäkkeet, kaisla ja koivut kuivilla kumpareilla |
 | `BIOME.WOODLAND(a, height, wet, trees: percent = 50%, flowers: percent = 40%)` | niitty, kukat, pensaat metsänreunassa, lehtimetsä, kukkulat ja purot (`river`) |
 
@@ -152,7 +160,7 @@ Rajat ovat kiinteitä prosentteja, joten sama kenttä antaa saman biomin kaikkia
 | `PAINT_WORLD(land: percent = 40%, pole: percent = 50%, names: list text = []) -> dict name area` | laskee ilmaston, valitsee biomit taulukosta, maalaa jokaisen alueen sen maalarilla ja palauttaa biomien alueet |
 | `LAND_START()` | nimeää aloitusruudun `START` suurimmalta yhtenäiseltä maalta, jolla voi kävellä (`components(passable())`) |
 | `generator WORLD(land, pole, names) size 256x120` | koko maailma: `PAINT_WORLD` ja `LAND_START` |
-| `MARSH_MAP`, `TAIGA_MAP`, `ASHLANDS_MAP`, `ISLANDS_MAP`, `DESERT_MAP`, `WOODLAND_MAP` | yhden maaston kartta 64×30; parametrit ovat maalarin nupit |
+| `MARSH_MAP`, `TAIGA_MAP`, `ASHLANDS_MAP`, `ISLANDS_MAP`, `DESERT_MAP`, `WOODLAND_MAP`, `TUNDRA_MAP`, `MOUNTAINS_MAP`, `JUNGLE_MAP`, `SAVANNA_MAP` | yhden maaston kartta 64×30; parametrit ovat maalarin nupit |
 
 Peli, joka haluaa maailmaan omia kohteitaan, kirjoittaa oman generaattorin, joka kutsuu `PAINT_WORLD`-funktiota ja lisää kohteet, esimerkiksi luolan suun.
 
@@ -165,18 +173,22 @@ Peli, joka haluaa maailmaan omia kohteitaan, kirjoittaa oman generaattorin, joka
 | `MARSH`, `MARSH.moss` | `marsh` | |
 | `REEDS` | `reeds` | |
 | `SAND`, `SAND.dune` | `beach` | dyyni 1 |
-| `GRASS`, `GRASS.meadow`, `GRASS.flowers` | `grass` | |
+| `GRASS`, `GRASS.meadow`, `GRASS.flowers`, `GRASS.dry` | `grass` | |
+| `LICHEN` | `grass` | |
 | `SHRUBS` | `shrubs` | |
 | `FOREST.conifer`, `FOREST.deciduous`, `FOREST.palm` | `conifer`, `deciduous`, `palm` | |
-| `HILL`, `MOUNTAIN` | `hill`, `mountain` | 2, 5 |
+| `FOREST.jungle`, `FOREST.acacia` | `deciduous` | |
+| `HILL`, `MOUNTAIN`, `MOUNTAIN.peak` | `hill`, `mountain` | 2, 5, huippu 7 |
+| `SCREE` | `stones` | 2 |
 | `SNOW`, `ICE` | `snow`, `ice` | |
+| `GLACIER` | `ice` | 2 |
 | `FELL`, `STONES` | `fell`, `stones` | 3, 1 |
 | `LAVA`, `LAVA.crust` | `lava` | laava estää, kuori ei |
 | `ASH`, `BASALT`, `OBSIDIAN` | `ash` | |
 | `CLIFF` | `cliff` | estää; 3 |
 | `TRAIL`, `TRAIL.boards` | `grass` (pattern `planks` pitkospuilla) | |
 
-Piirteet ovat entiteettejä, jotka piirretään symboleina: `STD.TREASURE` (`treasure`) ja `STD.KRAKEN` (`kraken`, `decor`). Kartografin merikartan muut piirteet (talo, rauniot, kalloluola ja tulivuori) siirtyvät moduuliin, kun merikartta siirtyy (RLML-kartografi.md, vaihe 4). Paperityylin lajit ovat dataformaattien luvussa [9.6](../dataformaatit/09-ulkoasu.md#96-paperikartta-paper).
+Piirteet ovat entiteettejä, jotka piirretään symboleina: `STD.TREASURE` (`treasure`), `STD.KRAKEN` (`kraken`, `decor`) ja sademetsän `STD.RUINS` (`ruins`). Kartografin merikartan muut piirteet (talo, kalloluola ja tulivuori) siirtyvät moduuliin, kun merikartta siirtyy (RLML-kartografi.md, vaihe 4). Paperityylin lajit ovat dataformaattien luvussa [9.6](../dataformaatit/09-ulkoasu.md#96-paperikartta-paper).
 
 **Saumat.** Maailma generoidaan kerralla yhtenä karttana. `HEIGHT` valitsee merenpinnan kartan kvantiilista, joten lehti kerrallaan generoidut kartat eivät vielä jatku toisiinsa (luku [14](14-avoimet-kysymykset.md)).
 

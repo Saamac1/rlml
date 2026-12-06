@@ -370,6 +370,7 @@ Vaiheella on kaksi osaa. Osa 3a ei riipu generoinnista, joten sen voi tehdä het
   - JS-generaattorit (`generate`, `generateCave`) jäävät rinnalle, koska STD:n saaristossa ei vielä ole nimiä, kyliä, raunioita eikä kalloluolaa, eikä STD:ssä ole luolageneraattoria.
   - Rinnevarjostusta ei tehty. Korkeuskäyrät riittävät käyttäjän pyyntöön.
   - Generaattorit olivat ensin vain vakiokirjaston. **Tehty 5.12.2026:** projektitilassa lista ja generointi tulevat palvelimelta (`GET /api/generators`, `GET /api/gen`), joten pelin omat generaattorit ovat mukana. Projektin generoitu kartta avautuu vain luku -tilaan generaattorinsa nupeilla; karttarivin argumentit pysyvät voimassa, ja vain liikutetut nupit lähetetään.
+- **Maastonapit (6.12.2026).** RLML-generaattori on uuden merikartan oletussisältö, ja generaattori valitaan **Maasto**-napeista suomenkielisin nimin (pelin omat ensin). Vakiokirjastossa on kymmenen maastoa: saaristo, lehtimetsä, suo, taiga, tundra, vuoristo, aavikko, savanni, sademetsä ja tuhkamaa, sekä maailma.
 - **Wasmin kopiointi.** `tools/build-rlml.sh RLML_REPO` kopioi wasm-paketin ja STD:n tiedostot hakemistoon `vendor/rlml/`, ja `tools/build-sw.js` lisää ne välimuistiin.
 - **Uusi kartta → Generoi:**
   - generaattorilista

@@ -5,7 +5,7 @@
 > maalarien sisältö viritetään tässä tiedostossa.
 >
 > Kolme ilmastokenttää (korkeus, kylmyys, kosteus) kuvaa maailman, ja
-> `BIOME_OF` jakaa maan kuudeksi biomiksi. Jokainen biomi on maalari: `fn`,
+> `BIOME_OF` jakaa maan kymmeneksi biomiksi. Jokainen biomi on maalari: `fn`,
 > joka maalaa annetun alueen ja lukee yhteisiä kenttiä. Maalarien
 > satunnaiset ytimet käyttävät kiinteitä avaimia, joten sama avain antaa
 > saman maaston kaikkialla. `PAINT_WORLD` maalaa koko maailman, ja
@@ -27,15 +27,22 @@ tiles
 - GRASS
 - GRASS.meadow
 - GRASS.flowers
+- GRASS.dry
+- LICHEN
 - SHRUBS
 - FOREST
 - FOREST.conifer
 - FOREST.deciduous
 - FOREST.palm
+- FOREST.jungle
+- FOREST.acacia
 - HILL height 2
 - MOUNTAIN height 5
+- MOUNTAIN.peak height 7
+- SCREE height 2
 - SNOW
 - ICE
+- GLACIER height 2
 - FELL height 3
 - STONES height 1
 - LAVA blocks move
@@ -59,14 +66,21 @@ tiles.glyphs ascii
 - GRASS . fg 5a9a4a
 - GRASS.meadow , fg 6aaa4a
 - GRASS.flowers * fg d080c0
+- GRASS.dry „ fg b8a850
+- LICHEN ° fg a8b090
 - SHRUBS ″ fg 4a8a3a
 - FOREST.conifer ♠ fg 2a6a3a
 - FOREST.deciduous ♣ fg 3a8a2a
 - FOREST.palm ¶ fg 6aaa3a
+- FOREST.jungle ♣ fg 1a8a3a bg 0a2a12
+- FOREST.acacia ♣ fg a09a40
 - HILL ∩ fg 8a9a5a
 - MOUNTAIN ▲ fg a0a0a0
+- MOUNTAIN.peak ▲ fg f0f4f8
+- SCREE ∴ fg 8a8580
 - SNOW . fg e0e8f0
 - ICE _ fg a0d0f0
+- GLACIER ≡ fg c8e4f4
 - FELL ^ fg 9a9aa0
 - STONES : fg 8a8a90
 - LAVA ≈ fg ff7020 bg 601000
@@ -79,6 +93,7 @@ tiles.glyphs ascii
 - TRAIL.boards = fg a07040
 - GLYPH.TREASURE X fg f0d040
 - GLYPH.KRAKEN & fg c04060
+- GLYPH.RUINS Π fg c0b090
 
 tiles.glyphs paper
 - WATER water
@@ -87,14 +102,20 @@ tiles.glyphs paper
 - REEDS reeds
 - SAND beach
 - GRASS grass
+- GRASS.dry grass
+- LICHEN grass
 - SHRUBS shrubs
 - FOREST.conifer conifer
 - FOREST.deciduous deciduous
 - FOREST.palm palm
+- FOREST.jungle deciduous
+- FOREST.acacia deciduous
 - HILL hill
 - MOUNTAIN mountain
+- SCREE stones
 - SNOW snow
 - ICE ice
+- GLACIER ice
 - FELL fell
 - STONES stones
 - LAVA lava
@@ -106,12 +127,16 @@ tiles.glyphs paper
 - TRAIL.boards grass pattern planks
 - TREASURE treasure
 - KRAKEN kraken decor
+- RUINS ruins
 
 entity TREASURE
 - render GLYPH.TREASURE
 
 entity KRAKEN
 - render GLYPH.KRAKEN
+
+entity RUINS
+- render GLYPH.RUINS
 
 ```roguescript
 // ---- the climate (STD 10.3): fields the biomes share
@@ -150,19 +175,29 @@ fn BIOME_OF(height: field, cold: field, wet: field) -> dict name area:
     sea = height.below(50%)
     land = tiles() - sea
     coast = gradient(from: sea, radius: 3).above(1%) and land
-    taiga = land and c.above(64%)
-    ash = (land - taiga) and h.above(86%)
-    shore = (coast - taiga - ash) and c.below(48%)
-    rest = land - taiga - ash - shore
-    desert = rest and w.below(42%)
-    marsh = (rest - desert) and w.above(58%)
+    high = land and h.above(80%)
+    ash = high and h.above(89%)
+    mountains = high - ash
+    tundra = (land - high) and c.above(70%)
+    taiga = (land - tundra - high) and c.above(62%)
+    shore = (coast - tundra - high - taiga) and c.below(42%)
+    rest = land - tundra - high - taiga - shore
+    desert = rest and w.below(40%)
+    hot = (rest - desert) and c.below(50%)
+    jungle = hot and w.above(54%)
+    savanna = hot - jungle
+    marsh = (rest - desert - hot) and w.above(58%)
     biomes = {}
     biomes[BIOME.ISLANDS] = sea or shore
-    biomes[BIOME.TAIGA] = taiga
+    biomes[BIOME.TUNDRA] = tundra
+    biomes[BIOME.MOUNTAINS] = mountains
     biomes[BIOME.ASHLANDS] = ash
+    biomes[BIOME.TAIGA] = taiga
     biomes[BIOME.DESERT] = desert
+    biomes[BIOME.JUNGLE] = jungle
     biomes[BIOME.MARSH] = marsh
-    biomes[BIOME.WOODLAND] = rest - desert - marsh
+    biomes[BIOME.SAVANNA] = savanna
+    biomes[BIOME.WOODLAND] = rest - desert - hot - marsh
     return biomes
 
 // ---- the painters
@@ -245,6 +280,54 @@ fn BIOME.WOODLAND(a: area, height: field, wet: field, trees: percent = 50%, flow
     carve(a and height.above(84%), HILL)
     carve(a and river(1..2, wander: 35%, from: north, key: "STD.WOODLAND.brooks"), RIVER)
 
+fn BIOME.TUNDRA(a: area, height: field, cold: field, glacier: percent = 40%, stones: percent = 30%):
+    ponds = a and value_noise(scale: 5, key: "STD.TUNDRA.ponds").below(14%)
+    sheet = a and cold.above(lerp(96%, 72%, glacier))
+    carve(a, LICHEN)
+    carve(a and value_noise(scale: 6, key: "STD.TUNDRA.snow").above(64%), SNOW)
+    carve(sprinkle(a - ponds, share: 12%, key: "STD.TUNDRA.shrubs"), SHRUBS)
+    carve(sprinkle(a - ponds, share: lerp(0%, 25%, stones), key: "STD.TUNDRA.stones"), STONES)
+    carve(a and height.above(84%), FELL)
+    carve(ponds, WATER)
+    carve(ponds and cold.above(70%), ICE)
+    carve(sheet, GLACIER)
+
+fn BIOME.MOUNTAINS(a: area, height: field, cold: field, peaks: percent = 50%, passes: number in 0..3 = 1):
+    ridges = hump(value_noise(scale: 10, octaves: 3, key: "STD.MOUNTAINS.ridges"), 46%, 54%, width: 16%)
+    rock = blend(height, ridges, 55%)
+    carve(a, SCREE)
+    carve(a and rock.below(40%), GRASS.meadow)
+    carve(a and rock.above(62%), MOUNTAIN)
+    carve(a and rock.above(lerp(96%, 74%, peaks)), MOUNTAIN.peak)
+    carve(a and rock.between(56%, 62%) and value_noise(scale: 3, key: "STD.MOUNTAINS.cliffs").above(62%), CLIFF)
+    carve(a and rock.below(40%) and cold.above(60%), SNOW)
+    carve(a and river(passes, width: 1..1, wander: 30%, from: west, key: "STD.MOUNTAINS.passes"), TRAIL)
+
+fn BIOME.JUNGLE(a: area, height: field, wet: field, trees: percent = 70%, ruins: percent = 40%):
+    canopy = a and value_noise(scale: 6, octaves: 2, key: "STD.JUNGLE.canopy").above(lerp(70%, 15%, trees))
+    carve(a, GRASS)
+    carve(sprinkle(a, share: 40%, key: "STD.JUNGLE.undergrowth"), SHRUBS)
+    carve(canopy, FOREST.jungle)
+    carve(sprinkle(a - canopy, share: 20%, key: "STD.JUNGLE.palms"), FOREST.palm)
+    carve(a and height.above(84%), HILL)
+    for p in cells(10, key: "STD.JUNGLE.ruins"):
+        if p in a and chance(ruins):
+            carve(near(p, 2) and a, GRASS)
+            carve(sprinkle(near(p, 2) and a, share: 30%, key: "STD.JUNGLE.rubble"), STONES)
+            spawn(RUINS, at: near(p, 0) and a)
+    carve(a and river(2..3, width: 1..2, wander: 60%, from: north, key: "STD.JUNGLE.rivers"), RIVER)
+
+fn BIOME.SAVANNA(a: area, height: field, wet: field, trees: percent = 25%, waterholes: percent = 30%):
+    carve(a, GRASS.dry)
+    carve(a and wet.above(55%), GRASS)
+    carve(sprinkle(a, share: 6%, key: "STD.SAVANNA.shrubs"), SHRUBS)
+    carve(sprinkle(a, share: lerp(2%, 20%, trees), spaced: true, key: "STD.SAVANNA.acacias"), FOREST.acacia)
+    carve(a and height.above(86%), HILL)
+    carve(a and river(1..2, wander: 50%, from: north, key: "STD.SAVANNA.washes"), SAND)
+    for p in cells(14, key: "STD.SAVANNA.holes"):
+        if p in a and chance(waterholes):
+            carve(near(p, 1) and a, WATER)
+
 // ---- the world and the single maps
 
 // paints the whole map from the climate and gives the biomes' areas
@@ -255,10 +338,14 @@ fn PAINT_WORLD(land: percent = 40%, pole: percent = 50%, names: list text = []) 
     wet = WET(height, sea)
     biomes = BIOME_OF(height, cold, wet)
     BIOME.ISLANDS(biomes[BIOME.ISLANDS], height, wet, names: names)
+    BIOME.TUNDRA(biomes[BIOME.TUNDRA], height, cold)
+    BIOME.MOUNTAINS(biomes[BIOME.MOUNTAINS], height, cold)
     BIOME.TAIGA(biomes[BIOME.TAIGA], height, cold)
     BIOME.ASHLANDS(biomes[BIOME.ASHLANDS], height, invert(cold))
     BIOME.DESERT(biomes[BIOME.DESERT], height, wet)
+    BIOME.JUNGLE(biomes[BIOME.JUNGLE], height, wet)
     BIOME.MARSH(biomes[BIOME.MARSH], height, wet)
+    BIOME.SAVANNA(biomes[BIOME.SAVANNA], height, wet)
     BIOME.WOODLAND(biomes[BIOME.WOODLAND], height, wet)
     return biomes
 
@@ -301,5 +388,24 @@ generator DESERT_MAP(dunes: percent = 50%, oases: percent = 30%) size 64x30:
 generator WOODLAND_MAP(trees: percent = 50%, flowers: percent = 40%) size 64x30:
     height = RELIEF()
     BIOME.WOODLAND(tiles(), height, WET(height, SEA(height)), trees: trees, flowers: flowers)
+    LAND_START()
+generator TUNDRA_MAP(glacier: percent = 40%, stones: percent = 30%) size 64x30:
+    height = RELIEF()
+    BIOME.TUNDRA(tiles(), height, COLD(height, pole: 80%), glacier: glacier, stones: stones)
+    LAND_START()
+
+generator MOUNTAINS_MAP(peaks: percent = 50%, passes: number in 0..3 = 1) size 64x30:
+    height = RELIEF()
+    BIOME.MOUNTAINS(tiles(), height, COLD(height), peaks: peaks, passes: passes)
+    LAND_START()
+
+generator JUNGLE_MAP(trees: percent = 70%, ruins: percent = 40%) size 64x30:
+    height = RELIEF()
+    BIOME.JUNGLE(tiles(), height, field_of(tiles(), 80%), trees: trees, ruins: ruins)
+    LAND_START()
+
+generator SAVANNA_MAP(trees: percent = 25%, waterholes: percent = 30%) size 64x30:
+    height = RELIEF()
+    BIOME.SAVANNA(tiles(), height, WET(height, SEA(height)), trees: trees, waterholes: waterholes)
     LAND_START()
 ```

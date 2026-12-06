@@ -4,6 +4,11 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 6.12.2026 (uudet biomit):** biomimoduulissa on neljä uutta biomia, ja maailma jakautuu kymmeneen biomiin (luku [10.3](10-generointi.md#103-biomit-ja-maailma)).
+- Uudet maalarit `BIOME.TUNDRA` (tundra ja jäätikkö), `BIOME.MOUNTAINS` (vuoristo), `BIOME.JUNGLE` (sademetsä) ja `BIOME.SAVANNA` (savanni), sekä niiden kartat `TUNDRA_MAP`, `MOUNTAINS_MAP`, `JUNGLE_MAP` ja `SAVANNA_MAP`.
+- `BIOME_OF` saa uudet rajat: korkea maa on vuoristoa ja korkein tuhkaerämaata, kylmin maa tundraa, ja kuuma maa jakautuu sademetsään ja savanniin. Sama siemen antaa siksi eri maailman kuin ennen.
+- Uudet tilet `GRASS.dry`, `LICHEN`, `FOREST.jungle`, `FOREST.acacia`, `MOUNTAIN.peak`, `SCREE` ja `GLACIER` sekä piirre `STD.RUINS`.
+
 **Muutokset 5.12.2026 (selite):** kysely `SEEN` luettelee näkyvien merkkien nimet paneelin selitettä varten. STD:n ja biomimoduulin merkeillä on selitetekstit (luku [9](09-aanet-viestit-ja-tekstit.md)).
 
 **Muutokset 5.12.2026 (biomit ja maailma):** moduuli `lib/std/biomes.rlml` on tehty (luku [10.3](10-generointi.md#103-biomit-ja-maailma)).
