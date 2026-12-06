@@ -939,6 +939,12 @@ impl<'m> App<'m> {
             && self.r.w.s.player.is_some_and(|p| self.r.w.s.get(p).alive)
     }
 
+    /// The game goes on without a living player: it died or there is
+    /// none (M 5.1, M 6.1.2).
+    pub fn without_player(&self) -> bool {
+        self.playing && !self.r.w.s.player.is_some_and(|p| self.r.w.s.get(p).alive)
+    }
+
     /// The frame for the window now.
     /// The member to mark now: with more than one member, the one whose
     /// input is awaited, flashing when its turn starts and then blinking
@@ -1186,9 +1192,12 @@ impl<'m> App<'m> {
             }
             ItemAction::Tab(t) => self.select_tab(&t),
             ItemAction::Read(l) => self.read_log(&l),
-            // a panel is read at any time, a menu on the turn
+            // a panel is read at any time, a menu on the turn or when the
+            // player is gone: the pause menu is the way out (M 5.1)
             ItemAction::Open { menu, stack } => {
-                if self.players_turn() || self.m.kind(&menu) == Some(rlml_core::model::Kind::Panel)
+                if self.players_turn()
+                    || self.without_player()
+                    || self.m.kind(&menu) == Some(rlml_core::model::Kind::Panel)
                 {
                     self.open(&menu, stack);
                 }

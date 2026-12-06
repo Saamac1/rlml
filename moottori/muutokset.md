@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Korjaus 6.12.2026 (valikko kuoleman jälkeen):** valikon avaava nappi toimii myös, kun pelaajaa ei ole tai se on kuollut. Ennen nappi toimi vain pelaajan vuorolla, joten kosketusnäytöllä taukovalikkoon ja pelistä pois ei päässyt kuoleman jälkeen (luku [7](07-esitys.md)).
+
 **Muutokset 5.12.2026 (muunnelman teksti):** paneeli hakee tilen nimiarvon tekstin myös avaimesta, jossa nimi on isoin kirjaimin (`STAIR.down` → `STAIR.DOWN`), koska muunnelma ei kelpaa tekstiavaimeksi (luku [7.7](07-esitys.md#77-paneelit)).
 
 **Muutokset 5.12.2026 (generoinnin ytimet funktiossa):** satunnaiset ytimet ja muut generoinnin funktiot ovat sallittuja myös `fn`-funktiossa, jota generaattori kutsuu. Ajo antaa käyttöhetken virheen, jos niitä kutsutaan generoinnin ulkopuolella (luku [9.3](09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot)). Näin vakiokirjaston biomien maalarit voivat olla funktioita.

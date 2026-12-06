@@ -3286,3 +3286,61 @@ fn the_demos_show_what_is_seen() {
         );
     }
 }
+
+/// A rat bites the player to death (STD 8).
+fn kill_the_player(app: &mut App) {
+    use rlml_core::rt::state::Place;
+    use rlml_core::rt::value::{CommandValue, Pos, Value};
+    let w = &mut app.r.w;
+    let p = w.s.player.unwrap();
+    let rat = (0..w.s.entities.len())
+        .find(|&e| w.s.get(e).kind == "RAT" && w.s.get(e).alive)
+        .unwrap();
+    let at = w.s.at(p).unwrap();
+    w.s.get_mut(rat).place = Place::Map(Pos {
+        map: at.map,
+        x: at.x + 1,
+        y: at.y,
+    });
+    let attack = CommandValue {
+        name: "STD.ATTACK".into(),
+        args: vec![(None, Value::Entity(p))],
+    };
+    for _ in 0..30 {
+        if !app.r.w.s.get(p).alive {
+            break;
+        }
+        app.r.w.start_command(rat, &attack).unwrap();
+    }
+    assert!(!app.r.w.s.get(p).alive);
+}
+
+#[test]
+fn after_death_the_pause_menu_opens_from_its_key_and_its_button() {
+    // the minigame on a phone: the pad's menu button
+    let f = mini_as_is();
+    let m = model(&f);
+    let mut app = App::new(&m, 7, (40, 60)).unwrap();
+    app.draw();
+    kill_the_player(&mut app);
+    app.tick(ms(500)).unwrap();
+    assert!(app.without_player() && !app.players_turn());
+    let (r, _) = app
+        .view
+        .buttons
+        .iter()
+        .find(
+            |(_, a)| matches!(a, rlml_app::menu::ItemAction::Open { menu, .. } if menu == "PAUSE"),
+        )
+        .cloned()
+        .expect("the pad has a menu button");
+    app.mouse_press(click(), r.x + 1, r.y, ms(600)).unwrap();
+    assert!(app.menus.is_open(), "the button opens the pause menu");
+    press(&mut app, "esc");
+    assert!(!app.menus.is_open());
+    // the key too, and QUIT leads out of the game
+    press(&mut app, "esc");
+    assert!(app.menus.is_open());
+    let s = screen(&mut app);
+    assert!(s.contains("Lopeta"), "{s}");
+}
