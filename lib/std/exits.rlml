@@ -82,11 +82,11 @@ query EDGE_CROSSES(who: entity) -> bool:
 
 after enter(who, p, prev) as EDGE_STEP when prev != none and distance(p, prev) == 1 and EDGE_CROSSES(who):
     if p.y < prev.y and p in label(N) and map.N != 0:
-        travel(who, map.N, at: S, align: true)
+        travel(who, map.N, at: S, align: N)
     elif p.y > prev.y and p in label(S) and map.S != 0:
-        travel(who, map.S, at: N, align: true)
+        travel(who, map.S, at: N, align: S)
     elif p.x > prev.x and p in label(E) and map.E != 0:
-        travel(who, map.E, at: W, align: true)
+        travel(who, map.E, at: W, align: E)
     elif p.x < prev.x and p in label(W) and map.W != 0:
-        travel(who, map.W, at: E, align: true)
+        travel(who, map.W, at: E, align: W)
 ```

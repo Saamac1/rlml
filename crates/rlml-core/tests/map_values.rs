@@ -1,0 +1,254 @@
+//! Findings of the Adventure test, step 2 (RLML-adventure.md): the
+//! direction between two cells (`dir_to`, M 9.3), a label as a value where
+//! the type is `label` (RS 2.6), `travel` to a cell of another map
+//! (`travel(e, to: p)`, RS 6.4), and several labels on one cell with
+//! `align` by a named group (D 8.5).
+
+use std::path::Path;
+
+use rlml_core::load::MemFiles;
+use rlml_core::model::Model;
+use rlml_core::rt::play::Session;
+use rlml_core::rt::state::Place;
+use rlml_core::rt::value::Value;
+
+fn read_tree(root: &Path, dir: &Path, out: &mut std::collections::BTreeMap<String, String>) {
+    for e in std::fs::read_dir(dir).unwrap().flatten() {
+        let p = e.path();
+        if e.file_name().to_string_lossy().starts_with('.') {
+            continue;
+        }
+        if p.is_dir() {
+            read_tree(root, &p, out);
+        } else {
+            out.insert(
+                p.strip_prefix(root)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/"),
+                std::fs::read_to_string(&p).unwrap(),
+            );
+        }
+    }
+}
+
+const GAME: &str = r#"game T
+- start ROOM_A
+- keys GAME
+- OUT
+
+include lib/std.rlml
+
+settings
+- style ascii
+- language fi
+
+tiles
+- WALL blocks move sight sound
+- default blocks none lit
+
+entity MARK
+- MARKED
+
+map ROOM_A
+
+```
+##D##
+W@.mE
+##D##
+```
+
+legend:
+- # WALL
+- . FLOOR
+- @ FLOOR as START
+- W FLOOR as W
+- E FLOOR as E as DOOR
+- D FLOOR as DOOR
+- m FLOOR with MARK
+
+map ROOM_B
+
+```
+#####
+W...E
+W...E
+#####
+```
+
+legend:
+- # WALL
+- . FLOOR
+- W FLOOR as W
+- E FLOOR as E
+
+keys GAME
+- MOVE.EAST l
+- DIRS d
+- EDGE e
+- TO_B b
+- ALIGNED a
+- FETCH f
+
+component MARKED
+
+component OUT
+- a dir default none
+- b dir default none
+- c dir default none
+- d dir default none
+- edge name default none
+- east bool default false
+- mark entity default none
+
+```roguescript
+on begin():
+    game.OUT.mark = (entities() where it has MARKED).first
+
+query EDGE_OF(p: pos) -> label:
+    if p in label(W):
+        return W
+    if p in label(E):
+        return E
+    return none
+
+fn GO(who: entity, l: label):
+    travel(who, ROOM_B, at: l)
+
+command DIRS() cost 0:
+    game.OUT.a = dir_to(pos(1, 1), pos(2, 1))
+    game.OUT.b = dir_to(pos(1, 1), pos(4, 0))
+    game.OUT.c = dir_to(pos(1, 1), pos(1, 1))
+    game.OUT.d = dir_to(pos(3, 1), pos(1, 2))
+
+command EDGE() cost 0:
+    game.OUT.edge = EDGE_OF(actor.at)
+    game.OUT.east = EDGE_OF(actor.at) == E
+
+command TO_B() cost 100:
+    GO(actor, W)
+
+command ALIGNED() cost 100:
+    travel(actor, ROOM_B, at: W, align: E)
+
+command FETCH() cost 0:
+    travel(game.OUT.mark, to: actor.at + east)
+```
+"#;
+
+fn model() -> Model {
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut f = MemFiles::default();
+    read_tree(&repo, &repo.join("lib"), &mut f.engine);
+    f.game.insert("game.rlml".into(), GAME.into());
+    let (m, r) = rlml_core::check_game(&f, "game.rlml");
+    let errors: Vec<String> = r.errors().map(|d| d.to_string()).collect();
+    assert!(errors.is_empty(), "{errors:#?}");
+    m
+}
+
+fn place(s: &Session, e: usize) -> (String, i32, i32) {
+    let w = &s.r.w;
+    match w.s.get(e).place {
+        Place::Map(p) => (w.s.maps[p.map].name.clone(), p.x, p.y),
+        _ => panic!("off the map"),
+    }
+}
+
+fn at(s: &Session) -> (String, i32, i32) {
+    place(s, s.r.w.s.player.unwrap())
+}
+
+fn out(s: &Session, field: &str) -> Value {
+    let c = s.r.w.s.game.components.iter().find(|c| c.name == "OUT");
+    c.and_then(|c| c.get(field)).cloned().unwrap()
+}
+
+fn press(s: &mut Session, keys: &str) {
+    for k in keys.split_whitespace() {
+        s.press(k).unwrap();
+    }
+}
+
+fn cell(map: &str, x: i32, y: i32) -> (String, i32, i32) {
+    (map.to_string(), x, y)
+}
+
+#[test]
+fn dir_to_gives_the_step_toward_a_cell() {
+    let m = model();
+    let mut s = Session::start(&m, 7).unwrap();
+    press(&mut s, "d");
+    assert_eq!(out(&s, "a").to_string(), "east");
+    // farther away, the signs of the offset
+    assert_eq!(out(&s, "b").to_string(), "northeast");
+    assert_eq!(out(&s, "c").to_string(), "none");
+    assert_eq!(out(&s, "d").to_string(), "southwest");
+}
+
+#[test]
+fn a_label_is_a_value_where_the_type_is_label() {
+    let m = model();
+    let mut s = Session::start(&m, 7).unwrap();
+    press(&mut s, "e");
+    assert_eq!(out(&s, "edge"), Value::None);
+    // the east edge: a query returns the label, and it compares with one
+    press(&mut s, "l l l e");
+    assert_eq!(at(&s), cell("ROOM_A", 4, 1));
+    assert_eq!(out(&s, "edge"), Value::Name("E".into()));
+    assert_eq!(out(&s, "east"), Value::Bool(true));
+    // a function's `label` parameter takes a label as written
+    press(&mut s, "b");
+    assert_eq!(at(&s).0, "ROOM_B");
+    assert_eq!(at(&s).1, 0);
+}
+
+#[test]
+fn a_bare_name_is_still_an_error_where_no_label_is_wanted() {
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut f = MemFiles::default();
+    read_tree(&repo, &repo.join("lib"), &mut f.engine);
+    let game = GAME.replace(
+        "game.OUT.a = dir_to(",
+        "game.OUT.a = NOWHERE\n    game.OUT.a = dir_to(",
+    );
+    f.game.insert("game.rlml".into(), game);
+    let (_, r) = rlml_core::check_game(&f, "game.rlml");
+    let errors: Vec<String> = r.errors().map(|d| d.to_string()).collect();
+    assert!(
+        errors
+            .iter()
+            .any(|e| e.contains("`NOWHERE` is not defined")),
+        "{errors:#?}"
+    );
+}
+
+#[test]
+fn travel_to_a_cell_of_another_map() {
+    let m = model();
+    let mut s = Session::start(&m, 7).unwrap();
+    let mark = match out(&s, "mark") {
+        Value::Entity(e) => e,
+        v => panic!("{v:?}"),
+    };
+    assert_eq!(place(&s, mark), cell("ROOM_A", 3, 1));
+    press(&mut s, "b");
+    let me = at(&s);
+    assert_eq!(me.0, "ROOM_B");
+    // the mark comes from ROOM_A to the cell east of the player
+    press(&mut s, "f");
+    assert_eq!(place(&s, mark), cell("ROOM_B", me.1 + 1, me.2));
+}
+
+#[test]
+fn a_cell_has_several_labels_and_align_names_the_group() {
+    let m = model();
+    let mut s = Session::start(&m, 7).unwrap();
+    let a = &s.r.w.s.maps[0];
+    assert_eq!(a.label("E"), &[(4, 1)]);
+    assert_eq!(a.label("DOOR"), &[(2, 0), (4, 1), (2, 2)]);
+    // the east cell is 0 in `E` but 1 in `DOOR`, which comes first in the
+    // map's groups; `align: E` takes the index in `E`
+    press(&mut s, "l l l a");
+    assert_eq!(at(&s), cell("ROOM_B", 0, 1));
+}

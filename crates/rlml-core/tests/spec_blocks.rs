@@ -83,10 +83,10 @@ fn every_block_lexes() {
 const SNIPPETS: &[(&str, usize, &str)] = &[
     (
         "roguescript/02-yleinen-syntaksi.md",
-        156,
+        168,
         "a loop and statements",
     ),
-    ("roguescript/02-yleinen-syntaksi.md", 190, "two statements"),
+    ("roguescript/02-yleinen-syntaksi.md", 202, "two statements"),
     (
         "roguescript/05-funktiot-ja-lausekkeet.md",
         47,

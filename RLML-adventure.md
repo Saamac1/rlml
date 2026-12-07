@@ -133,10 +133,11 @@ Tehty 8.12.2026 samassa haarassa:
 - **Testit:** `adventure_the_chalice_comes_home` kulkee avaimen portille, odottaa portin aukeamista, pudottaa avaimen, hakee maljan hallista ja vie sen sisään; testi tarkistaa portin vaiheet, avaimen ja maljan paikat, kiireen ja voiton. Golden-läpipeluu `adventure_chalice` on sama polku. Vaihtoa ei vielä kokeilla testissä.
 - **Testiapuri:** tallennus jokaisella syötteen odotuksella osui voittokohtauksen sisään, ja ladattu peli erosi muistetuista soluista. M 5.2 kieltää tallennuksen etualan kohtauksen aikana, joten apuri ohittaa ne kohdat (`in_scene()`).
 - **Löydökset:**
-  - Kahden ruudun välistä suuntaa ei saa moottorilta, joten peli kirjoitti `STEP_DIR`-kyselyn. Ehdotus: `dir_to(a, b) -> dir | none`.
-  - Nimiö ei ole arvo, joten reunan nimiötä ei voi palauttaa kyselystä, ja `travel(item, m, at: …)` tarvitsee neljä kirjaimellista haaraa.
-  - `move` ei siirrä kartalta toiselle, joten kannettu esine tarvitsee `travel`-kutsun ja `arrive`-käsittelijän.
-  - Solulla on yksi nimiö, ja porttisolut ovat reunaryhmä `N`, joten portti löytyy tileistään (`at(GATE)`), ei nimiöstä.
+  - Kahden ruudun välistä suuntaa ei saanut moottorilta, joten peli kirjoitti `STEP_DIR`-kyselyn. **Korjattu:** kysely `dir_to(a, b)` (M 9.3).
+  - Nimiö ei ollut arvo, joten reunan nimiötä ei voinut palauttaa kyselystä, ja `travel(item, m, at: …)` tarvitsi neljä kirjaimellista haaraa. **Korjattu:** paljas nimi on nimiö siellä, missä tyyppi on `label` (parametri, `-> label`-paluuarvo, vertailu; RS 2.6).
+  - `move` ei siirrä kartalta toiselle, joten kannettu esine tarvitsi `travel`-kutsun nimiöön ja `arrive`-käsittelijän, joka siirsi sen sieltä kantajan viereen. **Korjattu:** `travel(e, to: p)` vie suoraan toisen kartan ruutuun (RS 6.4), ja esine saapuu kantajan viereen yhdellä kutsulla. Saapuminen ei ole astuminen, joten voiton tarkistaa myös `arrive`.
+  - Solulla oli yksi nimiö, ja porttisolut ovat reunaryhmä `N`, joten portti löytyi vain tileistään (`at(GATE)`). **Korjattu:** `as` voi toistua (`- G GATE as N as DOOR`, D 8.5), ja `travel(…, align: N)` nimeää lähtöryhmän, jota vakiokirjaston `EDGE_STEP` nyt käyttää. Portti on ryhmä `DOOR`.
+  - Testit: `crates/rlml-core/tests/map_values.rs`.
 
 Alla on alkuperäinen tehtävälista.
 

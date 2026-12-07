@@ -47,7 +47,7 @@ vars:
 ## 8.2 Legend
 
 ```
-- MERKKI TILE [KERROS TILE ...] [height N] [with ENTITEETTI...] [as [local] NIMIÖ] [wire NIMIÖ]
+- MERKKI TILE [KERROS TILE ...] [height N] [with ENTITEETTI...] [as [local] NIMIÖ ...] [wire NIMIÖ]
 ```
 
 - **Tile:** ensimmäinen nimi on tile, joka menee oletuskerrokseen. Legend on tuottava paikka (luku [7.4](07-tilet-maastokerrokset-tilejoukot-ja-ominaisuudet.md#74-hakeva-ja-tuottava-paikka)), joten tilejoukko ja tilen väli eivät kelpaa.
@@ -110,7 +110,8 @@ legend:
 - **Entiteetin nimiö** on moottorin komponentti `label NIMIÖ`. Legendissä se kirjoitetaan entiteetin kentän ylikirjoituksena (`with LIFT label GATE_A`). Nimiö liikkuu entiteetin mukana, toisin kuin ruudun nimiö. Ryhmä kattaa sekä ruudut että entiteetit.
 - **Ruudun johdin** `wire NIMIÖ` on legendin määre, joka tallentuu karttaan. Se kertoo, mihin nimiöön ruudun kytkin on kytketty. Ruudulla voi olla sekä `as` että `wire`.
 - **Entiteetin johdin** on moottorin komponentti `wire NIMIÖ`.
-- **Yksi nimiö kerrallaan:** ruudulla ja entiteetillä on korkeintaan yksi nimiö ja yksi johdin.
+- **Useampi nimiö ruudulla:** `as` toistetaan (`- G GATE as N as DOOR`), ja ruutu kuuluu jokaiseen ryhmään. Näin portin ruudut voivat olla sekä huoneen reuna `N` että portti `DOOR`. Ryhmät ovat kartalla siinä järjestyksessä, jossa ne ensi kerran esiintyvät lukujärjestyksessä, ja saman ruudun nimiöt kirjoitusjärjestyksessä.
+- **Entiteetillä yksi:** entiteetillä on korkeintaan yksi nimiö, ja ruudulla ja entiteetillä on korkeintaan yksi johdin.
 
 **Saapuminen.** Kartalta toiselle siirrytään logiikassa (RogueScriptin `travel`, luku [6.4](06-pakat-ja-taulut.md#64-kenttien-ylikirjoitus)), ja saapumisruutu valitaan nimiöstä:
 
@@ -127,7 +128,7 @@ legend:
 ```
 
 - **Arvonta.** Oletuksena saapumisruutu arvotaan kohderyhmästä siemenen perusteella.
-- **Saapuminen samaan indeksiin.** `travel(…, align: true)` vie ruutuun, jolla on kohderyhmässä sama indeksi kuin siirtyjän lähtöruudulla omassa ryhmässään. Jos kohderyhmässä on vähemmän ruutuja, saavutaan viimeiseen. Näin saman kokoiset reunat yhdistyvät ilman koordinaatteja: `FIELD_A`:n `EAST`-ryhmän ruudusta 1 saavutaan `FIELD_B`:n `WEST`-ryhmän ruutuun 1. Jos lähtöruudulla ei ole nimiötä, ruutu arvotaan.
+- **Saapuminen samaan indeksiin.** `travel(…, align: true)` vie ruutuun, jolla on kohderyhmässä sama indeksi kuin siirtyjän lähtöruudulla omassa ryhmässään. Jos lähtöruudulla on useampi nimiö, `align: NIMIÖ` nimeää ryhmän, ja `align: true` käyttää kartan ensimmäistä ryhmää, johon ruutu kuuluu. Jos kohderyhmässä on vähemmän ruutuja, saavutaan viimeiseen. Näin saman kokoiset reunat yhdistyvät ilman koordinaatteja: `FIELD_A`:n `EAST`-ryhmän ruudusta 1 saavutaan `FIELD_B`:n `WEST`-ryhmän ruutuun 1. Jos lähtöruudulla ei ole nimiötä, ruutu arvotaan.
 - **Ilman kohdenimiötä** saavutaan nimiöön `START`. Puuttuva nimiö kohdekartassa on virhe: piirretylle kartalle latausvirhe, generoidulle käyttöhetken virhe.
 - **Tapahtumat.** Siirtyminen lähettää lähtökartalla tapahtumat `leave` ja `depart` ja kohdekartalla tapahtuman `arrive(who, map, p)`, jossa `p` on saapumisruutu (moottoridokumentti, luku [9.6](../moottori/09-moottorin-funktiot-ja-tapahtumat.md#96-tapahtumat)).
 - **Ei paluuta heti.** Saapuminen ei lähetä saapumisruudussa tapahtumaa `enter`, joten pelaaja ei pomppaa heti takaisin (RogueScript, luku [6.4](../roguescript/06-ruudut-ja-paikkahaku.md#64-siirtyminen-kartalta-toiselle)).

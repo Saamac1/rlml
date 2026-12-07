@@ -1544,6 +1544,7 @@ impl World<'_> {
             let label = (f == "label")
                 || (f == "tag")
                 || (["travel", "spawn"].contains(&f) && a.name.as_deref() == Some("at"))
+                || (f == "travel" && a.name.as_deref() == Some("align"))
                 || (f == "tile" && a.name.as_deref() == Some("label"));
             let mode = (f == "ray" && a.name.as_deref() == Some("mode")) || f == "blocks";
             if (label || mode) && self.resolve(env, name).is_none() {
@@ -2500,6 +2501,22 @@ impl World<'_> {
                     .unwrap_or(i64::MAX);
                 Value::Number(d)
             }
+            "dir_to" => {
+                let (Value::Pos(a), Some(Value::Pos(b))) = (&a0, self.arg(&args, 1, "b")) else {
+                    return Err(self.rt_err(env, pos, "`dir_to` takes two positions"));
+                };
+                // the signs of the offset: the step toward `b` (M 9.3)
+                let (dx, dy) = ((b.x - a.x).signum(), (b.y - a.y).signum());
+                let d = if a.map != b.map {
+                    Dir::None
+                } else {
+                    Dir::ALL
+                        .into_iter()
+                        .find(|d| d.delta() == (dx, dy))
+                        .unwrap_or(Dir::None)
+                };
+                Value::Dir(d)
+            }
             "nearest" => {
                 let to = self.area(self.arg(&args, 1, "a").unwrap_or(&Value::None), env, pos)?;
                 let items = a0
@@ -2761,6 +2778,32 @@ impl World<'_> {
                 }
                 Value::Entity(e)
             }
+            "travel" if args.iter().any(|(n, _)| n.as_deref() == Some("to")) => {
+                let e = self.entity_arg(Some(&a0), f, env, pos)?;
+                let to = args.iter().find(|(n, _)| n.as_deref() == Some("to"));
+                let Some((_, Value::Pos(to))) = to.cloned() else {
+                    return Err(self.rt_err(env, pos, "`travel` takes a position as `to:`"));
+                };
+                let m = &self.s.maps[to.map];
+                if to.x < 0 || to.y < 0 || to.x >= m.width || to.y >= m.height {
+                    return Err(self.rt_err(
+                        env,
+                        pos,
+                        format!("`travel`: {},{} is outside map `{}`", to.x, to.y, m.name),
+                    ));
+                }
+                let map = m.name.clone();
+                self.travels.retain(|t| t.who != e);
+                self.travels.push(Travel {
+                    who: e,
+                    map,
+                    at: String::new(),
+                    align: false,
+                    align_by: None,
+                    to: Some((to.x, to.y)),
+                });
+                Value::Entity(e)
+            }
             "travel" => {
                 let e = self.entity_arg(Some(&a0), f, env, pos)?;
                 let map = match self.arg(&args, 1, "map") {
@@ -2771,7 +2814,11 @@ impl World<'_> {
                     Some(Value::Name(n)) => n.clone(),
                     _ => "START".into(),
                 };
-                let align = matches!(self.arg(&args, 3, "align"), Some(Value::Bool(true)));
+                let (align, align_by) = match self.arg(&args, 3, "align") {
+                    Some(Value::Bool(b)) => (*b, None),
+                    Some(Value::Name(l)) => (true, Some(l.clone())),
+                    _ => (false, None),
+                };
                 // the target map loads at the call, and its label is checked (M 6.7)
                 let id = self.load_map(&map)?;
                 self.flush_created(env)?;
@@ -2784,6 +2831,8 @@ impl World<'_> {
                     map,
                     at,
                     align,
+                    align_by,
+                    to: None,
                 });
                 Value::Entity(e)
             }
@@ -3793,7 +3842,8 @@ impl World<'_> {
             };
             // to its own `transient` map: the map is made again first, when
             // no other member is on it (M 6.7)
-            if from.is_some_and(|p| p.map == id)
+            if t.to.is_none()
+                && from.is_some_and(|p| p.map == id)
                 && self.s.maps[id].transient
                 && !recreated.contains(&id)
                 && !self
@@ -3808,21 +3858,27 @@ impl World<'_> {
                 self.flush_created(&env)?;
                 recreated.push(id);
             }
-            let cells: Vec<Cell> = self.s.maps[id]
-                .label(&t.at)
-                .iter()
-                .map(|(x, y)| Cell {
-                    map: id,
-                    x: *x,
-                    y: *y,
-                })
-                .collect();
-            let i = if t.align {
+            let cells: Vec<Cell> =
+                t.to.as_slice()
+                    .iter()
+                    .chain(self.s.maps[id].label(&t.at))
+                    .map(|(x, y)| Cell {
+                        map: id,
+                        x: *x,
+                        y: *y,
+                    })
+                    .collect();
+            let i = if t.to.is_some() {
+                0
+            } else if t.align {
                 // the same index as the start cell has in its own group
+                // `align: NIMIÖ` names the group; `true` takes the first
+                // group the cell is in (D 8.5)
                 let idx = from.and_then(|p| {
                     self.s.maps[p.map]
                         .labels
                         .iter()
+                        .filter(|(l, _)| t.align_by.as_ref().is_none_or(|b| b == l))
                         .find_map(|(_, cs)| cs.iter().position(|c| *c == (p.x, p.y)))
                 });
                 match idx {

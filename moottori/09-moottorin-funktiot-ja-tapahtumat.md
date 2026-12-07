@@ -26,7 +26,7 @@ Kaikki moottorin nimet ovat pieniä.
 | listat | `insert`, `remove_at`, `index_of` ([RS 2.6](../roguescript/02-yleinen-syntaksi.md#26-tyypit)) |
 | satunnaisuus | `choose`, `shuffled`, `pick`, `chance` |
 | pakat ja taulut | `draw`, `peek`, `put`, `add`, `reset`, `copy`, `shuffle`; taululle vain `draw` ja `spawn` |
-| kyselyt | `min`, `max`, `distance`, `nearest`, `sees`, `blocks`, `tile_of`, `tile_original`, `hears`, `heard`, `adjacent`, `ray`, `text_of`, `seats`, `seat_of`, `members`, `active`, `controlled`, `leashed`, `in_view`, `view_width`, `view_height`, `height`, `heights` |
+| kyselyt | `min`, `max`, `distance`, `dir_to`, `nearest`, `sees`, `blocks`, `tile_of`, `tile_original`, `hears`, `heard`, `adjacent`, `ray`, `text_of`, `seats`, `seat_of`, `members`, `active`, `controlled`, `leashed`, `in_view`, `view_width`, `view_height`, `height`, `heights` |
 | generointi | `carve`, `footprint`, `stamp`, `external`, `scatter`, `scatter_tiles`, `smooth`, `rooms`, `connect`, `place`, `passable`, `reach`, `value_noise`, `gradient`, `field_of`, `blend`, `invert`, `curve`, `hump`, `normalize`, `above`, `below`, `between`, `lerp`, `sprinkle`, `river`, `components`, `quantile`, `downhill`, `bounds`, `cells`, `name_area` (luku [6.5](06-ajo.md#65-generointi)) |
 | kohtaukset | `start`, `stop`, `say`, `log` |
 | esitys | `play`, `pan`, `shake`, `fade`, `light`, `fly`, `reveal`, `today` |
@@ -83,7 +83,8 @@ Lyhenteet: *alue* on `area`, ja sen paikalla käyvät myös `pos`, kartalla olev
 | `hurry(t: number)` | `none` | muuttaa | aloittaa kiireen: istuimelle, joka ei toimi ajassa `t` (`400ms`, `1s`), ajetaan `game`-lohkon `rest`-komento; uusi kutsu korvaa ajan; ilman `rest`-kenttää käyttöhetken virhe (luku [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin)) |
 | `calm()` | `none` | muuttaa | lopettaa kiireen (luku [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin)) |
 | `pace(t: number\|none)` | `none` | muuttaa | vaihtaa tahdin: yhden kierroksen kesto seinäkellona (`100ms`); `none` lopettaa tahdin, ja peli on taas vuoropohjainen; vaihto tehdään toiminnon lopussa; ilman `rest`-kenttää käyttöhetken virhe (luku [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin)) |
-| `travel(e: entity, map: name, at: name = START, align: bool = false)` | `entity` | muuttaa | lähettää `leave`, `depart` ja `arrive` (luku [6.7](06-ajo.md#67-siirtyminen-kartalta-toiselle)); saapumisruutu arvotaan, ellei `align`; nykyinen kartta sallittu; puuttuva nimiö on virhe; siirto tehdään toiminnon lopussa ennen etualan kohtauksia (luku [6.1.7](06-ajo.md#617-toiminto)) |
+| `travel(e: entity, map: name, at: name = START, align: bool\|label = false)` | `entity` | muuttaa | lähettää `leave`, `depart` ja `arrive` (luku [6.7](06-ajo.md#67-siirtyminen-kartalta-toiselle)); saapumisruutu arvotaan, ellei `align` (nimiö nimeää lähtöryhmän); nykyinen kartta sallittu; puuttuva nimiö on virhe; siirto tehdään toiminnon lopussa ennen etualan kohtauksia (luku [6.1.7](06-ajo.md#617-toiminto)) |
+| `travel(e: entity, to: pos)` | `entity` | muuttaa | kuten edellä, mutta saapumisruutu on `to` ja kohdekartta sen kartta; `transient`-karttaa ei luoda uudelleen; kartan ulkopuolinen ruutu on virhe ([RS 6.4](../roguescript/06-ruudut-ja-paikkahaku.md#64-siirtyminen-kartalta-toiselle)) |
 
 **Ruutujoukot** (kaikki kyselyjä)
 
@@ -152,6 +153,7 @@ Pakan `.count` on kenttä, ei kutsu. Esto ja maasto (kyselyjä): blocks(p: alue,
 | --- | --- | --- |
 | `min(a: number, b: number)`, `max(…)` | `number` |  |
 | `distance(a: alue, b: alue)` | `number` | Chebyshev |
+| `dir_to(a: pos, b: pos)` | `dir` | askeleen suunta kohti `b`:tä: sarakkeen ja rivin erotuksen etumerkit, joten viereiselle ruudulle tarkka suunta ja kauemmas likimääräinen; sama ruutu tai eri kartta antaa `none` |
 | `nearest(j: joukko, a: alue)` | jäsen tai `none` | tasatilanteessa joukon järjestys; ruutujoukolle lähin ruutu |
 | `sees(a: entity, b: alue)` | `bool` | `sight`-komponentti ja valaistus (luku [7.2](07-esitys.md#72-kartan-piirtäminen)); `revealed` ja `reveal` eivät vaikuta |
 | `sees(a: collection, b: alue)` | `bool` | tosi, jos yksikin jäsen näkee; tyhjä kokoelma ei näe |

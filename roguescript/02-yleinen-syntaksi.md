@@ -119,6 +119,18 @@ Datan sijaintia `5,3` ei kirjoiteta RogueScriptissä, koska pilkku erottaa argum
 
 **Nimiö.** `label` on kartan paikallinen nimi (dataformaatit, luvut [5.1](../dataformaatit/05-komponentit-ja-entiteetit.md#51-komponentit) ja [8.5](../dataformaatit/08-kartat-ja-prefabit.md#85-nimiöt-ryhmät-ja-johtimet)). Lataus ei ratkaise sitä yleisellä nimenhaulla, vaan tarkistaa sen kohdekartasta, kun kartta on tiedossa.
 
+**Nimiö arvona.** Paljas nimi, jota nimenhaku ei löydä, on nimiö siellä, missä tyyppi on `label`: moottorin nimiöparametri (`at:`, `label(…)`), pelin oman funktion `label`-parametrin argumentti, `-> label`-funktion `return` ja vertailu `==` tai `!=` nimiöarvon kanssa. Arvo on nimi, joten sen voi tallentaa muuttujaan tai `name`-kenttään ja antaa nimiöparametrille (`travel(e, m, at: l)`, `p in label(l)`). Muualla tuntematon nimi on latausvirhe kuten ennenkin.
+
+```roguescript
+query EDGE_OF(p: pos) -> label:
+    if p in label(W):
+        return W
+    return none
+
+fn GO(who: entity, l: label):
+    travel(who, ROOM_B, at: l)
+```
+
 **Kenttä.** `field` on kartan kokoinen ruudukko arvoja 0–100 %. Sen tuottavat ja muokkaavat kenttäytimet, kuten `value_noise`, `gradient` ja `blend`, ja maskiksi sen tekevät `above`, `below` ja `between` (luku [8.4](08-generointi.md#84-kentät)). Kenttä on generoinnin välitulos:
 
 - `f[p]` lukee ruudun arvon prosenttina. Ruutu kartan ulkopuolella antaa `none`.

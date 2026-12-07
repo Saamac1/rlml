@@ -97,7 +97,8 @@ query entities([in: area]) -> collection
 changes control(e: entity, [seat: number]) -> entity
 changes hurry(t: time) -> none
 changes calm() -> none
-changes travel(e: entity, map: name, [at: label], [align: bool]) -> entity
+changes travel(e: entity, map: name, [at: label], [align: bool|label]) -> entity
+changes travel(e: entity, to: pos) -> entity
 changes follow(c: camera, [e: entity]) -> none
 
 # Ruutujoukot
@@ -156,6 +157,7 @@ query max(a: number, b: number) -> number
 query min(a: field, b: field) -> field
 query max(a: field, b: field) -> field
 query distance(a: area, b: area) -> number
+query dir_to(a: pos, b: pos) -> dir
 query nearest(j: set, a: area) -> member
 query sees(a: entity, b: area) -> bool
 query sees(a: collection, b: area) -> bool

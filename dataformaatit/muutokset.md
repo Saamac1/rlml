@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 8.12.2026 (useampi nimiö ruudulla):** legendin ja `at:`-rivin `as` voi toistua, joten ruutu voi kuulua useaan nimiöryhmään (`- G GATE as N as DOOR`). Ryhmien järjestys on ensiesiintymän järjestys, ja `travel(…, align: NIMIÖ)` nimeää lähtöryhmän. Entiteetillä on edelleen yksi nimiö (luku [8.5](08-kartat-ja-prefabit.md#85-nimiöt-ryhmät-ja-johtimet)). Löydös Adventure-testistä ([RLML-adventure](../RLML-adventure.md)).
+
 **Muutokset 7.12.2026 (tahti):** `game`-lohkon kenttä `pace AIKA` ja moottorin kenttä `game.pace` (luku [3.3](03-tiedostot-ja-include.md#33-aloitus)); talutushihnan oletus on tahtipelissä `off`. Pelaajan asetukset `pace KERROIN` ja `latch on|off` (luku [3.2](03-tiedostot-ja-include.md#32-pelaajan-oma-data)). Sidontarivin merkintä `latch` ja moottorin toiminto `stop` (luku [11.3](11-kayttoliittyman-data.md#113-näppäimet-hiiri-ja-gamepad)). Perustelut: [RLML-tahti](../RLML-tahti.md).
 
 **Muutokset 4.12.2026 (korkeus):** tilen ominaisuus `height` (taso tai `index`), ruudun tilekorkeus kerrosten summana ja ruudun oma korkeus, jonka legendi ja `at:`-rivi antavat määreellä `height N` (luvut [7.5](07-tilet-maastokerrokset-tilejoukot-ja-ominaisuudet.md#75-tilen-ominaisuudet-tiles), [8.2](08-kartat-ja-prefabit.md#82-legend) ja [8.9](08-kartat-ja-prefabit.md#89-sijaintikohtaiset-rivit-at)). Korkeuden piirto on avoin kysymys (luku [13](13-avoimet-kysymykset.md)).

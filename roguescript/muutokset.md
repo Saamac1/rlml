@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 8.12.2026 (nimiö arvona ja siirto ruutuun):** paljas nimi on nimiö siellä, missä tyyppi on `label`: `label`-parametrin argumentti, `-> label`-funktion `return` ja vertailu nimiöarvon kanssa (luku [2.6](02-yleinen-syntaksi.md#26-tyypit)). `travel(e, to: p)` vie toisen kartan ruutuun, ja `align: NIMIÖ` nimeää lähtöryhmän (luku [6.4](06-ruudut-ja-paikkahaku.md#64-siirtyminen-kartalta-toiselle)). Löydökset Adventure-testistä ([RLML-adventure](../RLML-adventure.md)).
+
 **Korjaus 7.12.2026 (reunan esimerkki):** luvun [6.4](06-ruudut-ja-paikkahaku.md#64-siirtyminen-kartalta-toiselle) reunaesimerkki siirsi takaisin pelaajan, joka astui saapumissarakkeessa pohjoiseen tai etelään, koska saapumisruutu kuuluu kohdekartan reunaryhmään. Käsittelijät vertaavat nyt askeleen suuntaa, ja luku viittaa vakiokirjaston `EDGE_STEP`-käsittelijään.
 
 **Muutokset 7.12.2026 (tahti):** moottorin funktio `pace(aika | none)` vaihtaa tai lopettaa tahdin toiminnon lopussa, ja `game.pace` kertoo nykyisen tahdin millisekunteina (moottoridokumentti, luvut [6.1.2](../moottori/06-ajo.md#612-toimijat-ja-ajoitin) ja [9.3](../moottori/09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot)). Kielen syntaksi ei muutu.

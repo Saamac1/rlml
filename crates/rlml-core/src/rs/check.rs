@@ -670,8 +670,8 @@ impl Body<'_> {
                     self.error(s.pos, "a `query` or `ai` returns a value")
                 }
                 (Some(v), _) => {
-                    let t = self.expr(v);
                     let want = self.ret_ty.clone();
+                    let t = self.typed(v, &want);
                     if !types::fits(&t, &want) {
                         self.error(
                             v.pos,
@@ -1063,7 +1063,18 @@ impl Body<'_> {
                 }
             }
             Binary(op, a, b) => {
-                let (ta, tb) = (self.expr(a), self.expr(b));
+                // a label compares with a label value (RS 2.6)
+                let (ta, tb) = if matches!(op, BinOp::Eq | BinOp::Ne) {
+                    if self.bare_label(a).is_some() {
+                        let tb = self.expr(b);
+                        (self.typed(a, &tb), tb)
+                    } else {
+                        let ta = self.expr(a);
+                        (ta.clone(), self.typed(b, &ta))
+                    }
+                } else {
+                    (self.expr(a), self.expr(b))
+                };
                 binary_ty(*op, &ta, &tb).unwrap_or_else(|m| {
                     self.error(e.pos, m);
                     Ty::Unknown
@@ -1327,7 +1338,21 @@ impl Body<'_> {
                 {
                     self.error(f.pos, format!("`{}` is a `fn` that may change the game's state; a `query` or `present fn` calls only queries (M 9.2)", def.full));
                 }
-                let tys: Vec<Ty> = args.iter().map(|a| self.expr(&a.value)).collect();
+                // a label parameter takes a label as written (RS 2.6)
+                let ps = def.as_ref().and_then(|d| self.user_params(d));
+                let mut next = 0;
+                let mut tys = Vec::new();
+                for a in args {
+                    let want = match (&a.name, &ps) {
+                        (Some(n), Some(ps)) => ps.iter().find(|p| &p.0 == n).map(|p| p.1.clone()),
+                        (Option::None, Some(ps)) => {
+                            next += 1;
+                            ps.get(next - 1).map(|p| p.1.clone())
+                        }
+                        _ => Option::None,
+                    };
+                    tys.push(self.typed(&a.value, &want.unwrap_or(Ty::Unknown)));
+                }
                 if let Some(d) = &def {
                     self.upper_call(f.pos, d, args, &tys);
                 }
@@ -1416,6 +1441,26 @@ impl Body<'_> {
         }
     }
 
+    /// A bare name no lookup finds: a label where the type is `label`.
+    fn bare_label<'e>(&self, e: &'e Expr) -> Option<&'e str> {
+        match &e.kind {
+            ExprKind::Name { name, root: false } if self.m.resolve(self.ns(), name).is_err() => {
+                Some(name)
+            }
+            _ => Option::None,
+        }
+    }
+
+    /// An expression's type where `want` is expected: where a `label` is
+    /// expected, a bare name is a label of the map, not a general name
+    /// (RS 2.6, D 8.5).
+    fn typed(&mut self, e: &Expr, want: &Ty) -> Ty {
+        if *want == Ty::Label && self.bare_label(e).is_some() {
+            return Ty::Label;
+        }
+        self.expr(e)
+    }
+
     /// The type of `NAME(…)` by the name's kind (RS 2.8).
     fn call_ty(&self, def: &Def) -> Ty {
         match def.kind {
@@ -1463,6 +1508,7 @@ impl Body<'_> {
         let label = (f == "label" && first)
             || (["tag", "name_area"].contains(&f) && (second || named("n")))
             || (["travel", "spawn"].contains(&f) && named("at"))
+            || (f == "travel" && named("align"))
             || (f == "tile" && named("label"));
         let mode = (["ray", "movement"].contains(&f) && named("mode"))
             || (f == "blocks" && (second || named("what")));

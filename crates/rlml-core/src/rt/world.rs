@@ -225,6 +225,10 @@ pub struct Travel {
     pub map: String,
     pub at: String,
     pub align: bool,
+    /// `align: NIMIÖ`: the start cell's index in this group (D 8.5)
+    pub align_by: Option<String>,
+    /// `to:`, a cell of the target map instead of a label (RS 6.4)
+    pub to: Option<(i32, i32)>,
 }
 
 /// The order of two values for a sorted list: numbers, texts and names;

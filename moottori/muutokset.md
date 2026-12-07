@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 8.12.2026 (Adventuren löydökset):** kysely `dir_to(a, b)` antaa askeleen suunnan kohti ruutua, `travel(e, to: p)` vie toisen kartan ruutuun, ja `travel(…, align: NIMIÖ)` nimeää lähtöryhmän, kun ruudulla on useampi nimiö (luku [9.3](09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot)). Löydökset Adventure-testin vaiheesta 2 ([RLML-adventure](../RLML-adventure.md)).
+
 **Muutokset 7.12.2026 (tahti):** uutena tahtitila, jossa pelin aika kulkee seinäkellon mukaan kiinteällä tahdilla ([RLML-tahti](../RLML-tahti.md)).
 - `game`-lohkon `pace AIKA`, kutsu `pace(aika | none)` toiminnon lopussa ja kenttä `game.pace`, joka tallentuu (luvut [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin), [9.3](09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot) ja [5.2](05-aloitus-tallennus-ja-checkpointit.md#52-tallennus)).
 - Yksi kellomalli: tahti on alaraja, kiire ja `idle` ylärajoja, ja yhdistelmä on joustava tahti. Aikataulu, eräpäivä ja määräaika, myöhästymisen ja pysähdysten ankkuri sekä kiinniotto (luku [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin)).

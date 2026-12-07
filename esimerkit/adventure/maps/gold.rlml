@@ -33,7 +33,7 @@ map ROOM.GOLD_CASTLE
 legend:
 - # WALL
 - . FLOOR
-- G GATE as N
+- G GATE as N as DOOR
 - @ FLOOR as START
 - k FLOOR with KEY.GOLD
 - S FLOOR as S
