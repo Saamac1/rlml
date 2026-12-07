@@ -7,6 +7,7 @@ use std::path::Path;
 use rlml_core::load::MemFiles;
 use rlml_core::model::Model;
 use rlml_core::rt::generate::preview;
+use rlml_core::rt::value::Value;
 
 fn read_tree(root: &Path, dir: &Path, out: &mut std::collections::BTreeMap<String, String>) {
     for e in std::fs::read_dir(dir).unwrap().flatten() {
@@ -158,4 +159,56 @@ fn the_same_seed_makes_the_same_world() {
     ] {
         assert!(text.contains(glyph), "no {what}");
     }
+}
+
+// how many cells of the map show the glyph
+fn glyphs(m: &rlml_core::model::Model, map: &str, set: &[(&str, &str)], glyph: char) -> usize {
+    let set: Vec<(String, Value)> = set
+        .iter()
+        .map(|(k, v)| {
+            let v = match v.strip_suffix('%') {
+                Some(p) => Value::Percent(p.parse().unwrap()),
+                None => Value::Number(v.parse().unwrap()),
+            };
+            (k.to_string(), v)
+        })
+        .collect();
+    let p = preview(m, map, 7, &set, None).unwrap_or_else(|e| panic!("{map}: {}", e.message));
+    p.map.iter().map(|r| r.matches(glyph).count()).sum()
+}
+
+#[test]
+fn relief_flattens_and_raises_the_terrain() {
+    let m = model();
+    // woodland hills (∩): none on flat land, more with more relief
+    let flat = glyphs(&m, "M6", &[("relief", "0%")], '∩');
+    let mid = glyphs(&m, "M6", &[], '∩');
+    let steep = glyphs(&m, "M6", &[("relief", "100%")], '∩');
+    assert_eq!(flat, 0);
+    assert!(mid < steep, "{mid} {steep}");
+    // the default is the map without the knob
+    assert_eq!(mid, glyphs(&m, "M6", &[("relief", "50%")], '∩'));
+    // the islands' mountains grow with relief
+    let low = glyphs(&m, "M4", &[("relief", "0%")], '▲');
+    let high = glyphs(&m, "M4", &[("relief", "100%")], '▲');
+    assert!(low < high, "{low} {high}");
+}
+
+#[test]
+fn the_painters_knobs_change_the_map() {
+    let m = model();
+    // more water in the marsh, more lakes in the taiga, more lava in the ashlands
+    for (map, knob, glyph) in [
+        ("M1", "water", '~'),
+        ("M2", "lakes", '~'),
+        ("M3", "lava", '≈'),
+    ] {
+        let none = glyphs(&m, map, &[(knob, "0%")], glyph);
+        let full = glyphs(&m, map, &[(knob, "100%")], glyph);
+        assert!(none < full, "{map} {knob}: {none} {full}");
+    }
+    // a warm world has less snow than a cold one
+    let cold = glyphs(&m, "EARTH", &[("warmth", "0%")], '°');
+    let warm = glyphs(&m, "EARTH", &[("warmth", "100%")], '°');
+    assert!(warm < cold, "{warm} {cold}");
 }

@@ -899,8 +899,11 @@ impl World<'_> {
             Eq => Value::Bool(self.equal(av, bv, env)),
             Ne => Value::Bool(!self.equal(av, bv, env)),
             Lt | Le | Gt | Ge => {
-                let x = self.number(av, env, pos)?;
-                let y = self.number(bv, env, pos)?;
+                // two percentages compare as such (`relief < 50%`)
+                let (x, y) = match (av, bv) {
+                    (Value::Percent(x), Value::Percent(y)) => (x, y),
+                    (av, bv) => (self.number(av, env, pos)?, self.number(bv, env, pos)?),
+                };
                 Value::Bool(match op {
                     Lt => x < y,
                     Le => x <= y,

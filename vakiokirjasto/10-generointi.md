@@ -112,8 +112,9 @@ include lib/std/biomes.rlml
 
 | Funktio | Palauttaa |
 | --- | --- |
-| `HEIGHT(land: percent = 40%, islands: number = 12) -> field` | korkeus: kohina ja saaristosolut (`cells`); merenpinta on 50 %, ja `land` on maan osuuden tavoite (merenpinta valitaan kentän kvantiilista); `islands` on saarisolun koko ruutuina |
-| `RELIEF() -> field` | yhden maaston kartan korkeus ilman merta: venytetty kohina |
+| `HEIGHT(land: percent = 40%, islands: number = 12, relief: percent = 50%) -> field` | korkeus: kohina ja saaristosolut (`cells`); merenpinta on 50 %, ja `land` on maan osuuden tavoite (merenpinta valitaan kentän kvantiilista); `islands` on saarisolun koko ruutuina; `relief` jyrkentää rinteitä, jolloin kukkuloita, vuoria ja syvännettä on enemmän |
+| `RELIEF(relief: percent = 50%, scale: number in 4..40 = 16) -> field` | yhden maaston kartan korkeus ilman merta: venytetty kohina. `relief` alle 50 % tasoittaa maaston kohti 50 %:a (0 % on täysin tasainen), yli 50 % jyrkentää sitä; `scale` on kumpareiden leveys ruutuina |
+| `SHIFT(f: field, to: percent = 50%) -> field` | siirtää kenttää kohti 0 %:a (`to` alle 50 %) tai 100 %:a (yli 50 %) enintään puoleen väliin; 50 % pitää kentän ennallaan |
 | `COLD(height: field, pole: percent = 50%) -> field` | kylmyys: kohina ja pohjoiseen nouseva `gradient`, jonka paino on `pole`, sekä korkeus |
 | `WET(height: field, sea: area) -> field` | kosteus: kohina ja meren läheisyys (`gradient(from: sea, …)`) |
 | `SEA(height: field) -> area` | meren ruudut: `height.below(50%)`; kysely |
@@ -139,17 +140,18 @@ Rajat ovat kiinteitä prosentteja, joten sama kenttä antaa saman biomin kaikkia
 
 | Maalari | Nupit |
 | --- | --- |
-| `BIOME.ISLANDS(a, height, wet, names: list text = [])` | meri ja syvänne, rannat, rantakalliot, hiekka, palmut, lehtimetsä, kukkulat ja vuoret; kraken syvänteeseen ja aarre sisämaahan |
-| `BIOME.TUNDRA(a, height, cold, glacier: percent = 40%, stones: percent = 30%)` | jäkälikkö, lumilaikut, varvikko, kivikko, tunturit, lammet ja jää; jäätikkö kylmimmässä päässä (`glacier` laajentaa sitä) |
-| `BIOME.MOUNTAINS(a, height, cold, peaks: percent = 50%, passes: number in 0..3 = 1)` | harjanteet (`hump`), rakka, vuoret, lumihuiput, kalliot, alarinteiden niityt, lumi kylmässä ja solapolut (`river`) |
-| `BIOME.TAIGA(a, height, cold, forest: percent = 55%, stones: percent = 45%)` | sammal, tunturit, lumi, jäätyneet ja sulat järvet, kuusikko ja kivikko |
-| `BIOME.ASHLANDS(a, height, heat: field, ash: percent = 50%, cracks: number in 0..3 = 1)` | basaltti, tuhka, laava, jäähtynyt kuori, laavavirrat (`river`) ja obsidiaani |
-| `BIOME.DESERT(a, height, wet, dunes: percent = 50%, oases: percent = 30%)` | hiekka, dyynit, kivikot, kalliot ja keitaat (lampi ja palmut) |
-| `BIOME.JUNGLE(a, height, wet, trees: percent = 70%, ruins: percent = 40%)` | tiheä sademetsä, aluskasvillisuus, palmut aukeilla, kukkulat, mutkittelevat joet (`river`) ja rauniot aukiolla |
-| `BIOME.SAVANNA(a, height, wet, trees: percent = 25%, waterholes: percent = 30%)` | kuiva ruoho, vihreä ruoho kosteassa, harvat akaasiat, pensaat, kukkulat, kuivat hiekkauomat ja vesikuopat |
-| `BIOME.MARSH(a, height, wet, trees: percent = 40%, reeds: percent = 50%)` | ruoho, rahka, suo, avovesi ja silmäkkeet, kaisla ja koivut kuivilla kumpareilla |
-| `BIOME.WOODLAND(a, height, wet, trees: percent = 50%, flowers: percent = 40%)` | niitty, kukat, pensaat metsänreunassa, lehtimetsä, kukkulat ja purot (`river`) |
+| `BIOME.ISLANDS(a, height, wet, names: list text = [], palms: percent = 25%, woods: percent = 45%, hills: percent = 50%)` | meri ja syvänne, rannat, rantakalliot, hiekka, palmut, lehtimetsä, kukkulat ja vuoret; kraken syvänteeseen ja aarre sisämaahan |
+| `BIOME.TUNDRA(a, height, cold, glacier: percent = 40%, stones: percent = 30%, ponds: percent = 50%, snow: percent = 50%)` | jäkälikkö, lumilaikut (`snow`), varvikko, kivikko, tunturit, lammet (`ponds`) ja jää; jäätikkö kylmimmässä päässä (`glacier` laajentaa sitä) |
+| `BIOME.MOUNTAINS(a, height, cold, peaks: percent = 50%, passes: number in 0..3 = 1, meadows: percent = 50%, snow: percent = 50%)` | harjanteet (`hump`), rakka, vuoret, lumihuiput, kalliot, alarinteiden niityt (`meadows`), lumi kylmässä (`snow`) ja solapolut (`river`) |
+| `BIOME.TAIGA(a, height, cold, forest: percent = 55%, stones: percent = 45%, lakes: percent = 50%, snow: percent = 50%)` | sammal, tunturit, lumi (`snow`), jäätyneet ja sulat järvet (`lakes`), kuusikko ja kivikko |
+| `BIOME.ASHLANDS(a, height, heat: field, ash: percent = 50%, cracks: number in 0..3 = 1, lava: percent = 50%)` | basaltti, tuhka, laava (`lava`), jäähtynyt kuori, laavavirrat (`river`) ja obsidiaani |
+| `BIOME.DESERT(a, height, wet, dunes: percent = 50%, oases: percent = 30%, rocks: percent = 50%)` | hiekka, dyynit, kivikot (`rocks`), kalliot ja keitaat (lampi ja palmut) |
+| `BIOME.JUNGLE(a, height, wet, trees: percent = 70%, ruins: percent = 40%, undergrowth: percent = 40%, palms: percent = 20%, hills: percent = 50%)` | tiheä sademetsä, aluskasvillisuus (`undergrowth`), palmut aukeilla (`palms`), kukkulat (`hills`), mutkittelevat joet (`river`) ja rauniot aukiolla |
+| `BIOME.SAVANNA(a, height, wet, trees: percent = 25%, waterholes: percent = 30%, grass: percent = 50%, shrubs: percent = 6%, hills: percent = 50%)` | kuiva ruoho, vihreä ruoho kosteassa (`grass`), harvat akaasiat, pensaat (`shrubs`), kukkulat (`hills`), kuivat hiekkauomat ja vesikuopat |
+| `BIOME.MARSH(a, height, wet, trees: percent = 40%, reeds: percent = 50%, water: percent = 50%)` | ruoho, rahka, suo, avovesi ja silmäkkeet (`water`), kaisla ja koivut kuivilla kumpareilla |
+| `BIOME.WOODLAND(a, height, wet, trees: percent = 50%, flowers: percent = 40%, shrubs: percent = 40%, hills: percent = 50%)` | niitty, kukat, pensaat metsänreunassa (`shrubs`), lehtimetsä, kukkulat (`hills`) ja purot (`river`) |
 
+- **Oletukset.** Jokaisen nupin oletus antaa saman kartan kuin ilman nuppia. Määräosuudet (`palms`, `shrubs` …) ovat `sprinkle`-osuuksia, ja muut nupit siirtävät kynnystä: 0 % poistaa piirteen lähes kokonaan ja 100 % levittää sitä.
 - **Avaimet.** Maalarien satunnaiset ytimet käyttävät kiinteitä avaimia (`key: "STD.MARSH.reeds"`). Sama avain antaa saman kohinan kaikkialla, mikä on saumattomuuden ehto.
 - **Nimet.** `names` on nimettyjä alueita varten (`name_area`), joita ajo ei vielä tue. Parametri on rajapinnassa valmiina.
 
@@ -157,10 +159,10 @@ Rajat ovat kiinteitä prosentteja, joten sama kenttä antaa saman biomin kaikkia
 
 | Nimi | Tekee |
 | --- | --- |
-| `PAINT_WORLD(land: percent = 40%, pole: percent = 50%, names: list text = []) -> dict name area` | laskee ilmaston, valitsee biomit taulukosta, maalaa jokaisen alueen sen maalarilla ja palauttaa biomien alueet |
+| `PAINT_WORLD(land: percent = 40%, pole: percent = 50%, names: list text = [], islands: number in 2..40 = 16, relief: percent = 50%, warmth: percent = 50%, wetness: percent = 50%) -> dict name area` | laskee ilmaston (`warmth` ja `wetness` siirtävät kylmyyttä ja kosteutta `SHIFT`-funktiolla, `relief` ja `islands` menevät `HEIGHT`-funktiolle), valitsee biomit taulukosta, maalaa jokaisen alueen sen maalarilla ja palauttaa biomien alueet |
 | `LAND_START()` | nimeää aloitusruudun `START` suurimmalta yhtenäiseltä maalta, jolla voi kävellä (`components(passable())`) |
-| `generator WORLD(land, pole, names) size 256x120` | koko maailma: `PAINT_WORLD` ja `LAND_START` |
-| `MARSH_MAP`, `TAIGA_MAP`, `ASHLANDS_MAP`, `ISLANDS_MAP`, `DESERT_MAP`, `WOODLAND_MAP`, `TUNDRA_MAP`, `MOUNTAINS_MAP`, `JUNGLE_MAP`, `SAVANNA_MAP` | yhden maaston kartta 64×30; parametrit ovat maalarin nupit |
+| `generator WORLD(land, pole, names, islands, relief, warmth, wetness) size 256x120` | koko maailma: `PAINT_WORLD` ja `LAND_START` |
+| `MARSH_MAP`, `TAIGA_MAP`, `ASHLANDS_MAP`, `ISLANDS_MAP`, `DESERT_MAP`, `WOODLAND_MAP`, `TUNDRA_MAP`, `MOUNTAINS_MAP`, `JUNGLE_MAP`, `SAVANNA_MAP` | yhden maaston kartta 64×30; parametrit ovat maalarin nupit sekä maaston `relief` ja `scale` (`RELIEF`). `ISLANDS_MAP` saa `scale`-nupin sijaan `islands`-nupin ja käyttää `HEIGHT`-funktiota |
 
 Peli, joka haluaa maailmaan omia kohteitaan, kirjoittaa oman generaattorin, joka kutsuu `PAINT_WORLD`-funktiota ja lisää kohteet, esimerkiksi luolan suun.
 

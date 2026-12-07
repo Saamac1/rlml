@@ -371,6 +371,7 @@ Vaiheella on kaksi osaa. Osa 3a ei riipu generoinnista, joten sen voi tehdä het
   - Rinnevarjostusta ei tehty. Korkeuskäyrät riittävät käyttäjän pyyntöön.
   - Generaattorit olivat ensin vain vakiokirjaston. **Tehty 5.12.2026:** projektitilassa lista ja generointi tulevat palvelimelta (`GET /api/generators`, `GET /api/gen`), joten pelin omat generaattorit ovat mukana. Projektin generoitu kartta avautuu vain luku -tilaan generaattorinsa nupeilla; karttarivin argumentit pysyvät voimassa, ja vain liikutetut nupit lähetetään.
 - **Maastonapit (6.12.2026).** RLML-generaattori on uuden merikartan oletussisältö, ja generaattori valitaan **Maasto**-napeista suomenkielisin nimin (pelin omat ensin). Vakiokirjastossa on kymmenen maastoa: saaristo, lehtimetsä, suo, taiga, tundra, vuoristo, aavikko, savanni, sademetsä ja tuhkamaa, sekä maailma.
+- **Lisää nuppeja (7.12.2026).** Jokaisella maastolla on korkeuserot (`relief`) ja kumpareiden leveys (`scale`, saaristolla saarten koko `islands`) sekä 1–3 uutta biomin nuppia. Maailmalla on lisäksi lämpö (`warmth`) ja kosteus (`wetness`). Kartografi näyttää nuppien nimet suomeksi.
 - **Wasmin kopiointi.** `tools/build-rlml.sh RLML_REPO` kopioi wasm-paketin ja STD:n tiedostot hakemistoon `vendor/rlml/`, ja `tools/build-sw.js` lisää ne välimuistiin.
 - **Uusi kartta → Generoi:**
   - generaattorilista
