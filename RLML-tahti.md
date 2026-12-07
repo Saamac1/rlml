@@ -110,7 +110,7 @@ Tehty 7.12.2026 haarassa `claude/tahti-adventure`:
 - **Moninpeli:** RLML-moninpeli 5.2, 5.5, 6.4, 6.5 ja 7.3 viittaavat tahtiin.
 - **Muutoslokit:** moottori, datamuodot, RogueScript ja vakiokirjasto. RogueScriptin syntaksi ei muutu, joten RS sai vain muutoslokin merkinnän.
 
-Koodia ei muutettu.
+Koodia ei muutettu. Funktio `pace` on M 9.3:n taulussa, mutta M 9.1:n sanastoon se lisätään vaiheessa 1 allekirjoituksen kanssa, koska speksitesti vaatii sanaston funktioille allekirjoituksen (kuten kiireen vaiheessa 2).
 
 Alla on alkuperäinen tehtävälista.
 
@@ -130,7 +130,7 @@ Alla on alkuperäinen tehtävälista.
 
 ### 1. Tahti ytimessä
 
-- `game.pace` pelin tilaan ja tallennukseen kiireen tapaan, kutsu `pace(aika | none)` toiminnon lopun töihin.
+- `game.pace` pelin tilaan ja tallennukseen kiireen tapaan, kutsu `pace(aika | none)` toiminnon lopun töihin. Allekirjoitus (`rs/sigs.rs`) ja `pace` M 9.1:n sanastoon.
 - Kiertävä tasajärjestys istuinten kesken ajoittimeen, vain kun `game.pace` on yli 0.
 - Ytimen rajapinta: `Runner` kertoo odottavan istuimen lisäksi odotuksen pelin ajan, jotta sovellus voi laskea eräpäivän. Ydin ei lue kelloa.
 - Välikehykset kantavat mikroaskeleensa, jotta sovellus voi näyttää ne aikataulussa. Selvitä ensin, mistä nykyiset kehykset (`frames`) syntyvät, ja lisää aika vain, jos sitä ei jo ole.
