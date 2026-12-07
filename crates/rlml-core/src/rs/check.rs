@@ -1064,7 +1064,10 @@ impl Body<'_> {
             }
             Binary(op, a, b) => {
                 let (ta, tb) = (self.expr(a), self.expr(b));
-                binary_ty(*op, &ta, &tb)
+                binary_ty(*op, &ta, &tb).unwrap_or_else(|m| {
+                    self.error(e.pos, m);
+                    Ty::Unknown
+                })
             }
             In(a, b) | Is(a, b) => {
                 self.expr(a);
@@ -1072,11 +1075,28 @@ impl Body<'_> {
                 Ty::Bool
             }
             Neg(a) => match self.expr(a) {
-                t @ (Ty::Number | Ty::Dice | Ty::Percent | Ty::Dir | Ty::Side) => t,
+                // a die rolls before it turns (RS 5.3)
+                Ty::Dice => Ty::Number,
+                t @ (Ty::Number | Ty::Percent | Ty::Dir | Ty::Side) => t,
+                t if known(&t) => {
+                    self.error(
+                        e.pos,
+                        format!(
+                            "`-` takes a number, a percent or a direction, not a `{t}` (RS 5.3)"
+                        ),
+                    );
+                    Ty::Unknown
+                }
                 _ => Ty::Unknown,
             },
             Not(a) => {
-                self.expr(a);
+                let t = self.expr(a);
+                if known(&t) && t != Ty::Bool {
+                    self.error(
+                        e.pos,
+                        format!("`not` takes a truth value, not a `{t}` (RS 5.3)"),
+                    );
+                }
                 Ty::Bool
             }
             Range(a, b) => {
@@ -2082,28 +2102,67 @@ fn ret_ty(sig: &Sig, name: &str, args: &[(Option<String>, Ty)]) -> Ty {
     }
 }
 
-/// Operator types (RS 5.3, RS 6.2).
-fn binary_ty(op: BinOp, a: &Ty, b: &Ty) -> Ty {
+/// Operator types (RS 5.3, RS 6.2), by the runtime's rules: a pair of
+/// known types the runtime cannot combine is an error. An unknown type
+/// (`Unknown`, a union) passes.
+fn binary_ty(op: BinOp, a: &Ty, b: &Ty) -> Result<Ty, String> {
     use BinOp::*;
-    let area = |t: &Ty| matches!(t, Ty::Area);
-    match op {
-        Eq | Ne | Lt | Le | Gt | Ge => Ty::Bool,
-        // `and`, `or` and `-` are intersection, union and difference of areas
-        And | Or if area(a) || area(b) => Ty::Area,
-        And | Or => Ty::Bool,
-        Sub if area(a) => Ty::Area,
-        Add if *a == Ty::Pos && matches!(b, Ty::Dir | Ty::Unknown) => Ty::Pos,
-        Add if *a == Ty::Text && *b == Ty::Text => Ty::Text,
-        Add | Sub if *a == Ty::Percent && *b == Ty::Percent => Ty::Percent,
-        Add | Sub | Mul | Div | Rem
-            if [a, b]
-                .iter()
-                .all(|t| matches!(t, Ty::Number | Ty::Dice | Ty::Range | Ty::Percent)) =>
-        {
-            Ty::Number
-        }
-        _ => Ty::Unknown,
+    // numbers, dice and ranges read as numbers (D 5.2)
+    let num = |t: &Ty| matches!(t, Ty::Number | Ty::Dice | Ty::Range);
+    let pct = |t: &Ty| *t == Ty::Percent;
+    // what reads as an area: an area, a position, an entity, a list of
+    // positions or entities, a collection, or `none` (RS 6.2)
+    let areaish = |t: &Ty| match t {
+        Ty::Area | Ty::Pos | Ty::Entity | Ty::Collection(_) | Ty::None => true,
+        Ty::List(m) => matches!(**m, Ty::Pos | Ty::Entity | Ty::Unknown),
+        _ => false,
+    };
+    if !known(a) || !known(b) {
+        return Ok(match op {
+            Eq | Ne | Lt | Le | Gt | Ge => Ty::Bool,
+            And | Or if *a == Ty::Bool || *b == Ty::Bool => Ty::Bool,
+            And | Or if areaish(a) || areaish(b) => Ty::Area,
+            Add | Sub if pct(a) && pct(b) => Ty::Percent,
+            Sub if areaish(a) => Ty::Area,
+            _ => Ty::Unknown,
+        });
     }
+    let ok = match op {
+        Eq | Ne => Some(Ty::Bool),
+        Lt | Le | Gt | Ge if (num(a) && num(b)) || (pct(a) && pct(b)) => Some(Ty::Bool),
+        And | Or if *a == Ty::Bool && *b == Ty::Bool => Some(Ty::Bool),
+        And | Or if areaish(a) && areaish(b) => Some(Ty::Area),
+        Add if *a == Ty::Pos && *b == Ty::Dir => Some(Ty::Pos),
+        Add if *a == Ty::Text && *b == Ty::Text => Some(Ty::Text),
+        Add | Sub if pct(a) && pct(b) => Some(Ty::Percent),
+        Sub if matches!(a, Ty::Area | Ty::Pos) && areaish(b) => Some(Ty::Area),
+        Sub if matches!(a, Ty::List(m) if matches!(**m, Ty::Pos | Ty::Unknown))
+            && (matches!(b, Ty::Area | Ty::Pos) || matches!(b, Ty::List(_)) && areaish(b)) =>
+        {
+            Some(Ty::Area)
+        }
+        Add | Sub | Mul | Div | Rem if num(a) && num(b) => Some(Ty::Number),
+        // a percent of a number (`amount * 50%`)
+        Mul if (num(a) && pct(b)) || (pct(a) && num(b)) => Some(Ty::Number),
+        _ => None,
+    };
+    ok.ok_or_else(|| {
+        let what = match op {
+            Lt | Le | Gt | Ge => "compares two numbers or two percents",
+            And | Or => "takes two truth values or two areas",
+            Mul => "takes numbers, or a number and a percent",
+            Div | Rem => "takes numbers",
+            Add => "takes numbers, two percents, two texts, or a position and a direction",
+            Sub => "takes numbers, two percents, or areas",
+            Eq | Ne => unreachable!(),
+        };
+        format!("`{}` {what}, not a `{a}` and a `{b}` (RS 5.3)", op.text())
+    })
+}
+
+/// A type the operator rules know; the rest pass unchecked.
+fn known(t: &Ty) -> bool {
+    !matches!(t, Ty::Unknown | Ty::Union(_) | Ty::Component(_)) && t.is_known()
 }
 
 /// The type of a data value as written (`50`, `1d6`, `25%`, `"x"`).

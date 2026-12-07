@@ -4,6 +4,12 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 7.12.2026 (operaattorien tyypit):** tarkistin tarkistaa operaattorien tyypit ajon säännöin (luku [5.3](05-funktiot-ja-lausekkeet.md#53-lausekkeet)).
+- Latausvirheitä ovat pari, jota ajo ei osaa yhdistää (`3 + 40%`, `"a" < "b"`, `40% * 40%`), `-` muulle kuin luvulle, prosentille tai suunnalle sekä `not` muulle kuin totuusarvolle. Aiemmin ne kaatuivat vasta ajossa.
+- Prosentteja voi verrata toisiinsa (`relief < 50%`).
+- Kokoelman tai listan muu jäsen kuin ruutu tai entiteetti on alueena käyttöhetken virhe. Aiemmin jäsen ohitettiin hiljaa.
+- Testi `check_vs_run` vertaa tarkistinta ja ajoa jokaisella operaattorilla ja tyyppiparilla.
+
 **Korjaus 5.12.2026 (nimiö):** luvun [8.4](08-generointi.md#84-kentät) suoesimerkin nimiö `EXIT` oli vakiokirjaston komponentin nimi, joten `tile(…, label: EXIT)` ei nimennyt ruutua. Nimiö on nyt `GOAL`. Nimiötä tekevän kutsun (`tile`, `tag`, `name_area`) nimiö, joka on myös yleinen nimi, on nyt latausvirhe, kuten piirretyn kartan nimiö (dataformaatit, luku [8.5](../dataformaatit/08-kartat-ja-prefabit.md#85-nimiöt-ryhmät-ja-johtimet)).
 
 **Muutokset 4.12.2026 (korkeus):** generaattori maalaa korkeuden karttaan tilen indeksinä tai ruudun omana korkeutena (`set_height`), ja peli lukee sen kyselyillä `height` ja `heights` (luku [8.4](08-generointi.md#84-kentät)).

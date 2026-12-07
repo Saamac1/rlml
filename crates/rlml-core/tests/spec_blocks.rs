@@ -95,12 +95,12 @@ const SNIPPETS: &[(&str, usize, &str)] = &[
     ("roguescript/05-funktiot-ja-lausekkeet.md", 61, "a loop"),
     (
         "roguescript/05-funktiot-ja-lausekkeet.md",
-        89,
+        104,
         "two expressions",
     ),
     (
         "roguescript/05-funktiot-ja-lausekkeet.md",
-        151,
+        166,
         "a loop before a component",
     ),
     (

@@ -76,6 +76,21 @@ while rooms.count < want:
 - `is ENTITEETTI` vertaa entiteetin lajia perintä mukaan lukien. Oikea puoli voi olla myös entiteettiarvo, jolloin verrataan lajeja (`it is item` on tosi samalle lajille tai sen perijälle), tai nimiarvo, esimerkiksi kentästä: `it is e.FACTION.group`. Muut nimet, esimerkiksi kartat, verrataan operaattorilla `==` (`map == FIELD`). Tarkka laji ilman perintää on `e.kind == POTION.HEALING`.
 - `in`: väli (`d in 2..4`), kokoelma, lista, ruutujoukko, hakujoukko tai sanakirjan avaimet. `pos in FLOOR` on tosi, jos jonkin ruudun kerroksen tile on hakujoukon jäsen (dataformaatit, luku [7.4](../dataformaatit/07-tilet-maastokerrokset-tilejoukot-ja-ominaisuudet.md#74-hakeva-ja-tuottava-paikka)).
 - aritmetiikka `+ - * / %` kokonaisluvuilla. Jakolasku pyöristää alaspäin, ja jakojäännös `a % b` on `a - (a / b) * b`, joten se on positiivisella jakajalla välillä 0…b − 1 (`-1 % 3` on 2). Jako ja jakojäännös nollalla ovat käyttöhetken virheitä. Prosentti kertoo luvun ja pyöristää alaspäin (`amount * 50%`), ja prosenttien summa ja erotus on prosentti (`100% - percent`). Suuruusvertailu toimii kahden luvun tai kahden prosentin välillä (`relief < 50%`).
+- **Operaattorien tyypit.** Tarkistin hylkää latausvirheenä parin, jota ajo ei osaa yhdistää. Kun tyyppi ei ole tiedossa, esimerkiksi tyypittämätön kenttä, lauseke tarkistetaan vasta ajossa. Luvuksi kelpaavat luku, noppa ja väli (`1d6`, `2..4`), ja ne heitetään luettaessa. Alueeksi kelpaavat alue, ruutu, entiteetti, kokoelma, `none` ja lista ruutuja tai entiteettejä.
+
+  | Operaattori | Sallitut parit | Tulos |
+  | --- | --- | --- |
+  | `==` `!=` | mitkä tahansa | `bool` |
+  | `<` `<=` `>` `>=` | kaksi lukua tai kaksi prosenttia | `bool` |
+  | `+` | kaksi lukua, kaksi prosenttia, kaksi tekstiä tai ruutu ja suunta | luku, prosentti, teksti tai ruutu |
+  | `-` | kaksi lukua, kaksi prosenttia, alue tai ruutu ja alueeksi kelpaava, reitti ja ruutu, alue tai lista | luku, prosentti tai alue |
+  | `*` | kaksi lukua tai luku ja prosentti | luku |
+  | `/` `%` | kaksi lukua | luku |
+  | `and` `or` | kaksi totuusarvoa tai kaksi alueeksi kelpaavaa | `bool` tai alue |
+  | `-x` | luku, noppa, prosentti tai suunta | sama (noppa heitetään) |
+  | `not x` | totuusarvo | `bool` |
+
+  `and` ja `or` jättävät oikean puolen laskematta, kun vasen ratkaisee (`true or x`), mutta tarkistin vaatii silti totuusarvon kummallekin puolelle. Lista, jossa on muuta kuin ruutuja tai entiteettejä, on alueena käyttöhetken virhe.
 - **Suunnat.** `-d` on suunnan vastasuunta (`-north` on `south`, `-front` on `back`), ja `-none` on `none`.
 - **Tekstit.** `a + b` yhdistää kaksi `text`-arvoa. Nimen tai luvun voi muuttaa tekstiksi vain `text_of`-funktiolla (luku [2.6](02-yleinen-syntaksi.md#26-tyypit)).
 - kenttäpolut (`target.HP.now`, `map.DEPTH`, `game.KING_QUEST`, `profile.HALL.scores`), entiteetin moottorikentät (`e.kind`, `e.slot`, `e.stack`, luku [2.6](02-yleinen-syntaksi.md#26-tyypit)) ja sijainnit (`self.at`, `self.at + north`, koordinaatit `p.x` ja `p.y`)

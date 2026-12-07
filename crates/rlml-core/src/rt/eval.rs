@@ -978,15 +978,28 @@ impl World<'_> {
             Value::Area(a) => a.clone(),
             Value::Pos(p) => Area::one(*p),
             Value::Entity(e) => self.s.at(*e).map(Area::one).unwrap_or_default(),
-            Value::List(l) | Value::Collection(l) => Area::new(
-                l.iter()
-                    .filter_map(|x| match x {
-                        Value::Pos(p) => Some(*p),
-                        Value::Entity(e) => self.s.at(*e),
-                        _ => None,
-                    })
-                    .collect(),
-            ),
+            // a member that is not a position or an entity is an error, not
+            // a cell left out (RS 6.2); an entity off the maps has no cell
+            Value::List(l) | Value::Collection(l) => {
+                let mut cells = vec![];
+                for x in l {
+                    match x {
+                        Value::Pos(p) => cells.push(*p),
+                        Value::Entity(e) => cells.extend(self.s.at(*e)),
+                        x => {
+                            return Err(self.rt_err(
+                                env,
+                                pos,
+                                format!(
+                                    "an area of positions and entities, not of a {}",
+                                    x.type_name()
+                                ),
+                            ));
+                        }
+                    }
+                }
+                Area::new(cells)
+            }
             Value::None => Area::default(),
             v => return Err(self.rt_err(env, pos, format!("an area, not a {}", v.type_name()))),
         })
