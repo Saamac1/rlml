@@ -1,0 +1,143 @@
+# Adventure-toteutustesti – suunnitelma
+
+Tämä on ohje Claude Codelle. Siinä kerrotaan, miten tehdään Atari 2600:n Adventuren (1980) kaltainen peli päätteeseen tahtitilan ensimmäiseksi testiksi, ja missä järjestyksessä. Pohjana on nykyinen koodi (commit `a56901b`) ja tahdin suunnitelma ([RLML-tahti](RLML-tahti.md)).
+
+Testi mukailee alkuperäisen mekaniikkaa: huoneet, linnat ja avaimet, lohikäärmeet, miekka, lepakko, magneetti, silta ja malja. Huoneet, nimet ja tekstit ovat omia.
+
+## Tavoite
+
+- **Tahdin ensimmäinen peli.** Adventure on reaaliaikainen mutta yksinkertainen: ei painovoimaa, ei kaivamista eikä taistelulukuja.
+- **Nykyinen speksi koetukselle.** Testi käyttää lähes pelkkiä olemassa olevia osia: useita aktiivisia karttoja ja `neighbors`-kyselyä (M 6.1.10), siirtymää nimiöiden kautta (`travel … align: true`, M 6.7), pimeää näkökenttää (`sight dark`, M 7.2), kokoelmia (M 3.3), aikajanoja (RS 9) ja `final`-valikkoa (D 11.2).
+- **Löydökset.** Testi tuottaa raportin kuten Ultima 1-, Rogue- ja robotfindskitten-testit. Odotetut löydökset ovat luvussa [Mitä testi mittaa](#mitä-testi-mittaa).
+
+Testi ei kata moninpeliä, painovoimaa eikä atlasta. Lode Runner kattaa myöhemmin painovoiman ja kahden pelaajan tahdin.
+
+## Ratkaisut
+
+### Maailma: huone on kartta
+
+- **Jokainen huone on oma karttansa,** koko 40 × 12 (`map ROOM.GOLD_HALL size 40x12`). Huoneen nimi säilyy, joten `who.map`, `scope: map` ja huonekohtaiset ehdot toimivat.
+- **Koko maailma on aktiivinen.** `game`-lohkon `neighbors` palauttaa kaikki huoneet, joten lepakko ja lohikäärmeet elävät myös huoneissa, joissa pelaaja ei ole:
+
+  ```roguescript
+  query WORLD(m: name) -> list name:
+      return game.WORLD.rooms
+  ```
+
+  Maailmassa on noin 30 huonetta. Jos se on liian raskas, lähialue rajataan pelaajan huoneeseen ja niihin, joissa lepakko tai jahtaava lohikäärme on (löydös).
+- **Kamera.** Kartta-alue on huoneen kokoinen (`- m map size 40x12`), joten koko huone näkyy, eikä huonekameraa tarvita.
+- **Reunat ovat nimiöitä.** Huoneen reunojen aukot ovat nimiöryhmiä `N`, `S`, `E` ja `W`, ja naapurit ovat kartan muuttujissa:
+
+  ```
+  vars:
+  - N ROOM.GOLD_CASTLE
+  - E ROOM.CORRIDOR.EAST
+  - W ROOM.CORRIDOR.WEST
+  ```
+
+  Oma `enter`-käsittelijä siirtää kenet tahansa, myös lohikäärmeen ja lepakon, joka astuu reunaruutuun ulospäin: `travel(who, map.W, at: E, align: true)`. Epäloogiset yhteydet (labyrintit, Atarin kiertävät reunat) ovat vain eri nimiä muuttujissa. Saapumisruudussa ei lähetetä `enter`-tapahtumaa (M 6.7), joten kukaan ei pomppaa takaisin.
+- **Valo.** Tavalliset huoneet ovat valaistuja (`- default lit`). Katakombien lattiat eivät ole valaistuja, ja pelaajalla on `sight dark 3`, joten hän näkee pienen alueen ympärillään kuten alkuperäisessä.
+
+### Ohjaus ja aika
+
+- **Tahti** `- pace 100ms` ja `- rest STD.WAIT`. Ennen kuin tahti on valmis (RLML-tahti vaiheet 1–3), testi käyttää kiirettä: `begin` kutsuu `hurry(100ms)`. Kiire antaa saman tuntuman yhtä eroa lukuun ottamatta: nopea painaja kiihdyttää maailmaa.
+- **Liike:** `STD.MOVE` kahdeksaan suuntaan, kaikki suunnat `latch`-sidonnalla, `stop` välilyönnillä ja pudotus `DROP_HELD` näppäimellä `d`. Peliohjaimella, webissä ja kitty-protokollaa tukevassa päätteessä `latch` on pito kuten Atarin ohjaimessa, muualla lukitus (RLML-tahti).
+- **Nopeudet:** pelaaja 10, keltainen lohikäärme 8, vihreä 9, punainen 12 ja lepakko 15. Tasapainotus tehdään testissä.
+
+### Kädessä oleva esine
+
+Alkuperäisessä esine kulkee pelaajan vieressä, ja juuri se lyö lohikäärmettä tai avaa portin. Kokoelmassa oleva esine ei ole kartalla, joten se ei voisi koskea mihinkään. Siksi:
+- Komponentti `HOLDING(item: entity, off: …)` muistaa esineen ja sen suhteellisen paikan.
+- Pelaajan askeleen jälkeen esine siirretään kutsulla `move(item, to: player.at + off)`. Moottorin `move` ei tarkista estoa, joten esine kulkee seinän läpi kuten alkuperäisessä.
+- Esine otetaan astumalla sen ruutuun, ja vanha jää paikalleen. `DROP_HELD` pudottaa sen.
+- Esineen ja olennon kohtaaminen huomataan molemmista suunnista `enter`-tapahtumalla: miekka osuu, kun lohikäärme astuu sen ruutuun tai kun esine siirretään lohikäärmeen ruutuun.
+
+### Lohikäärmeet
+
+- **Tekoäly:** jahtaa pelaajaa kutsulla `path(…, for: self)`, kun pelaaja on samassa huoneessa, ja muuten vartioi esinettään. Vaikeuskytkin `FEAR_SWORD` saa sen pakenemaan miekkaa.
+- **Purema:** viereen päässyt lohikäärme avaa suunsa (aikajana), ja jos pelaaja on yhä vieressä, se nielee hänet: `move(player, to: dragon.BELLY.items)`. Pelaaja on silloin kokoelmassa, joten kamera ja aktiivinen kartta seuraavat ylintä kantajaa (M 6.1.8).
+- **Miekka** tuhoaa lohikäärmeen, ja sen tilalle syntyy kuollut lohikäärme `DRAGON.DEAD`, jota lepakko voi kantaa.
+- **Uudelleensyntymä:** komento `RESET` (alkuperäisen reset-kytkin) palauttaa pelaajan keltaiseen linnaan ja herättää kuolleet lohikäärmeet.
+
+### Muut esineet
+
+- **Avaimet ja portit:** värin mukainen avain portin vieressä vaihtaa portin tilen aikajanalla (`GATE.1..3`). Portti on linnan huoneen nimiö `GATE`.
+- **Lepakko** lentää satunnaisesti kohti esineitä huoneesta toiseen ja vaihtaa kantamansa esineen siihen, johon se törmää. Se voi viedä pelaajan kädestä esineen tai kantaa kuolleen lohikäärmeen.
+- **Magneetti** vetää huoneensa irrallisia esineitä askeleen kohti itseään joka kierros (`on turn`).
+- **Silta** tekee seinästä kuljettavan: pelin oma `CAN_STEP` hyväksyy seinäruudun, jonka päällä on silta. Silta on usean ruudun kokoinen. Moottorin `shape`-komponenttia ei ole kuvattu, joten testi tekee sillan ensin yhden ruudun osista (löydös).
+- **Malja** keltaiseen linnaan käynnistää voittokohtauksen ja `final`-valikon `VICTORY`.
+- **Salahuone** (valinnainen): piste-esine avaa seinän, kun huoneessa on tarpeeksi esineitä. Se on hyvä testi entiteetin estolle (`blocks`), joka riippuu tilasta.
+
+### Pelivaihtoehdot
+
+- Alkuvalikko (`title`) valitsee vaihtoehdon 1–3 ja vaikeuskytkimet (`adjust`), ja valinnat tallentuvat `game`-komponenttiin.
+- **1:** pieni maailma, **2:** koko maailma, **3:** esineet satunnaisiin paikkoihin. Vaihtoehdossa 3 `begin` valitsee esineille paikat nimiöryhmästä `ITEM_SPOT` (`pick`), joten sama siemen tuottaa saman pelin.
+
+### Tiedostot
+
+```
+esimerkit/adventure/
+    game.rlml          game-lohko, neighbors, pace, rest, include-rivit
+    logic/*.rogue      reunat, HOLDING, lohikäärmeet, lepakko, magneetti, silta, voitto
+    maps/*.rlml        huoneet, yksi tiedosto aluetta kohti (linnat, labyrintit, katakombit)
+    style/ascii.rlml   tilet ja esineet; linnojen värit
+    text/fi.rlml       nimet, kuvaukset ja viestit
+    ui/*.rlml          asettelu (kartta 40 × 12, statusrivi, loki), valikot, näppäimet
+```
+
+## Mitä testi mittaa
+
+Testi kirjaa jokaisesta kohdasta, toimiko nykyinen speksi sellaisenaan, tarvittiinko kiertotie vai puuttuuko jotain. Odotetut löydökset:
+
+1. **Tahti:** tuntuma, puskurin syvyys kulmissa ja ovissa sekä pidon ja lukituksen ero samassa pelissä (peliohjain tai kitty-pääte verrattuna tavalliseen päätteeseen). Lisäksi kokeillaan joustavaa tahtia (`pace` ja `hurry` yhdessä) ja kirjataan, kumpi tuntuu Adventuressa paremmalta.
+2. **Kaikki huoneet aktiivisina:** suorituskyky noin 30 kartalla ja tarve rajata lähialuetta.
+3. **Siirtymä tekoälylle:** toimiiko `travel` reunoilla lohikäärmeelle ja lepakolle samoin kuin pelaajalle, ja jahtaako lohikäärme huoneesta toiseen.
+4. **Kädessä oleva esine:** riittääkö `move` jokaisen askeleen jälkeen, vai tarvitaanko moottoriin liitos, joka liikuttaa entiteettiä toisen mukana.
+5. **Usean ruudun esine:** silta ja `shape`-komponentin puuttuva kuvaus.
+6. **Nielty pelaaja:** kamera, näkökenttä ja hover, kun pelaaja on kokoelmassa.
+7. **Reitinhaku huoneen sisällä:** riittääkö `path`, kun kohde on toisessa huoneessa.
+8. **Aikajanat reaaliajassa:** portin avautuminen ja lohikäärmeen purema pelin ajan taustakohtauksina tahdin kanssa.
+
+## Vaiheet
+
+Jokaisen vaiheen jälkeen:
+- `cargo test --workspace` on vihreä, ja `cargo fmt --all` on ajettu.
+- Testin oma läpipeluu (`rlml run`, golden-transkriptina) on ajan tasalla.
+
+### 1. Kolme huonetta
+
+- Keltainen linna, sen halli ja käytävä. Reunat, `neighbors` ja valo.
+- Kiire `hurry(100ms)` tahdin tilalla, ellei tahti ole vielä valmis.
+- **Valmis, kun** pelaaja kiertää huoneet kumpaankin suuntaan ja saapuu reunalla vastaavaan kohtaan.
+
+### 2. Esineet ja voitto
+
+- `HOLDING`, ottaminen, pudotus ja vaihto. Avain, portti ja malja, voittokohtaus ja `final`-valikko.
+- **Valmis, kun** läpipeluu hakee maljan ja voittaa.
+
+### 3. Lohikäärmeet
+
+- Tekoäly, purema, nielaisu, miekka ja `RESET`.
+- Lohikäärme jahtaa reunan yli.
+- **Valmis, kun** transkripti näyttää sekä tappion että lohikäärmeen surman.
+
+### 4. Lepakko ja magneetti
+
+- Lepakko lentää ja vaihtaa esineitä myös huoneissa, joissa pelaaja ei ole.
+- **Valmis, kun** testi osoittaa, että lepakko siirtää esineen huoneesta toiseen pelaajan ollessa muualla.
+
+### 5. Koko maailma
+
+- Muut linnat, labyrintit, katakombit, silta ja pelivaihtoehdot 1–3.
+- Valinnainen salahuone.
+- **Valmis, kun** kaikki kolme vaihtoehtoa voi pelata läpi.
+
+### 6. Tahti
+
+- Kiire vaihdetaan tahtiin (`- pace 100ms`), kun RLML-tahdin vaiheet 1–3 ovat valmiit, ja liike lukitusohjaukseen.
+- Pelataan päätteessä ja webissä, ja tuntuma kirjataan raporttiin.
+
+### 7. Raportti
+
+- Löydökset kuten aiemmissa toteutustesteissä: jokaisesta suositus (H) tai pieni korjaus (P).
+- Vahvistetut päätökset viedään speksiin ja RLML-tahdin avoimiin kysymyksiin.
