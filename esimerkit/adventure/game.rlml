@@ -1,0 +1,38 @@
+# Adventure
+
+> Tahtitilan ensimmäinen toteutustesti ([RLML-adventure](../../RLML-adventure.md)).
+> Peli mukailee Atari 2600:n Adventuren mekaniikkaa: jokainen huone on oma
+> 40 × 12 solun karttansa, ja huoneen reunan aukosta astutaan naapurihuoneen
+> vastaavaan kohtaan. Huoneet, nimet ja tekstit ovat omia.
+
+> Vaihe 1: kolme huonetta (keltainen linna, sen halli ja käytävä), reunat,
+> lähialue ja valo. Tahti ei ole vielä moottorissa, joten aloitus pitää
+> kiirettä (`hurry(100ms)`): maailma etenee, vaikka pelaaja ei paina mitään.
+
+game ADVENTURE
+- start ROOM.GOLD_CASTLE
+- keys GAME
+- layout MAIN
+- PLAYER HERO
+- rest STD.WAIT
+- neighbors WORLD
+
+include lib/std.rlml
+include logic/*
+include maps/*
+include ui/*
+include style/*
+include text/*
+
+settings
+- style ascii
+- language fi
+
+tiles
+- WALL blocks move sight sound
+- GATE blocks move sight sound
+- default blocks none lit
+
+entity HERO extends STD.DEFAULT.PLAYER
+- render GLYPH.HERO
+- sight radius 40 dark 3

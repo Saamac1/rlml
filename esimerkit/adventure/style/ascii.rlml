@@ -1,0 +1,21 @@
+# ASCII-tyyli
+
+> Tilet ja esineet. Linnojen värit tulevat linnan seinien omista tileistä
+> vaiheessa 5; keltainen linna on nyt tavallista seinää ja keltainen portti.
+
+colors
+- STONE 7a7a8e
+- DARK 1a1a22
+- GOLD f0d040
+
+tiles.glyphs ascii
+- default ? fg ff00ff
+- WALL # fg STONE bg DARK
+- FLOOR . fg 4a4a5a
+- GATE = fg GOLD bg DARK
+- GLYPH.HERO @ fg ffffff
+
+layers
+- GROUND map
+- THINGS entities where it has render
+- FOG fog

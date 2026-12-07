@@ -1,0 +1,53 @@
+# Käyttöliittymä
+
+> Kartta-alue on huoneen kokoinen (40 × 12), joten koko huone näkyy eikä
+> huonekameraa tarvita. Loki on kartan alla.
+
+layout MAIN
+
+```
+m
+l
+```
+
+legend:
+- m map size 40x12
+- l LOG size.height 3
+
+log LOG history 50
+- STD.MESSAGE.COMBAT
+
+menu PAUSE
+- RESUME
+- SAVE save
+- QUIT
+
+## Näppäimet
+
+> Liike kahdeksaan suuntaan nuolilla, `hjklyubn`-näppäimillä ja
+> numeronäppäimistöllä. Vaiheessa 6, kun tahti on moottorissa, suunnat
+> saavat `latch`-merkinnän ja välilyönti toiminnon `stop` (RLML-tahti).
+
+keys ALWAYS
+- open PAUSE esc
+
+keys GAME
+- MOVE.NORTH k up num8
+- MOVE.SOUTH j down num2
+- MOVE.WEST h left num4
+- MOVE.EAST l right num6
+- MOVE.NORTHWEST y num7
+- MOVE.NORTHEAST u num9
+- MOVE.SOUTHWEST b num1
+- MOVE.SOUTHEAST n num3
+- WAIT . num5
+
+pad ALWAYS
+- open PAUSE start
+
+pad GAME deadzone 40%
+- MOVE.NORTH dpad.up lstick.up
+- MOVE.SOUTH dpad.down lstick.down
+- MOVE.WEST dpad.left lstick.left
+- MOVE.EAST dpad.right lstick.right
+- WAIT south

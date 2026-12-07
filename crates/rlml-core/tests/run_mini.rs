@@ -1906,6 +1906,78 @@ fn golden_the_group_example() {
     golden_of(ryhma(), "ryhma", "l d tab l . q . q");
 }
 
+// ---- the Adventure test (RLML-adventure.md) ----
+
+/// The Adventure test (esimerkit/adventure) with the standard library.
+fn adventure() -> MemFiles {
+    let mut f = files(&[]);
+    let game = repo().join("esimerkit/adventure");
+    read_tree(&game, &game, &mut f.game);
+    f
+}
+
+/// The player's room and cell.
+fn room_of(w: &World) -> (String, i32, i32) {
+    match w.s.get(player(w)).place {
+        Place::Map(p) => (w.s.maps[p.map].name.clone(), p.x, p.y),
+        _ => panic!("the player is off the map"),
+    }
+}
+
+/// Step 1: the yellow castle, its hall and the corridor. An outward step
+/// into a room's edge opening comes out at the same place of the
+/// neighbour's opposite edge (`travel … align: true`, M 6.7), both ways
+/// round the ring of three rooms.
+#[test]
+fn adventure_rooms_join_at_the_same_place_both_ways() {
+    use rlml_core::rt::play::Session;
+    let f = adventure();
+    let m = model(&f);
+    let mut s = Session::start(&m, 7).unwrap();
+    let mut go = |keys: &str| {
+        for k in keys.split_whitespace() {
+            s.press(k).unwrap();
+        }
+        room_of(&s.r.w)
+    };
+    let at = |room: &str, x: i32, y: i32| (room.to_string(), x, y);
+    assert_eq!(go(""), at("ROOM.GOLD_CASTLE", 19, 9), "START");
+    // south out of the castle, north back: column 19 is the opening's
+    // second cell in both rooms
+    assert_eq!(go("j j"), at("ROOM.GOLD_HALL", 19, 0));
+    assert_eq!(go("j k"), at("ROOM.GOLD_CASTLE", 19, 11));
+    assert_eq!(go("k j"), at("ROOM.GOLD_HALL", 19, 0), "no bounce back");
+    // a step along the edge row is not outward
+    assert_eq!(go("l"), at("ROOM.GOLD_HALL", 20, 0));
+    // west round the ring: hall → corridor → hall, on row 5
+    assert_eq!(go("j j j j j h"), at("ROOM.GOLD_HALL", 19, 5));
+    let west = "h ".repeat(19);
+    assert_eq!(go(&west), at("ROOM.CORRIDOR.EAST", 39, 5));
+    let west = "h ".repeat(39);
+    assert_eq!(go(&west), at("ROOM.GOLD_HALL", 39, 5));
+    // and east round it, from the hall's east edge
+    assert_eq!(go("h l"), at("ROOM.CORRIDOR.EAST", 0, 5));
+    let east = "l ".repeat(39);
+    assert_eq!(go(&east), at("ROOM.GOLD_HALL", 0, 5));
+    // a diagonal step out comes in at the same index: row 4 is the
+    // opening's first cell
+    assert_eq!(go("l y"), at("ROOM.CORRIDOR.EAST", 39, 4));
+}
+
+/// The Adventure test's playthrough: out of the castle, west through the
+/// hall into the corridor and back, and north into the castle again.
+#[test]
+fn golden_adventure() {
+    let keys = format!(
+        "{}{}h l {}{}",
+        "j ".repeat(7),
+        "h ".repeat(19),
+        "l ".repeat(14),
+        "u ".repeat(5)
+    );
+    golden_of(adventure(), "adventure", &keys);
+}
+
 #[test]
 fn friends_swap_places_when_they_bump() {
     let m = model(&ryhma());

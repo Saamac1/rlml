@@ -1,0 +1,13 @@
+language fi
+
+> Pelin omat tekstit. Vakiokirjaston viestit tulevat tiedostosta
+> lib/std/text/fi.rlml.
+
+HERO.NAME sinä
+ROOM.GOLD_CASTLE.NAME Keltainen linna
+ROOM.GOLD_HALL.NAME Linnan edusta
+ROOM.CORRIDOR.EAST.NAME Itäinen käytävä
+PAUSE.TITLE Tauko
+PAUSE.RESUME Jatka
+PAUSE.SAVE Tallenna
+PAUSE.QUIT Lopeta
