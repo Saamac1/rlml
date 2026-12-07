@@ -230,3 +230,48 @@ fn the_size_is_a_knob() {
     let e = preview(&m, "M6", 7, &set(0, 12), None).err().unwrap();
     assert!(e.message.contains("1–4096"), "{}", e.message);
 }
+
+/// Every STD biome generator at its defaults, as ASCII, against
+/// `tests/golden/std_biomes.txt`: a change to `lib/std/biomes.rlml` or the
+/// kernels that moves a default map shows here. `RLML_UPDATE_GOLDEN=1`
+/// writes the file after an intended change.
+#[test]
+fn the_default_maps_stay_the_same() {
+    let m = model();
+    let mut out = String::new();
+    for map in [
+        "EARTH", "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "M9", "M10",
+    ] {
+        for seed in [1, 7] {
+            let p = preview(&m, map, seed, &[], None)
+                .unwrap_or_else(|e| panic!("{map}: {}", e.message));
+            out.push_str(&format!("== {map} seed {seed}\n"));
+            for r in &p.map {
+                out.push_str(r);
+                out.push('\n');
+            }
+        }
+    }
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/std_biomes.txt");
+    if std::env::var_os("RLML_UPDATE_GOLDEN").is_some() || !path.exists() {
+        std::fs::write(&path, &out).unwrap();
+    }
+    let want = std::fs::read_to_string(&path).unwrap();
+    if out != want {
+        let at = out
+            .lines()
+            .zip(want.lines())
+            .position(|(a, b)| a != b)
+            .unwrap_or(0);
+        let head = out
+            .lines()
+            .take(at + 1)
+            .filter(|l| l.starts_with("=="))
+            .last();
+        panic!(
+            "a default map changed ({}, line {}); run with RLML_UPDATE_GOLDEN=1 if it is meant",
+            head.unwrap_or("?"),
+            at + 1
+        );
+    }
+}
