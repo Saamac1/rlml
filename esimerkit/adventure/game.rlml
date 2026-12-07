@@ -5,9 +5,11 @@
 > 40 × 12 solun karttansa, ja huoneen reunan aukosta astutaan naapurihuoneen
 > vastaavaan kohtaan. Huoneet, nimet ja tekstit ovat omia.
 
-> Vaihe 1: kolme huonetta (keltainen linna, sen halli ja käytävä), reunat,
-> lähialue ja valo. Tahti ei ole vielä moottorissa, joten aloitus pitää
-> kiirettä (`hurry(100ms)`): maailma etenee, vaikka pelaaja ei paina mitään.
+> Vaiheet 1–2: keltainen linna ja sen sisähuone, linnan edusta ja käytävä,
+> reunat, lähialue ja valo; kädessä pidettävät esineet, avain ja portti
+> sekä malja, joka linnan sisähuoneeseen tuotuna voittaa pelin. Tahti ei
+> ole vielä moottorissa, joten aloitus pitää kiirettä (`hurry(100ms)`):
+> maailma etenee, vaikka pelaaja ei paina mitään.
 
 game ADVENTURE
 - start ROOM.GOLD_CASTLE
@@ -16,6 +18,7 @@ game ADVENTURE
 - PLAYER HERO
 - rest STD.WAIT
 - neighbors WORLD
+- QUEST
 
 include lib/std.rlml
 include logic/*
@@ -31,8 +34,20 @@ settings
 tiles
 - WALL blocks move sight sound
 - GATE blocks move sight sound
+- GATE.3 blocks none
 - default blocks none lit
 
 entity HERO extends STD.DEFAULT.PLAYER
 - render GLYPH.HERO
 - sight radius 40 dark 3
+- HOLDING
+
+entity KEY.GOLD
+- PORTABLE
+- KEY
+- render GLYPH.KEY.GOLD
+
+entity CHALICE
+- PORTABLE
+- TREASURE
+- render GLYPH.CHALICE

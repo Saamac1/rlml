@@ -17,6 +17,10 @@ legend:
 log LOG history 50
 - STD.MESSAGE.COMBAT
 
+menu VICTORY final
+- NEW_GAME new_game
+- EXIT
+
 menu PAUSE
 - RESUME
 - SAVE save
@@ -27,6 +31,7 @@ menu PAUSE
 > Liike kahdeksaan suuntaan nuolilla, `hjklyubn`-näppäimillä ja
 > numeronäppäimistöllä. Vaiheessa 6, kun tahti on moottorissa, suunnat
 > saavat `latch`-merkinnän ja välilyönti toiminnon `stop` (RLML-tahti).
+> `d` pudottaa kädessä olevan esineen.
 
 keys ALWAYS
 - open PAUSE esc
@@ -41,6 +46,7 @@ keys GAME
 - MOVE.SOUTHWEST b num1
 - MOVE.SOUTHEAST n num3
 - WAIT . num5
+- DROP_HELD d
 
 pad ALWAYS
 - open PAUSE start
@@ -51,3 +57,4 @@ pad GAME deadzone 40%
 - MOVE.WEST dpad.left lstick.left
 - MOVE.EAST dpad.right lstick.right
 - WAIT south
+- DROP_HELD west

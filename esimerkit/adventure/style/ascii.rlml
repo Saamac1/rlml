@@ -2,6 +2,8 @@
 
 > Tilet ja esineet. Linnojen värit tulevat linnan seinien omista tileistä
 > vaiheessa 5; keltainen linna on nyt tavallista seinää ja keltainen portti.
+> Nouseva portti näkyy välivaiheina (`GATE.1`, `GATE.2`), ja avoin portti
+> (`GATE.3`) on keltainen lattia.
 
 colors
 - STONE 7a7a8e
@@ -13,6 +15,11 @@ tiles.glyphs ascii
 - WALL # fg STONE bg DARK
 - FLOOR . fg 4a4a5a
 - GATE = fg GOLD bg DARK
+- GATE.1 ^ fg GOLD bg DARK
+- GATE.2 ' fg GOLD bg DARK
+- GATE.3 . fg GOLD
+- GLYPH.KEY.GOLD ⚷ fg GOLD
+- GLYPH.CHALICE Y fg f080f0
 - GLYPH.HERO @ fg ffffff
 
 layers

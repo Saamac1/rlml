@@ -7,6 +7,13 @@ HERO.NAME sinä
 ROOM.GOLD_CASTLE.NAME Keltainen linna
 ROOM.GOLD_HALL.NAME Linnan edusta
 ROOM.CORRIDOR.EAST.NAME Itäinen käytävä
+ROOM.GOLD_INSIDE.NAME Keltaisen linnan sali
+KEY.GOLD.NAME keltainen avain
+CHALICE.NAME malja
+VICTORY.TEXT Malja on kotona keltaisessa linnassa. Valtakunta on pelastettu!
+VICTORY.TITLE Voitto
+VICTORY.NEW_GAME Uusi peli
+VICTORY.EXIT Poistu
 PAUSE.TITLE Tauko
 PAUSE.RESUME Jatka
 PAUSE.SAVE Tallenna

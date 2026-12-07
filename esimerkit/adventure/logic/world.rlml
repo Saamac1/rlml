@@ -9,7 +9,7 @@
 
 ```roguescript
 query WORLD(m: name) -> list name:
-    return [ROOM.GOLD_CASTLE, ROOM.GOLD_HALL, ROOM.CORRIDOR.EAST]
+    return [ROOM.GOLD_CASTLE, ROOM.GOLD_INSIDE, ROOM.GOLD_HALL, ROOM.CORRIDOR.EAST]
 ```
 
 ## Kiire

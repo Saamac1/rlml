@@ -1,0 +1,154 @@
+# Esineet
+
+> Alkuperäisessä esine kulkee pelaajan vieressä, ja juuri se koskee
+> porttiin tai lohikäärmeeseen. Kokoelmassa oleva esine ei olisi kartalla,
+> joten kädessä oleva esine pysyy kartalla pelaajan vieressä.
+
+component PORTABLE
+
+component KEY
+
+component TREASURE
+
+component HOLDING
+- item entity default none
+- off dir default none
+
+component CARRIED
+- by entity
+
+component QUEST
+- won bool default false
+
+## Kädessä pito
+
+> `HOLDING` muistaa esineen ja sen suunnan pelaajasta. Esine otetaan
+> astumalla sen ruutuun, ja se jää askeleen suuntaan pelaajan eteen.
+> Vanha esine jää paikalleen, ja `DROP_HELD` pudottaa esineen. Jokaisen
+> askeleen jälkeen esine siirretään kutsulla `move`, joka ei tarkista
+> estoa, joten esine kulkee seinän läpi kuten alkuperäisessä. Jos ruutu
+> on kartan ulkopuolella, esine on pelaajan ruudussa.
+
+```roguescript
+query STEP_DIR(a: pos, b: pos) -> dir:
+    for d in [north, northeast, east, southeast, south, southwest, west, northwest]:
+        if a + d == b:
+            return d
+    return none
+
+fn SYNC_HELD(who: entity):
+    item = who.HOLDING.item
+    if item == none or who.HOLDING.off == none:
+        return
+    if not move(item, to: who.at + who.HOLDING.off):
+        move(item, to: who.at)
+
+fn RELEASE(who: entity):
+    item = who.HOLDING.item
+    if item == none:
+        return
+    remove(item, CARRIED)
+    who.HOLDING.item = none
+
+fn TAKE(who: entity, item: entity, d: dir):
+    RELEASE(who)
+    add(item, CARRIED(by: who))
+    who.HOLDING.item = item
+    who.HOLDING.off = d
+    SYNC_HELD(who)
+
+after enter(who, p, prev) as TAKE_OR_CARRY when who has HOLDING and prev != none:
+    d = STEP_DIR(prev, p)
+    found = (entities(in: p) where it has PORTABLE and it != who.HOLDING.item).first
+    if found != none and d != none:
+        TAKE(who, found, d)
+    else:
+        SYNC_HELD(who)
+
+command DROP_HELD() cost 0:
+    if actor.HOLDING.item == none:
+        return false
+    RELEASE(actor)
+```
+
+## Esine huoneesta toiseen
+
+> Vakiokirjaston reunasiirto ei siirrä kädessä olevaa esinettä itsestään
+> (`EDGE_CROSSES`, STD 5). Kun kantaja saapuu uuteen huoneeseen, esine
+> siirtyy saman reunan nimiöön ja sieltä kantajan viereen. Muualle
+> saapuva kantaja jättää esineen. `move` ei siirrä
+> kartalta toiselle, joten siirto tarvitsee `travel`-kutsun.
+
+```roguescript
+override query STD.EDGE_CROSSES(who: entity) -> bool:
+    return who has no CARRIED
+
+after arrive(who, m, p) as HELD_TRAVELS when who has HOLDING and who.HOLDING.item != none:
+    item = who.HOLDING.item
+    if p in label(N):
+        travel(item, m, at: N)
+    elif p in label(S):
+        travel(item, m, at: S)
+    elif p in label(E):
+        travel(item, m, at: E)
+    elif p in label(W):
+        travel(item, m, at: W)
+    else:
+        RELEASE(who)
+
+after arrive(who, m, p) as HELD_LANDS when who has CARRIED:
+    SYNC_HELD(who.CARRIED.by)
+```
+
+## Avain ja portti
+
+> Portti on linnan kartan `GATE`-tilet. Kun linnan oma avain (kartan
+> muuttuja `KEY`) siirtyy portin ruutuun muualta kuin portin toisesta
+> ruudusta, portti nousee tai laskee kolmessa kierroksessa (`GATE.1` ja
+> `GATE.2` ovat välivaiheet, `GATE.3` on auki). Liikkuva portti ei
+> välitä avaimesta.
+
+```roguescript
+fn GATE_SET(cells: area, t: name):
+    for c in cells:
+        tile(c, t)
+
+scene GATE.RAISE(cells: area) timeline background:
+    0 GATE_SET(cells, GATE.1)
+    1 GATE_SET(cells, GATE.2)
+    2 GATE_SET(cells, GATE.3)
+
+scene GATE.LOWER(cells: area) timeline background:
+    0 GATE_SET(cells, GATE.2)
+    1 GATE_SET(cells, GATE.1)
+    2 GATE_SET(cells, GATE)
+
+after enter(who, p, prev) as KEY_TOUCHES_GATE when who has KEY and who.kind == map.KEY and p in GATE and (prev == none or not (prev in GATE)):
+    cells = at(GATE)
+    if p in GATE.1..2:
+        return
+    if p in GATE.3:
+        start(GATE.LOWER(cells))
+    else:
+        start(GATE.RAISE(cells))
+```
+
+## Voitto
+
+> Malja linnan sisähuoneessa voittaa pelin: kiire loppuu, ja voittokohtaus
+> päättyy `final`-valikkoon.
+
+```roguescript
+fn CHECK_WIN(item: entity):
+    if item has TREASURE and item.map == ROOM.GOLD_INSIDE and not game.QUEST.won:
+        game.QUEST.won = true
+        calm()
+        start(CHALICE.HOME())
+
+after enter(who, p, prev) as CHALICE_ENTERS when who has TREASURE:
+    CHECK_WIN(who)
+
+scene CHALICE.HOME():
+    say(VICTORY.TEXT)
+    open VICTORY()
+```

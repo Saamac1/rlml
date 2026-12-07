@@ -125,6 +125,21 @@ Alla on alkuperäinen tehtävälista.
 
 ### 2. Esineet ja voitto
 
+Tehty 8.12.2026 samassa haarassa:
+- **Esineet** (`logic/items.rlml`): `HOLDING` muistaa esineen ja sen suunnan pelaajasta, `CARRIED` merkitsee kannetun esineen. Esine otetaan astumalla sen ruutuun, ja se pysyy askeleen suunnassa pelaajan vieressä (`move` ilman estotarkistusta, joten esine kulkee seinän läpi kuten alkuperäisessä). Uuden esineen ottaminen jättää vanhan paikalleen (vaihto), ja `d` pudottaa (`DROP_HELD`, hinta 0).
+- **Huoneesta toiseen:** kantajaa ei siirretä vakiokirjaston reunasiirrolla esineen mukana, vaan `EDGE_CROSSES` ohitetaan kannetulle esineelle, ja `arrive`-käsittelijä siirtää esineen saman reunan nimiöön ja sieltä kantajan viereen.
+- **Avain ja portti:** linnan avain (kartan muuttuja `KEY`) portin ruudussa käynnistää taustakohtauksen, joka nostaa tai laskee portin kolmessa kierroksessa (`GATE.1`–`GATE.3`). Linnan takana on uusi huone `ROOM.GOLD_INSIDE`, ja halliin tuli malja.
+- **Voitto:** malja sisähuoneessa asettaa `game.QUEST.won`, lopettaa kiireen (`calm()`) ja käynnistää kohtauksen `CHALICE.HOME`, joka päättyy `final`-valikkoon `VICTORY`.
+- **Testit:** `adventure_the_chalice_comes_home` kulkee avaimen portille, odottaa portin aukeamista, pudottaa avaimen, hakee maljan hallista ja vie sen sisään; testi tarkistaa portin vaiheet, avaimen ja maljan paikat, kiireen ja voiton. Golden-läpipeluu `adventure_chalice` on sama polku. Vaihtoa ei vielä kokeilla testissä.
+- **Testiapuri:** tallennus jokaisella syötteen odotuksella osui voittokohtauksen sisään, ja ladattu peli erosi muistetuista soluista. M 5.2 kieltää tallennuksen etualan kohtauksen aikana, joten apuri ohittaa ne kohdat (`in_scene()`).
+- **Löydökset:**
+  - Kahden ruudun välistä suuntaa ei saa moottorilta, joten peli kirjoitti `STEP_DIR`-kyselyn. Ehdotus: `dir_to(a, b) -> dir | none`.
+  - Nimiö ei ole arvo, joten reunan nimiötä ei voi palauttaa kyselystä, ja `travel(item, m, at: …)` tarvitsee neljä kirjaimellista haaraa.
+  - `move` ei siirrä kartalta toiselle, joten kannettu esine tarvitsee `travel`-kutsun ja `arrive`-käsittelijän.
+  - Solulla on yksi nimiö, ja porttisolut ovat reunaryhmä `N`, joten portti löytyy tileistään (`at(GATE)`), ei nimiöstä.
+
+Alla on alkuperäinen tehtävälista.
+
 - `HOLDING`, ottaminen, pudotus ja vaihto. Avain, portti ja malja, voittokohtaus ja `final`-valikko.
 - **Valmis, kun** läpipeluu hakee maljan ja voittaa.
 

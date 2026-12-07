@@ -1021,7 +1021,8 @@ fn golden_of(f: MemFiles, name: &str, keys: &str) {
 
 /// At every input wait the game is saved as text, read back and loaded,
 /// and the rest of the keys give the same game as without the save
-/// (M 5.2).
+/// (M 5.2). A foreground scene cannot be saved, so a cut inside one is
+/// skipped.
 fn saves_at_every_turn(m: &Model, keys: &[&str]) {
     use rlml_core::rt::play::Session;
     use rlml_core::rt::save::Save;
@@ -1033,6 +1034,9 @@ fn saves_at_every_turn(m: &Model, keys: &[&str]) {
         let mut s = Session::start(m, 7).unwrap();
         for k in &keys[..cut] {
             s.press(k).unwrap();
+        }
+        if s.r.in_scene() {
+            continue;
         }
         let save = s.r.save();
         let text = save.write();
@@ -1962,6 +1966,72 @@ fn adventure_rooms_join_at_the_same_place_both_ways() {
     // a diagonal step out comes in at the same index: row 4 is the
     // opening's first cell
     assert_eq!(go("l y"), at("ROOM.CORRIDOR.EAST", 39, 4));
+}
+
+/// Step 2's keys: the key to the gate, which rises in three rounds; the
+/// key dropped; the chalice from the hall through the open gate into the
+/// castle, which wins (RLML-adventure.md).
+const ADVENTURE_CHALICE: &str = "j l l l l k h h h k . . . j l d j j j j j j h k k k k k k k k";
+
+/// The held thing: an entity's kind and cell.
+fn thing_at(w: &World, kind: &str) -> (String, i32, i32) {
+    let e = (0..w.s.entities.len())
+        .find(|&e| w.s.get(e).kind == kind)
+        .unwrap_or_else(|| panic!("no {kind}"));
+    match w.s.get(e).place {
+        Place::Map(p) => (w.s.maps[p.map].name.clone(), p.x, p.y),
+        _ => panic!("{kind} is off the map"),
+    }
+}
+
+/// Step 2: an item is taken by stepping onto it and kept in front, in the
+/// step's direction, through walls and from room to room; the key opens
+/// the gate, and the chalice in the castle wins and ends the hurry.
+#[test]
+fn adventure_the_chalice_comes_home() {
+    use rlml_core::rt::play::Session;
+    let f = adventure();
+    let m = model(&f);
+    let mut s = Session::start(&m, 7).unwrap();
+    let at = |room: &str, x: i32, y: i32| (room.to_string(), x, y);
+    let keys: Vec<&str> = ADVENTURE_CHALICE.split_whitespace().collect();
+    let press = |s: &mut Session, from: usize, to: usize| {
+        for k in &keys[from..to] {
+            s.press(k).unwrap();
+        }
+    };
+    // stepping north onto the key keeps it north of the player
+    press(&mut s, 0, 6);
+    assert_eq!(room_of(&s.r.w), at("ROOM.GOLD_CASTLE", 23, 9));
+    assert_eq!(thing_at(&s.r.w, "KEY.GOLD"), at("ROOM.GOLD_CASTLE", 23, 8));
+    // the key in the gate raises it in three rounds
+    press(&mut s, 6, 10);
+    let castle = &s.r.w.s.maps[0];
+    assert_eq!(castle.tile(0, 18, 7), Some("GATE.1"));
+    press(&mut s, 10, 13);
+    let castle = &s.r.w.s.maps[0];
+    assert_eq!(castle.tile(0, 18, 7), Some("GATE.3"));
+    // dropped, the key stays
+    press(&mut s, 13, 16);
+    assert_eq!(thing_at(&s.r.w, "KEY.GOLD"), at("ROOM.GOLD_CASTLE", 21, 8));
+    // the chalice travels with the player from the hall into the castle
+    press(&mut s, 16, 27);
+    assert_eq!(room_of(&s.r.w), at("ROOM.GOLD_CASTLE", 20, 11));
+    assert_eq!(thing_at(&s.r.w, "CHALICE"), at("ROOM.GOLD_CASTLE", 20, 10));
+    assert_eq!(s.r.w.s.game.hurry, 100);
+    // and through the open gate it wins
+    press(&mut s, 27, keys.len());
+    assert_eq!(room_of(&s.r.w), at("ROOM.GOLD_INSIDE", 20, 11));
+    assert_eq!(thing_at(&s.r.w, "CHALICE"), at("ROOM.GOLD_INSIDE", 20, 10));
+    let quest = s.r.w.s.game.components.iter().find(|c| c.name == "QUEST");
+    assert_eq!(quest.and_then(|c| c.get("won")), Some(&Value::Bool(true)));
+    assert_eq!(s.r.w.s.game.hurry, 0, "the win calms the world");
+}
+
+/// The Adventure test's winning playthrough.
+#[test]
+fn golden_adventure_chalice() {
+    golden_of(adventure(), "adventure_chalice", ADVENTURE_CHALICE);
 }
 
 /// The Adventure test's playthrough: out of the castle, west through the
