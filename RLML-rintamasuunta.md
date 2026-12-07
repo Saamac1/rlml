@@ -102,9 +102,9 @@ Jokaisen vaiheen jälkeen `cargo test --workspace` on vihreä ja `cargo fmt --al
 - `logic/` muuttuu vain, jos rintamasuunta vaatii sitä, esimerkiksi kun KÄYTÄ kohdistuu ruutuun `FRONT(actor)`. Jokainen muutos kirjataan löydöksenä.
 - Raportti kuten aiemmissa toteutustesteissä: mikä toimi sellaisenaan, mikä vaati kiertotien ja mitä puuttuu.
 
-## Avoimet kysymykset
+## Ratkaistut kysymykset
 
-Clauden ehdotus on kunkin kohdan ensimmäinen vaihtoehto.
+Käyttäjän päätös 7.12.2026: kaikki ratkaistiin Clauden ehdotusten mukaan, eli kunkin kohdan ensimmäinen vaihtoehto. Avoimia kysymyksiä ei ole.
 
 1. **Kääntymisen hinta.** `TURN.*` on maksuton (`cost 0`), kuten katse, vai maksaa askeleen verran? Ehdotus: maksuton. Vuoropohjaisessa pelissä maailma ei etene käännöksen aikana, joten ilmainen kääntö ei anna etua, ja tahtipelissä tahti rajaa käännökset.
 2. **Kääntääkö epäonnistunut askel?** Ehdotus: kyllä, jotta seinään tai olentoon törmännyt katsoo kohdetta ja "käytä" osuu siihen. Epäonnistunut pelaajan komento ei vie aikaa, joten kääntö on silloin ilmainen kuten kohdassa 1.
