@@ -16,12 +16,12 @@ Kaikki moottorin nimet ovat pieniä.
 | hiiren nimet | `click`, `rclick`, `mclick`, `wheel.up`, `wheel.down` (luku [8.1](08-syote.md#81-hiiri)) |
 | asettelun lähteet | `map`, `hover`, `sentence`, `menu` (luku [7.1](07-esitys.md#71-asettelu)) |
 | kontekstinimet | `self`, `holder`, `actor`, `it`, `player`, `players`, `game`, `profile`, `map`, `camera` |
-| `game`-kentät | `start`, `at`, `seed`, `turn`, `time`, `hurry`, `call_depth`, `loop_steps`, `keys`, `title`, `layout`, `naming`, `masking`, `walk`, `walk_stop`, `walk_avoid`, `leader`, `rest`, `follow_distance`, `follow_ai`, `seats`, `party`, `leash` |
+| `game`-kentät | `start`, `at`, `seed`, `turn`, `time`, `hurry`, `pace`, `call_depth`, `loop_steps`, `keys`, `title`, `layout`, `naming`, `masking`, `walk`, `walk_stop`, `walk_avoid`, `leader`, `rest`, `follow_distance`, `follow_ai`, `seats`, `party`, `leash` |
 | entiteetin kentät | `at`, `map`, `kind`, `slot`, `stack` |
 | tilen ominaisuudet | `blocks`, `only`, `lit`, `forget`, `height` ([D 7.5](../dataformaatit/07-tilet-maastokerrokset-tilejoukot-ja-ominaisuudet.md#75-tilen-ominaisuudet-tiles)) |
 | valikon määreet | `list`, `final`, `verbs` ([D 11.2](../dataformaatit/11-kayttoliittyman-data.md#112-valikot)) |
 | tyylin määreet | `series` ([D 9.2](../dataformaatit/09-ulkoasu.md#92-tilejen-ulkoasu-tilesglyphs)) |
-| tila ja ilmentymät | `spawn`, `destroy`, `add`, `remove`, `move`, `tile`, `tag`, `entities`, `control`, `hurry`, `calm`, `travel`, `follow`, `noise` (luku [6.8](06-ajo.md#68-äänet-ja-kuuleminen)), `set_height` |
+| tila ja ilmentymät | `spawn`, `destroy`, `add`, `remove`, `move`, `tile`, `tag`, `entities`, `control`, `hurry`, `calm`, `pace`, `travel`, `follow`, `noise` (luku [6.8](06-ajo.md#68-äänet-ja-kuuleminen)), `set_height` |
 | ruutujoukot | `tiles`, `changed`, `at`, `near`, `from`, `rect`, `line`, `path`, `label`, `edge`, `pos`, `region` |
 | listat | `insert`, `remove_at`, `index_of` ([RS 2.6](../roguescript/02-yleinen-syntaksi.md#26-tyypit)) |
 | satunnaisuus | `choose`, `shuffled`, `pick`, `chance` |
@@ -82,6 +82,7 @@ Lyhenteet: *alue* on `area`, ja sen paikalla käyvät myös `pos`, kartalla olev
 | `control(e: entity, seat: number = none)` | `entity` | muuttaa | tekee `e`:stä pelaajan; herätys luvun [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin) mukaan; `seat:` tekee `e`:stä istuimen jäsenen ja ohjattavan, ja istuimen on oltava liitetty (luku [6.1.10](06-ajo.md#6110-istuimet-ja-ryhmä)) |
 | `hurry(t: number)` | `none` | muuttaa | aloittaa kiireen: istuimelle, joka ei toimi ajassa `t` (`400ms`, `1s`), ajetaan `game`-lohkon `rest`-komento; uusi kutsu korvaa ajan; ilman `rest`-kenttää käyttöhetken virhe (luku [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin)) |
 | `calm()` | `none` | muuttaa | lopettaa kiireen (luku [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin)) |
+| `pace(t: number\|none)` | `none` | muuttaa | vaihtaa tahdin: yhden kierroksen kesto seinäkellona (`100ms`); `none` lopettaa tahdin, ja peli on taas vuoropohjainen; vaihto tehdään toiminnon lopussa; ilman `rest`-kenttää käyttöhetken virhe (luku [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin)) |
 | `travel(e: entity, map: name, at: name = START, align: bool = false)` | `entity` | muuttaa | lähettää `leave`, `depart` ja `arrive` (luku [6.7](06-ajo.md#67-siirtyminen-kartalta-toiselle)); saapumisruutu arvotaan, ellei `align`; nykyinen kartta sallittu; puuttuva nimiö on virhe; siirto tehdään toiminnon lopussa ennen etualan kohtauksia (luku [6.1.7](06-ajo.md#617-toiminto)) |
 
 **Ruutujoukot** (kaikki kyselyjä)

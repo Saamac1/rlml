@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 7.12.2026 (tahti):** `game`-lohkon kenttä `pace AIKA` ja moottorin kenttä `game.pace` (luku [3.3](03-tiedostot-ja-include.md#33-aloitus)); talutushihnan oletus on tahtipelissä `off`. Pelaajan asetukset `pace KERROIN` ja `latch on|off` (luku [3.2](03-tiedostot-ja-include.md#32-pelaajan-oma-data)). Sidontarivin merkintä `latch` ja moottorin toiminto `stop` (luku [11.3](11-kayttoliittyman-data.md#113-näppäimet-hiiri-ja-gamepad)). Perustelut: [RLML-tahti](../RLML-tahti.md).
+
 **Muutokset 4.12.2026 (korkeus):** tilen ominaisuus `height` (taso tai `index`), ruudun tilekorkeus kerrosten summana ja ruudun oma korkeus, jonka legendi ja `at:`-rivi antavat määreellä `height N` (luvut [7.5](07-tilet-maastokerrokset-tilejoukot-ja-ominaisuudet.md#75-tilen-ominaisuudet-tiles), [8.2](08-kartat-ja-prefabit.md#82-legend) ja [8.9](08-kartat-ja-prefabit.md#89-sijaintikohtaiset-rivit-at)). Korkeuden piirto on avoin kysymys (luku [13](13-avoimet-kysymykset.md)).
 
 **Muutokset 3.12.2026 (paperikartan kuvat):** paperityylin `symbol` hyväksyy SVG- ja PNG-kuvat vaihtoehtoineen, ja uudet määreet `anchor`, `scale` ja `density`. Merikartan lajeihin lisättiin Kartografin jo piirtämät `cliff`, `beach`, `building`, `ruins`, `skullcave` ja `volcano` sekä biomien lajit. Työkalun oletukset ovat sisäänrakennettu tyyli, jonka pelin rivit voittavat (luku [9.6](09-ulkoasu.md#96-paperikartta-paper)). Generaattori voi luoda nimettyjä alueita näkyvine nimineen (luku [8.11](08-kartat-ja-prefabit.md#811-nimetyt-alueet-areas)).

@@ -36,10 +36,25 @@
 - **Ilman `count`-parametria.** Komento ajetaan kerran, ja moottori kirjaa ajon varoituksen, jotta kirjoittaja huomaa puuttuvan tuen. Moottorin toiminto ei toistu.
 - **Toisto on komennon asia.** Moottori ei toista komentoa itse, vaan komento käyttää lukua silmukassaan ja päättää, milloin toisto keskeytyy (esimerkiksi vihollisen tullessa näkyviin). Hinta ja odotukset ovat komennon omat (luku [6.1.6](06-ajo.md#616-monivaiheinen-komento)).
 
+**Tahti ja syötepuskuri.** Tahtipelissä (`pace`, luku [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin)) painallus ei aja komentoa heti, vaan kirjoittaa sen istuimen puskuriin, ja moottori ottaa sen sieltä, kun istuimen hahmo herää.
+
+- **Puskuri.** Jokaisella istuimella on yhden komennon puskuri. Uusi painallus korvaa vanhan, joten viimeisin aikomus voittaa. Muiden istuinten painallukset menevät niiden omiin puskureihin eivätkä hylkäydy (luku [8.2](#82-istuimet-ja-laitteet)).
+- **Jatkuva komento: `latch`.** Sidonnan lopun merkintä `latch` (`- MOVE.WEST left latch`, [D 11.3](../dataformaatit/11-kayttoliittyman-data.md#113-näppäimet-hiiri-ja-gamepad)) tekee komennosta jatkuvan. Se, mihin asti komento jatkuu, riippuu siitä, kertooko laite vapautuksen:
+  - **Pito.** Laite, joka kertoo vapautuksen, pitää komennon puskurissa vapautukseen asti. Tällaisia ovat peliohjaimet, webin näppäimistö, kitty-näppäimistöprotokollaa tukevat päätteet ja kosketusnäytön tai hiiren pidetty nappi (luku [7.7](07-esitys.md#77-paneelit)). Pito toimii myös jaetulla näppäimistöllä, koska jokaisen näppäimen vapautus tulee erikseen.
+  - **Lukitus.** Tavallinen pääte ei kerro vapautuksesta. Siellä `latch` jättää komennon puskuriin, kunnes istuin painaa muuta tai moottorin toimintoa `stop`.
+  - Näppäintiedosto on sama kaikille käyttöliittymille. Pelaajan asetus `latch on` ([D 3.2](../dataformaatit/03-tiedostot-ja-include.md#32-pelaajan-oma-data)) pakottaa lukituksen myös laitteille, jotka kertovat vapautuksen.
+  - Lukitsematon komento ajetaan kerran, ja se poistaa lukituksen. Epäonnistuminen ei poista pitoa eikä lukitusta, joten jatkuva `MOVE.NORTH` toteutuu, kun tie aukeaa.
+  - Peliohjaimen tatti antaa tahdin aikana pidon: suunta pysyy puskurissa, kunnes tatti palaa kuolleelle alueelle tai kääntyy toiseen suuntaan. Ilman tahtia tatti antaa suuntansa kerran kuten ennen.
+- **`stop`** tyhjentää istuimen puskurin ja poistaa lukituksen.
+- **Kyselyt pysäyttävät ajan.** Parametrikyselyt (`from`, `aim`, `ask`) sekä luku- ja tekstikenttä pysäyttävät pelin ajan kaikilta kuten valikko. Tahtipeli sitoo parametrit näppäimiin (`DIG.WEST = DIG(west)`), ja lataus varoittaa kyselyn avaavasta sidonnasta tahtipelissä (luku [2.5](02-lataus.md#25-tarkistukset)).
+- **`repeat`** ei ole käytössä tahdin aikana, ja lataus varoittaa sen sidonnasta tahtipelissä.
+- **Pysähdys tyhjentää puskurit** (luku [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin)), joten valikkoa edeltänyt painallus ei toteudu valikon jälkeen. Pito jatkuu pysähdyksen jälkeen, jos näppäintä pidetään yhä, mutta piilotettu välilehti vapauttaa kaikki pidot.
+- Ilman tahtia `latch` ja `stop` eivät tee mitään: komento ajetaan heti kuten ennen.
+
 **Aina kuunneltava konteksti.** `keys ALWAYS` ja `pad ALWAYS` ([D 11.3](../dataformaatit/11-kayttoliittyman-data.md#113-näppäimet-hiiri-ja-gamepad)) ovat voimassa kaikissa muissa konteksteissa ja myös silloin, kun peli etenee ilman pelaajan vuoroa. Ne voittavat muut kontekstit. Tyypillisesti niihin sidotaan taukovalikko: `- open PAUSE esc` ja `- open PAUSE select`.
 
 - Sama sidonta sulkee avoimen valikon, joten tauko toimii vaihtokytkimenä. `final`-valikkoa se ei sulje (luku [7.5](07-esitys.md#75-valikot)).
-- Valikko avautuu heti, jos moottori odottaa syötettä, ja muuten seuraavalla toimintojen rajalla. Pelin aika, reaaliaikaiset taustakohtaukset ja kiireen ajastin (`hurry`, luku [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin)) pysähtyvät valikon ajaksi.
+- Valikko avautuu heti, jos moottori odottaa syötettä, ja muuten seuraavalla toimintojen rajalla. Pelin aika, reaaliaikaiset taustakohtaukset ja kiireen ajastin (`hurry`, luku [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin)) pysähtyvät valikon ajaksi, ja tahdin ankkuri siirtyy pysähdyksen verran.
 - Kohtauksen aikana valikko avautuu kohtauksen päälle. `save` on silloin estetty, mutta `quit` toimii.
 
 **Moottorin toiminnot:**
@@ -50,7 +65,8 @@
 | `quit` | tallentaa tallennusmoodin mukaan (luku [5.4](05-aloitus-tallennus-ja-checkpointit.md#54-automaattinen-tallennus)) ja palaa alkuvalikkoon |
 | `new_game` | aloittaa uuden pelin; pelin aikana päättää ensin pelikerran kuten `quit` (yllä) |
 | `pass` | ajaa seuraavan kierroksen heti, kun pelaajalla ei ole vuoroa (luku [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin)) |
-| `repeat` | avaa toistolaskurin seuraavalle komennolle (yllä) |
+| `repeat` | avaa toistolaskurin seuraavalle komennolle (yllä); ei käytössä tahdin aikana |
+| `stop` | tyhjentää istuimen syötepuskurin ja poistaa lukituksen tahdin aikana (yllä) |
 | `help` | näyttää ohjeen |
 | `confirm` | kuittaa tai valitsee |
 | `back`, `close`, `resume` | valikoiden ohjaus; eivät sulje `final`-valikkoa |
@@ -114,6 +130,8 @@ Matka ei ole moottorin komento eikä kuulu tallennukseen: tallennettava tila on 
 
 **Esitys.** Matkan ja seuraamisen askeleet ovat välikehyksiä (luku [7.2](07-esitys.md#72-kartan-piirtäminen)), joten ne näkyvät `presentation`-osion `frame`-ajan, ja pelaaja ehtii katkaista matkan. Painallus kesken välikehysten katkaisee matkan ennen seuraavaa askelta.
 
+**Matka tahdissa.** Tahtipelissä (luku [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin)) klikkausmatka ja seuraaminen ovat istuimen puskurin lähteitä: askel otetaan matkaajan herätyksellä aikataulun mukaan eikä välikehysten tahdissa, ja istuimen mikä tahansa painallus pysäyttää matkan. Pysyvä kursori ja ennakkokäsky toimivat kuten ennen.
+
 **Seuraaminen: `follow`.** Moottorin toiminto `follow` on matka, jonka kohde liikkuu. Se on sallittu pelaajan vuorolla pelin peruskontekstissa ja katselukursorissa, ja muiden vuorolla se on ennakkokäsky (yllä).
 
 1. **Kohde.** Katselukursorissa kohde on kursorin ruudun ylin näkyvä toimija. Muuten kohde on `game`-lohkon kentän `leader KYSELY` ([D 3.3](../dataformaatit/03-tiedostot-ja-include.md#33-aloitus)) palauttama entiteetti. Kysely on muotoa `query Q(who: entity) -> entity`, esimerkiksi `- leader STD.LEADER_OF`. Jos kohdetta ei ole, se on seuraaja itse tai se on toisella kartalla, `follow` ei tee mitään eikä aikaa kulu.
@@ -174,7 +192,7 @@ Moninpelissä (luku [6.1.10](06-ajo.md#6110-istuimet-ja-ryhmä)) laite on näpp�
 - **Vuorolla** vain vuorossa olevan istuimen laite ohjaa, myös parametrikyselyt (`from`, `aim`, `ask`), toistolaskuri ja `look`. `pass` toimii miltä tahansa istuimelta.
 - **Valikkoa, dialogia ja kohtausta** ohjaa avaajan istuin, ja jos avaaja ei ole jäsen, mikä tahansa istuin. Sidonnasta avattu valikko ajaa pelaajan komennon avaajan istuimen ohjattavalle (luku [7.5](07-esitys.md#75-valikot)). `more`-sivutusta (luku [7.4](07-esitys.md#74-loki-ja-dialogit)) kuittaa mikä tahansa istuin.
 - **`ALWAYS`** toimii kaikilta laitteilta, ja taukovalikkoa ohjaa sen avannut laite.
-- **Muiden istuinten painallukset** hylätään eivätkä jonoudu. `join` toimii vapailta laitteilta.
+- **Muiden istuinten painallukset** hylätään eivätkä jonoudu. Tahtipelissä ne menevät istuinten omiin puskureihin (luku [8](#8-syöte)), koska kaikki istuimet ohjaavat koko ajan. `join` toimii vapailta laitteilta.
 - **Pysyvä kursori** (luku [8.1](#81-hiiri)) on poikkeus: istuimen laite ohjaa omaa kursoriaan myös muiden vuorolla, ja `confirm` ja `follow` tallentavat silloin ennakkokäskyn. Toiminto `cursor` on sallittu milloin tahansa. Muut kursorin toiminnot, kuten `verbs`, toimivat vain omalla vuorolla.
 - **Näppäimistöosat.** Konteksti ilman `keyboard N` -osioita käyttää osan 1 sidontoja kaikille näppäimistön istuimille, ja reititys rajaa ohjaajan. `{^TOIMINTO}` (luku [7.3](07-esitys.md#73-tekstit)) näyttää osan 1 näppäimen.
 - **Hiiri** ei kuulu millekään istuimelle. Sen painallukset reititetään istuimelle, jonka syötettä moottori odottaa, ja valikossa, dialogissa ja kohtauksessa sille, joka sitä ohjaa. Ilman odotettua istuinta hiiren painallukset hylätään, paitsi `ALWAYS` ja `pass`. Hover toimii aina. Hiiren sidonnat luetaan osan 1 osiosta, koska hiirellä ei ole omaa osaa.

@@ -153,7 +153,7 @@ Vaihe 2 (M 6.1.5) ratkaistaan vasta `wake`-käsittelijöiden jälkeen, joten kä
 | muu jäsen | `ai`, ilman sitä lepo (oletushinta) | tulee ohjattavaksi, istuimen syöte |
 | muu toimija | `ai` | `ai` |
 
-Kun moottori alkaa odottaa syötettä, `player` asetetaan vuorossa olevaan jäseneen. Tasatilanteessa istuimilla ei ole etuoikeutta, vaan järjestysnumero ratkaisee kuten ennen.
+Kun moottori alkaa odottaa syötettä, `player` asetetaan vuorossa olevaan jäseneen. Tasatilanteessa istuimilla ei ole etuoikeutta, vaan järjestysnumero ratkaisee kuten ennen. Tahtipelissä saman hetken istuinjäsenet vuorottelevat kierroksittain, ja jokaisella istuimella on oma syötepuskurinsa ([RLML-tahti](RLML-tahti.md), M 6.1.10).
 
 M 6.1.5:n epäonnistumistaulu saa rivin "muu jäsen ilman `ai`": lepo onnistuu aina ja maksaa oletushinnan.
 
@@ -175,7 +175,7 @@ M 6.1.2:n kierrokset ilman pelaajan vuoroa pätevät, kun yhdelläkään istuime
 
 ### 5.5 `idle`
 
-`idle`-asetus koskee jokaista istuimen vuoroa erikseen. Ajastin alkaa, kun moottori alkaa odottaa istuimen syötettä, ja vain vuorossa olevan istuimen painallus nollaa sen. Hidas pelaaja ei siis pysäytä muita, jos asetus on päällä.
+`idle`-asetus koskee jokaista istuimen vuoroa erikseen. Ajastin alkaa, kun moottori alkaa odottaa istuimen syötettä, ja vain vuorossa olevan istuimen painallus nollaa sen. Hidas pelaaja ei siis pysäytä muita, jos asetus on päällä. Tahtipelissä `idle` ja kiire ovat ylärajoja tahdin alarajan päällä, joten hidas pelaaja pysäyttää muut enintään ylärajan ajaksi ([RLML-tahti](RLML-tahti.md), M 6.1.2).
 
 ### 5.6 Aktiiviset kartat
 
@@ -212,7 +212,7 @@ Ennallaan: yksi muisti kartaa kohti (M 7.2). Kaikki pelaajat näkevät, mitä ku
 
 ### 6.4 Vuoron merkki
 
-Kun `players`-jäseniä on useampi ja moottori odottaa syötettä, moottori korostaa `player`-hahmon ruudun. Korostus on asettelun `map`-alueen määre `turn TYYLI` (D 11.1), esimerkiksi `- m map turn reverse`, eikä `panels`-osion rivi, koska `panels` on avainnettu alueen mukaan (D 9.3). Ilman määrettä moottori käyttää käänteisiä värejä. Statuspaneeli voi näyttää vuorossa olevan istuimen kyselyllä `seat_of(player)`.
+Kun `players`-jäseniä on useampi ja moottori odottaa syötettä, moottori korostaa `player`-hahmon ruudun. Korostus on asettelun `map`-alueen määre `turn TYYLI` (D 11.1), esimerkiksi `- m map turn reverse`, eikä `panels`-osion rivi, koska `panels` on avainnettu alueen mukaan (D 9.3). Ilman määrettä moottori käyttää käänteisiä värejä. Statuspaneeli voi näyttää vuorossa olevan istuimen kyselyllä `seat_of(player)`. Tahtipelissä merkkiä ei piirretä, koska kaikki istuimet ohjaavat koko ajan ([RLML-tahti](RLML-tahti.md)).
 
 ### 6.5 Syötteen reititys
 
@@ -222,7 +222,7 @@ Kun `players`-jäseniä on useampi ja moottori odottaa syötettä, moottori koro
 - **`ALWAYS`** (taukovalikko) toimii kaikilta laitteilta, ja taukovalikkoa ohjaa sen avannut laite. Kun taukovalikko avataan toisen istuimen syötteen odotuksessa, moottori päättää käynnissä olevan toiminnon ennen valikkoa kuten nyt (M 6.1.7).
 - **Näppäinkehotteet.** `{^TOIMINTO}` (M 7.3) näyttää osan 1 ensimmäisen näppäimen, sillä teksti on yhteinen.
 - **`join`** toimii vapailta laitteilta.
-- **Muiden istuinten painallukset** hylätään eivätkä jonoudu.
+- **Muiden istuinten painallukset** hylätään eivätkä jonoudu. Tahtipelissä ne menevät istuinten omiin puskureihin ([RLML-tahti](RLML-tahti.md), M 8).
 - **Hiiri.** Hover toimii aina. Hiiren painallukset (`travel_to`, verbit, valinnat) menevät istuimelle, jonka syötettä odotetaan, ja valikossa sille, joka sitä ohjaa (luku 6.7).
 - **Pysyvä kursori** on poikkeus hylkäämiseen: istuin liikuttaa omaa kursoriaan muiden vuorolla ja antaa ennakkokäskyn (luku 6.7).
 - **Klikkausmatka** (M 8.1) etenee vain matkaajan omilla vuoroilla, ja muiden istuinten vuorot kulkevat välissä. Vain matkaajan istuimen painallus pysäyttää sen. Uusi toimija yhteisessä näkökentässä pysäyttää sen kuten ennen. Muiden istuinten odotukset lasketaan `on input every N` -tallennukseen.
@@ -306,6 +306,7 @@ query LEADER_OF(e: entity) -> entity:
 Kun `leash` on päällä, `CAN_STEP` epää ohjattavan askeleen, jos saman kartan jäsenten rajaava suorakulmio kasvaisi suuremmaksi kuin `view_width() - 2` × `view_height() - 2`.
 
 - Epäonnistunut askel ei vie pelaajalta aikaa (M 6.1.5).
+- **Tahdissa** hihnan oletus on `off`, koska estetty askel näyttää jumittumiselta ([RLML-tahti](RLML-tahti.md)). Peli voi kytkeä sen päälle kentällä `leash on`.
 - **Vain ohjattava.** Hihna koskee vain istuimen ohjattavaa (`active(seat_of(who)) == who`). Tekoälyn ohjaamat jäsenet, seuraajat ja hirviöt kulkevat vapaasti. Näin STD 5:n lupaus pitää: tekoäly ei suunnittele askelta, jota `STEP` ei hyväksy. Hihna ei vedä ketään, se vain estää loittonemisen.
 - **Vain levittävä askel.** Hihna epää vain askeleen, joka levittää suorakulmion rajan yli. Jo hajonnut ryhmä, esimerkiksi skriptin siirron jälkeen, voi aina palata yhteen.
 - Kiertävällä kartalla (M 6.9) suorakulmio lasketaan lyhimmän välin mukaan.

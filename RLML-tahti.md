@@ -100,6 +100,20 @@ Jokaisen vaiheen jälkeen:
 
 ### 0. Speksi
 
+Tehty 7.12.2026 haarassa `claude/tahti-adventure`:
+- **Kellomalli** M 6.1.2: tila (`pace`, `pace()`, `game.pace`), lepo, taulukko tiloista, yläraja, aikataulu (eräpäivä ja määräaika), myöhästyminen, kiinniotto, pysähdykset ja saavutettavuus. Vanha kierroksen keston kohta (`round`) nimettiin "Kierroksen kestoksi", jotta sanat eivät sekoitu.
+- **Vuorot:** M 6.1.5 (komento puskurista, epäonnistumisen jälkeen `rest`), M 6.1.10 (kiertävä tasajärjestys, puskurit istuimittain, `party each`, `idle` istuimittain).
+- **Syöte:** M 8 (puskuri, `latch` pitona tai lukituksena, `stop`, kyselyt pysäyttävät ajan, `repeat` pois, pysähdys tyhjentää puskurit), M 8.1 (matka puskurin lähteenä), M 8.2 (muiden istuinten painallukset puskureihin).
+- **Esitys** M 7.2: välikehykset aikataulussa, `frame` ei käytössä.
+- **Funktio ja kentät:** M 9.3 (`pace(t: number|none)`, `game.pace`), D 3.3 (`pace AIKA`, hihnan oletus tahdissa `off`), D 3.2 (`pace KERROIN`, `latch on|off`), D 11.3 (`latch` ja `stop`).
+- **Loki ja tallennus:** M 4.4 ja M 5.2. **Tarkistukset:** M 2.5.
+- **Moninpeli:** RLML-moninpeli 5.2, 5.5, 6.4, 6.5 ja 7.3 viittaavat tahtiin.
+- **Muutoslokit:** moottori, datamuodot, RogueScript ja vakiokirjasto. RogueScriptin syntaksi ei muutu, joten RS sai vain muutoslokin merkinnän.
+
+Koodia ei muutettu.
+
+Alla on alkuperäinen tehtävälista.
+
 - **Tahti:** M 6.1.2 (kellomalli: tahti alarajana, kiire ja `idle` ylärajoina, joustava tahti), M 6.1.5 (vaihe 2 ja epäonnistuminen tahdissa), M 6.1.10 (kiertävä tasajärjestys ja puskurit istuimittain), M 7.2 (välikehykset aikataulussa), M 8 (puskuri, `latch`, `stop`, kyselyt ja `repeat`), M 8.1 (matka puskurin lähteenä).
 - **Kutsu ja kenttä:** M 9.3 ja RS 6 (`pace`), D 3.3 (`pace AIKA` ja `game.pace`), D 3.2 (pelaajan asetus `pace KERROIN`).
 - **Näppäimet:** D 11.3 (`latch` sidonnan lopussa ja moottorin toiminto `stop`).

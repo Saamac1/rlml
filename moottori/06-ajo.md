@@ -54,7 +54,7 @@ Aloituksessa `begin`-käsittelijän luoma pelaaja toimii siis hetkellä 0, ja ka
 
 **Kierrokset ilman pelaajan vuoroa.** Kun pelaajalla ei ole herätystä (lamaantuminen) tai pelaajaa ei ole (`player` on kuollut kahva tai `none`), peli ei pysähdy eikä pääty. Moottori kuljettaa kierroksia ja näyttää välikehykset.
 
-- **Tahti.** Asetus `round` ([D 3.2](../dataformaatit/03-tiedostot-ja-include.md#32-pelaajan-oma-data)) on yhden kierroksen kesto. Jos se on asetettu, kierrokset etenevät sillä tahdilla. Jos se puuttuu, jokainen kierros odottaa toimintoa `pass`.
+- **Kierroksen kesto.** Asetus `round` ([D 3.2](../dataformaatit/03-tiedostot-ja-include.md#32-pelaajan-oma-data)) on yhden kierroksen kesto. Jos se on asetettu, kierrokset etenevät sillä tahdilla. Jos se puuttuu, jokainen kierros odottaa toimintoa `pass`.
 - `pass` ajaa seuraavan kierroksen heti odottamatta tahtia (luku [8](08-syote.md)). Pelaajan omalla vuorolla se ei tee mitään, koska vuoron ohitus on pelin komento.
 - **Paluu.** Kun pelaaja saa herätyksen tai `control()` antaa uuden pelaajan, moottori odottaa taas syötettä.
 - **Aloitus ilman pelaajaa.** `begin` ilman `control`-kutsua on sallittu, ja peli alkaa silloin ilman pelaajaa.
@@ -76,9 +76,36 @@ Logiikka voi vaihtaa pelaajan tekoälyn, joten samalla mekanismilla tehdään Ul
 - Pelaajan säännöt pätevät kuten `idle`-asetuksessa: hinta 0 on sallittu, ja epäonnistunut komento ei kuluta aikaa.
 - Kiire koskee koko peliä ja jokaista istuinta vuorollaan. Ajastin alkaa, kun moottori alkaa odottaa istuimen syötettä, ja vain vuorossa olevan istuimen painallus nollaa sen (luku [6.1.10](#6110-istuimet-ja-ryhmä)).
 - Ajastin seisoo samoissa tilanteissa kuin `idle`, ja lisäksi pausen, valikon, etualan kohtauksen, dialogin, inspectorin, breakpointin ja liittymisruudun aikana (luku [8](08-syote.md)).
-- Kun sekä pelaajan `idle` että pelin kiire ovat voimassa, lyhyempi aika ratkaisee. Pelaajan asetus `hurry` ([D 3.2](../dataformaatit/03-tiedostot-ja-include.md#32-pelaajan-oma-data)) pidentää kiireen aikaa tai poistaa sen.
+- Kun sekä pelaajan `idle` että pelin kiire ovat voimassa, lyhyempi aika ratkaisee. Tahdin kanssa tämä aika on yläraja (alla). Pelaajan asetus `hurry` ([D 3.2](../dataformaatit/03-tiedostot-ja-include.md#32-pelaajan-oma-data)) pidentää kiireen aikaa tai poistaa sen.
 - Kentästä `game.hurry` voi lukea kiireen ajan millisekunteina, tai 0 ilman kiirettä. Kiire tallentuu (luku [5.2](05-aloitus-tallennus-ja-checkpointit.md)), ja sen ajama komento on syötelokin rivi kuten `idle`-komento (luku [4.4](04-satunnaisuus-ja-toistettavuus.md#44-syöteloki)).
 - Kiire ja kierroksia laskeva sytytyslanka antavat räjähdykselle reaaliaikaisen paineen: paikalleen jääminen ei pysäytä maailmaa, mutta pakomatka on tasan langan kierrokset kaikilla syöttölaitteilla.
+
+**Tahti: `pace`.** Tahtipelissä pelin aika kulkee seinäkellon mukaan kiinteällä tahdilla, ja pelaajan komento otetaan istuimen syötepuskurista, kun hahmo herää (luku [8](08-syote.md)). Kiire kuljettaa maailmaa, kun pelaaja ei toimi, mutta nopea painaja kiihdyttää sitä. Tahti on alaraja: maailma ei koskaan kulje tahtia nopeammin. Perustelut ovat lisädokumentissa [RLML-tahti](../RLML-tahti.md).
+
+- **Tila.** `game`-lohkon kenttä `pace AIKA` antaa alkutahdin ([D 3.3](../dataformaatit/03-tiedostot-ja-include.md#33-aloitus)), esimerkiksi `- pace 100ms`. Aika on yhden kierroksen (120 mikroaskeleen) kesto seinäkellona. Logiikka vaihtaa tahtia kutsulla `pace(150ms)` ja lopettaa sen kutsulla `pace(none)`, jolloin peli on taas vuoropohjainen. Vaihto tehdään toiminnon lopussa kuten `checkpoint` (luku [6.1.7](#617-toiminto)). Kentästä `game.pace` voi lukea tahdin millisekunteina, tai 0 ilman tahtia. Tahti tallentuu (luku [5.2](05-aloitus-tallennus-ja-checkpointit.md#52-tallennus)).
+- **Lepo.** Kun hahmo herää eikä istuimen puskurissa ole komentoa, moottori ajaa `game`-lohkon `rest`-komennon pelaajan komentona. Ilman `rest`-kenttää `pace`-kenttä on latausvirhe ja `pace()`-kutsu käyttöhetken virhe.
+- **Yksi kellomalli.** Tahti on alaraja, kiire ja `idle` ylärajoja. Ne rajaavat saman asian kahdelta puolelta: kuinka kauan yksi pelaajan vuoro kestää seinäkellona.
+
+  | Voimassa | Pelaajan vuoro | Tila |
+  | --- | --- | --- |
+  | ei kumpaakaan | odottaa painallusta loputtomiin | vuoropohjainen |
+  | vain kiire tai `idle` | painallus heti, lepo ylärajan jälkeen | kiire |
+  | vain tahti | puskuri tai lepo täsmälleen tahdissa | tiukka tahti |
+  | tahti ja kiire tai `idle` | ei ennen tahtia, lepo viimeistään ylärajan jälkeen | joustava tahti |
+
+  - **Yläraja** on pienin voimassa olevista: kiireen aika ja pelaajan `idle`, kumpikin pelaajan kertoimella skaalattuna. Yläraja ei alita tahtia, joten tahtia lyhyempi kiire ei tee mitään.
+  - **Lepo** on kaikissa tiloissa `rest`-komento, paitsi kun pelaajan `idle` ratkaisee, jolloin ajetaan sen oma komento.
+  - Kiire on erikoistapaus, jossa alaraja on nolla, joten sen käytös ei muutu.
+- **Aikataulu.** Sovellus pitää ankkuria (seinäkello, pelin aika), ja mikroaskel t kuuluu seinäkellon hetkeen ankkuri + (t − t₀) × tahti / 120. Kun moottori odottaa istuimen syötettä hetkellä t, **eräpäivä** on hetken t paikka aikataulussa ja **määräaika** suurempi eräpäivästä ja hetkestä odotuksen alku + yläraja. Ilman tahtia eräpäivä on odotuksen alku, ja ilman ylärajaa määräaika on eräpäivä.
+  - Ennen eräpäivää painallus menee istuimen puskuriin (luku [8](08-syote.md)).
+  - Eräpäivänä puskurin komento ajetaan.
+  - Eräpäivän ja määräajan välillä painallus ajetaan heti.
+  - Määräaikana ajetaan lepo.
+- **Myöhästyminen.** Kun vuoro ajetaan eräpäivänsä jälkeen joustossa, ankkuri siirtyy myöhästymisen verran, joten maailma ei ota odotettua aikaa kiinni. Jos laskenta jää jälkeen, sovellus ajaa erääntyneet vuorot peräkkäin odottamatta ja piirtää vain viimeisen tilan. Mitään ei ohiteta, joten tulos on sama kuin ilman viivettä.
+- **Pysähdykset.** Tauko, valikko, dialogi, etualan kohtaus, parametrikysely, lukunäkymä, inspector, breakpoint, liittymisruutu ja piilotettu välilehti siirtävät ankkuria pysähdyksen verran, eikä niiden aikaa oteta kiinni. Pysähdys tyhjentää puskurit, joten valikkoa edeltänyt painallus ei toteudu valikon jälkeen.
+- **Toisto ei katso kelloa.** Puskurista ajettu komento ja lepo ovat syötelokin komentorivejä (luku [4.4](04-satunnaisuus-ja-toistettavuus.md#44-syöteloki)). Ajoitin, hinnat, nopeudet ja tapahtumat ovat ennallaan, ja tahti muuttaa vain sen, mistä pelaajan komento tulee ja milloin se ajetaan.
+- **Saavutettavuus.** Pelaajan asetus `pace KERROIN` ([D 3.2](../dataformaatit/03-tiedostot-ja-include.md#32-pelaajan-oma-data)) hidastaa tahtia mutta ei lopeta sitä. Moninpelissä se koskee kaikkia, koska ruutu on yhteinen.
+- Tahtipelissä paine tulee yleensä pelin ajasta, esimerkiksi kierroksia laskevasta sytytyslangasta. Peli, joka haluaa maailman kiihtyvän, kutsuu `pace(80ms)`.
 
 ### 6.1.3 Hinta ja nopeus
 
@@ -130,7 +157,7 @@ Kun vaihe 3 on tyhjä, moottori siirtyy seuraavaan ajoitettuun hetkeen, joka on 
 Vuoro on toimijan herätys, jolla ei ole keskeneräistä komentoa. Se etenee neljässä askeleessa, ja vasta komennon loppu ajoittaa seuraavan herätyksen.
 
 1. **`wake`.** Moottori lähettää tapahtuman `wake` toimijalle, joka on sen subjekti ja ainoa parametri (`on wake():` komponentissa, `on wake(who):` yleisenä). Tila, joka vaikuttaa toimijan omaan tahtiin, kirjoitetaan tähän, ja `turn` jää kierroksen mittaisille vaikutuksille. Jos toimija tuhoutuu tai lakkaa olemasta toimija käsittelijöissä, vuoro päättyy ilman uutta herätystä.
-2. **Valinta.** Pelaajan vuorolla moottori odottaa syötettä, ja pelin aika on pysähdyksissä; asetus `idle` voi päättää odotuksen (luku [6.1.2](#612-toimijat-ja-ajoitin)). Tekoälyn vuorolla moottori kutsuu `ai`-funktiota, joka palauttaa komennon. Paluuarvo `none` tarkoittaa lepoa, joka kuluttaa oletushinnan. Tekoäly voi kutsua toista tekoälyä ja palauttaa sen valinnan ([RS 7.2](../roguescript/07-komennot-ja-tekoaly.md#72-tekoäly)).
+2. **Valinta.** Pelaajan vuorolla moottori odottaa syötettä, ja pelin aika on pysähdyksissä; asetus `idle` voi päättää odotuksen (luku [6.1.2](#612-toimijat-ja-ajoitin)). Tahtipelissä komento tulee eräpäivänä istuimen puskurista, ja tyhjä puskuri ajaa `rest`-komennon (luku [6.1.2](#612-toimijat-ja-ajoitin)). Tekoälyn vuorolla moottori kutsuu `ai`-funktiota, joka palauttaa komennon. Paluuarvo `none` tarkoittaa lepoa, joka kuluttaa oletushinnan. Tekoäly voi kutsua toista tekoälyä ja palauttaa sen valinnan ([RS 7.2](../roguescript/07-komennot-ja-tekoaly.md#72-tekoäly)).
 3. **Suoritus.** Komennon runko ajetaan. `wait` keskeyttää sen (luku [6.1.6](#616-monivaiheinen-komento)).
 4. **Ajoitus.** Kun runko päättyy, moottori laskee viiveen hinnasta ja nopeudesta sillä hetkellä ja ajoittaa herätyksen hetkeen päättymishetki + viive.
 
@@ -141,7 +168,7 @@ Vuoro on toimijan herätys, jolla ei ole keskeneräistä komentoa. Se etenee nel
 | pelaaja | herätys: loppu + viive(hinta) | ei aikaa; moottori odottaa uutta syötettä samalla hetkellä |
 | tekoäly | herätys: loppu + viive(hinta) | menettää vuoronsa: herätys nyt + viive(oletushinta) ([RS 7.2](../roguescript/07-komennot-ja-tekoaly.md#72-tekoäly)) |
 
-Pelaajan epäonnistunut komento ei siis kuluta aikaa: seinään kävely ei vie vuoroa. Jatkokomento: runko voi palauttaa komennon (return ATTACK(other)). Moottori ajaa sen samassa toiminnossa saman toimijan komentona kutsujan tilalla, ja hinta ja epäonnistuminen ovat palautetun komennon. Kutsujan hintaa ei peritä, mutta sen wait-odotukset ovat kuluneet. Ketju on sallittu, ja jokainen jatko kasvattaa kutsusyvyyttä, joten game.call\_depth pysäyttää kehän. Parametrit annetaan kutsussa, joten pelaajalta ei kysytä niitä. Jos komento ehti odottaa (`wait`) ennen epäonnistumista, odotettu aika on kulunut, eikä hintaa peritä.
+Pelaajan epäonnistunut komento ei siis kuluta aikaa: seinään kävely ei vie vuoroa. **Tahdissa** aika ei silti jää paikalleen: epäonnistumisen jälkeen moottori ajaa samalla hetkellä `rest`-komennon, joten seinään juokseva hahmo seisoo tai putoaa. Jatkuva komento (`latch`, luku [8](08-syote.md)) jää puskuriin ja toteutuu, kun tie aukeaa. Jatkokomento: runko voi palauttaa komennon (return ATTACK(other)). Moottori ajaa sen samassa toiminnossa saman toimijan komentona kutsujan tilalla, ja hinta ja epäonnistuminen ovat palautetun komennon. Kutsujan hintaa ei peritä, mutta sen wait-odotukset ovat kuluneet. Ketju on sallittu, ja jokainen jatko kasvattaa kutsusyvyyttä, joten game.call\_depth pysäyttää kehän. Parametrit annetaan kutsussa, joten pelaajalta ei kysytä niitä. Jos komento ehti odottaa (`wait`) ennen epäonnistumista, odotettu aika on kulunut, eikä hintaa peritä.
 
 ### 6.1.6 Monivaiheinen komento
 
@@ -291,6 +318,8 @@ Paikallisessa moninpelissä samalla koneella pelaa 1–8 ihmistä yhteistyössä
 | muu toimija | `ai` | `ai` |
 
 - Kun moottori alkaa odottaa syötettä, `player` asetetaan vuorossa olevaan jäseneen. Tasatilanteessa istuimilla ei ole etuoikeutta, vaan järjestysnumero ratkaisee.
+- **Kiertävä tasajärjestys tahdissa.** Tahtipelissä hahmot ovat usein yhtä nopeita, ja järjestysnumero suosisi koko pelin ajan istuinta, joka sai herätyksensä ensin. Kun `game.pace` on yli 0, saman hetken istuinjäsenet ajetaan keskenään kiertävästi: kierroksella k aloittaa liitettyjen istuinten listan paikka k mod N, missä N on liitettyjen istuinten määrä. Istuinjäsenet täyttävät jonossa samat paikat, jotka niillä olisi järjestysnumeron mukaan, joten muiden toimijoiden paikka ei muutu. Järjestys lasketaan kierrosnumerosta, joten uutta tallennettavaa tilaa ei tule. Ilman tahtia järjestys on ennallaan.
+- **Puskurit istuimittain.** Tahtipelissä jokaisella istuimella on oma syötepuskurinsa (luku [8](08-syote.md)). Säännöllä `party each` puskuri kuuluu istuimelle, ja komento menee istuimen seuraavaksi heräävälle jäsenelle.
 - Lepo onnistuu aina eikä tarvitse komentoa.
 - **Ohjaus siirtyy.** Säännöllä `party switch` ohjaus siirtyy, kun ohjattavalta puuttuu herätys ja saman istuimen muulla jäsenellä on herätys. Silloin ensimmäinen herätetty muu jäsen tulee vaiheessa 2 ohjattavaksi ja odottaa istuimen syötettä. Ilman sääntöä halvaantunut ohjattava pitäisi pelin kulussa ilman syötettä, eikä pelaaja pääsisi vaihtamaan.
 
@@ -312,7 +341,7 @@ Paikallisessa moninpelissä samalla koneella pelaa 1–8 ihmistä yhteistyössä
 
 **Kierrokset ilman pelaajan vuoroa** (luku [6.1.2](#612-toimijat-ja-ajoitin)) pätevät, kun yhdelläkään istuimella ei ole jäsentä, jolla on herätys. `pass` toimii miltä tahansa istuimelta.
 
-**`idle`** koskee jokaista istuimen vuoroa erikseen. Ajastin alkaa, kun moottori alkaa odottaa istuimen syötettä, ja vain vuorossa olevan istuimen painallus nollaa sen.
+**`idle`** koskee jokaista istuimen vuoroa erikseen. Ajastin alkaa, kun moottori alkaa odottaa istuimen syötettä, ja vain vuorossa olevan istuimen painallus nollaa sen. Tahdissa eräpäivä ja määräaika lasketaan samoin istuimittain (luku [6.1.2](#612-toimijat-ja-ajoitin)), joten hidas pelaaja pysäyttää muut enintään ylärajan ajaksi.
 
 **Aktiiviset kartat.** Aktiivisia ovat kaikkien jäsenten karttojen lähialueet. Ilman jäseniä aktiivinen on luvun [6.1.8](#618-aktiiviset-kartat-ja-jäädytys) kartan lähialue. Kartta-alue näyttää `player`-hahmon kartan. Vakiokirjasto pitää ryhmän samalla kartalla, joten jäsenten useampi kartta on poikkeus.
 

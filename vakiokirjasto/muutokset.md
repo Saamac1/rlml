@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 7.12.2026 (tahti):** tahtipeli käyttää lepona `game`-lohkon `rest`-komentoa, tavallisesti `STD.WAIT`, kuten kiire ja seuraaminen. Talutushihna (`CAN_STEP`) on tahtipelissä oletuksena pois, koska estetty askel näyttäisi jumittumiselta ([RLML-tahti](../RLML-tahti.md)). Kirjaston koodi ei muutu.
+
 **Muutokset 7.12.2026 (biomien nupit):** generaattoreilla on enemmän nuppeja (luku [10.3](10-generointi.md#103-biomit-ja-maailma)). Oletusarvoilla kartat ovat samat kuin ennen.
 - Maaston korkeuserot: `RELIEF` saa nupit `relief` (tasainen–jyrkkä) ja `scale` (kumpareiden leveys), `HEIGHT` nupin `relief`. Yhden maaston kartoilla on molemmat nupit, saaristolla `relief` ja `islands`.
 - `WORLD` ja `PAINT_WORLD` saavat nupit `islands`, `relief`, `warmth` ja `wetness`. Uusi funktio `SHIFT` siirtää kenttää kohti ääripäätä.

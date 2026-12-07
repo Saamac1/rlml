@@ -52,6 +52,7 @@ Alue, jonka legendirivi nimeää paneelin argumentteineen (`- s STATS(player)`),
   - `smooth` liu'uttaa liikkeen välikehyksen sisällä graafisessa esitystavassa.
   - **Aikajanan esitys päätteessä.** Pääte näyttää `shake`-kutsun karttana, joka nytkähtää ruudun verran keston ajan, ja `pan`-kutsun kamerana, joka siirtyy ruutu kerrallaan kohteeseen ja pysyy siinä kohtauksen loppuun. `fade`, `play` ja `fly` eivät näy päätteessä.
   - Esitys ei vaikuta pelin kulkuun: välikehykset näytetään laskennan jälkeen, ja `realtime`-taustakohtaukset kulkevat niistä riippumatta.
+  - **Tahdissa** (luku [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin)) jokainen välikehys näytetään omalla aikataulun hetkellään, joten `frame` ei ole käytössä tahdin aikana. Välikehys kantaa mikroaskeleensa, jotta sovellus voi sijoittaa sen aikatauluun. `smooth` liu'uttaa liikkeen kuten ennen. Kiinniotossa vain viimeinen tila piirretään.
 
 **Näkökenttä ja valaistus.** Moottori laskee katsojan näkökentän `sight`-komponentista, ja sama laskenta palvelee `sees`-kyselyä, `fog`-kerrosta ja muistia.
 

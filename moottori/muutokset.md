@@ -4,6 +4,16 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 7.12.2026 (tahti):** uutena tahtitila, jossa pelin aika kulkee seinäkellon mukaan kiinteällä tahdilla ([RLML-tahti](../RLML-tahti.md)).
+- `game`-lohkon `pace AIKA`, kutsu `pace(aika | none)` toiminnon lopussa ja kenttä `game.pace`, joka tallentuu (luvut [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin), [9.3](09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot) ja [5.2](05-aloitus-tallennus-ja-checkpointit.md#52-tallennus)).
+- Yksi kellomalli: tahti on alaraja, kiire ja `idle` ylärajoja, ja yhdistelmä on joustava tahti. Aikataulu, eräpäivä ja määräaika, myöhästymisen ja pysähdysten ankkuri sekä kiinniotto (luku [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin)).
+- Tyhjä vuoro ja epäonnistunut komento ajavat tahdissa `rest`-komennon, joten aika ei jää paikalleen (luku [6.1.5](06-ajo.md#615-vuoron-kulku)).
+- Saman hetken istuinjäsenet vuorottelevat tahdissa kierroksittain, ja jokaisella istuimella on oma syötepuskuri (luku [6.1.10](06-ajo.md#6110-istuimet-ja-ryhmä)).
+- Syöte: puskuri, jatkuva komento `latch` (pito tai lukitus laitteen mukaan), moottorin toiminto `stop`, kyselyt pysäyttävät ajan, `repeat` ei käytössä, klikkausmatka ja seuraaminen puskurin lähteinä (luvut [8](08-syote.md) ja [8.1](08-syote.md#81-hiiri)).
+- Välikehykset näytetään aikataulussa, eikä `frame` ole käytössä tahdin aikana (luku [7.2](07-esitys.md#72-kartan-piirtäminen)).
+- Syötelokin rivit (luku [4.4](04-satunnaisuus-ja-toistettavuus.md#44-syöteloki)) ja lataustarkistukset (luku [2.5](02-lataus.md#25-tarkistukset)).
+- Kierroksen keston asetuksen (`round`) kohta on nyt nimeltään "Kierroksen kesto", jotta se ei sekoitu tahtiin.
+
 **Korjaus 6.12.2026 (valikko kuoleman jälkeen):** valikon avaava nappi toimii myös, kun pelaajaa ei ole tai se on kuollut. Ennen nappi toimi vain pelaajan vuorolla, joten kosketusnäytöllä taukovalikkoon ja pelistä pois ei päässyt kuoleman jälkeen (luku [7](07-esitys.md)).
 
 **Muutokset 5.12.2026 (muunnelman teksti):** paneeli hakee tilen nimiarvon tekstin myös avaimesta, jossa nimi on isoin kirjaimin (`STAIR.down` → `STAIR.DOWN`), koska muunnelma ei kelpaa tekstiavaimeksi (luku [7.7](07-esitys.md#77-paneelit)).
