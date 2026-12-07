@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Korjaus 7.12.2026 (reunan esimerkki):** luvun [6.4](06-ruudut-ja-paikkahaku.md#64-siirtyminen-kartalta-toiselle) reunaesimerkki siirsi takaisin pelaajan, joka astui saapumissarakkeessa pohjoiseen tai etelään, koska saapumisruutu kuuluu kohdekartan reunaryhmään. Käsittelijät vertaavat nyt askeleen suuntaa, ja luku viittaa vakiokirjaston `EDGE_STEP`-käsittelijään.
+
 **Muutokset 7.12.2026 (tahti):** moottorin funktio `pace(aika | none)` vaihtaa tai lopettaa tahdin toiminnon lopussa, ja `game.pace` kertoo nykyisen tahdin millisekunteina (moottoridokumentti, luvut [6.1.2](../moottori/06-ajo.md#612-toimijat-ja-ajoitin) ja [9.3](../moottori/09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot)). Kielen syntaksi ei muutu.
 
 **Muutokset 7.12.2026 (operaattorien tyypit):** tarkistin tarkistaa operaattorien tyypit ajon säännöin (luku [5.3](05-funktiot-ja-lausekkeet.md#53-lausekkeet)).

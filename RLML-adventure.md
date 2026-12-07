@@ -35,8 +35,9 @@ Testi ei kata moninpeliä, painovoimaa eikä atlasta. Lode Runner kattaa myöhem
   - W ROOM.CORRIDOR.WEST
   ```
 
-  Oma `enter`-käsittelijä siirtää kenet tahansa, myös lohikäärmeen ja lepakon, joka astuu reunaruutuun ulospäin: `travel(who, map.W, at: E, align: true)`. Epäloogiset yhteydet (labyrintit, Atarin kiertävät reunat) ovat vain eri nimiä muuttujissa. Saapumisruudussa ei lähetetä `enter`-tapahtumaa (M 6.7), joten kukaan ei pomppaa takaisin.
+  Vakiokirjaston `EDGE_STEP` (STD 5) siirtää kenet tahansa, myös lohikäärmeen ja lepakon, joka astuu reunaruutuun ulospäin: `travel(who, map.W, at: E, align: true)`. Käsittelijä tehtiin vaiheessa 1 pelin omana ja siirrettiin vakiokirjastoon käyttäjän päätöksellä 7.12.2026. Epäloogiset yhteydet (labyrintit, Atarin kiertävät reunat) ovat vain eri nimiä muuttujissa. Saapumisruudussa ei lähetetä `enter`-tapahtumaa (M 6.7), joten kukaan ei pomppaa takaisin.
 - **Valo.** Tavalliset huoneet ovat valaistuja (`- default lit`). Katakombien lattiat eivät ole valaistuja, ja pelaajalla on `sight dark 3`, joten hän näkee pienen alueen ympärillään kuten alkuperäisessä.
+- **Näköyhteys.** Valaistussakin huoneessa pelaaja näkee vain sen, mihin on näköyhteys, toisin kuin Atarissa. Käyttäjän päätös 7.12.2026: näköyhteys on hyvä lisä, eikä testin tarvitse jakaa alkuperäisen rajoitteita.
 
 ### Ohjaus ja aika
 
@@ -108,12 +109,12 @@ Jokaisen vaiheen jälkeen:
 
 Tehty 7.12.2026 haarassa `claude/tahti-adventure` (`esimerkit/adventure/`):
 - **Huoneet:** `ROOM.GOLD_CASTLE` (linna, portti vielä kiinni), `ROOM.GOLD_HALL` (linnan edusta) ja `ROOM.CORRIDOR.EAST`. Hallin ja käytävän itä- ja länsireunat kiertävät toisiinsa, joten kolme huonetta on kehä. Vaihe 5 vaihtaa käytävän naapurit.
-- **Reunat:** nimiöryhmät `N`, `S`, `E` ja `W` ja naapurit kartan muuttujissa. Neljä yleistä `enter`-käsittelijää kutsuvat `travel(who, map.N, at: S, align: true)` ja vastaavat. `neighbors WORLD` antaa kaikki huoneet. Kiire `hurry(100ms)` tulee `begin`-käsittelijästä.
+- **Reunat:** nimiöryhmät `N`, `S`, `E` ja `W` ja naapurit kartan muuttujissa. Neljä pelin omaa `enter`-käsittelijää kutsuivat `travel(who, map.N, at: S, align: true)` ja vastaavat; ne korvautuivat vakiokirjaston `EDGE_STEP`-käsittelijällä. `neighbors WORLD` antaa kaikki huoneet. Kiire `hurry(100ms)` tulee `begin`-käsittelijästä.
 - **Testit** (`crates/rlml-core/tests/run_mini.rs`): `adventure_rooms_join_at_the_same_place_both_ways` kiertää kehän kumpaankin suuntaan ja tarkistaa jokaisen saapumisruudun, myös vinoaskeleen ja reunaa pitkin kulkevan askeleen. Golden-läpipeluu `adventure` käy linnasta hallin kautta käytävään ja takaisin linnaan.
 - **Löydökset tähän asti:**
   - Kartan muuttuja käy kohdekartan nimeksi (`- S ROOM.GOLD_HALL`, `map.S`), ja yleisen `enter`-käsittelijän `map` on siirtyjän kartta. Toimi sellaisenaan.
-  - **Ulospäin-ehto tarvitaan.** Saapumisruutu on itse naapurin reunaryhmässä, joten pelkkä `p in label(N)` siirtäisi takaisin heti, kun saapunut astuu reunaa pitkin. Käsittelijä vertaa siksi askeleen suuntaa (`p.y < prev.y`). Kiertotie on lyhyt, mutta jokainen huonepeli tarvitsee saman. Ehdotus (P): esimerkki RS 6.4:ään.
-  - **Näkökenttä aukossa.** Kun pelaaja seisoo reunan aukossa, varjonheitto näyttää valaistusta huoneesta vain kartion, koska aukon reunat ovat seiniä. Atarissa koko huone näkyy. Pelaajalla on `sight radius 40 dark 3`, jotta katakombit toimivat vaiheessa 5. Ratkaisu odottaa katakombeja: valaistun huoneen kokonaan näyttävä tapa (esimerkiksi `lit`-huone näkyy aina kokonaan) on mahdollinen löydös.
+  - **Ulospäin-ehto tarvitaan.** Saapumisruutu on itse naapurin reunaryhmässä, joten pelkkä `p in label(N)` siirtäisi takaisin heti, kun saapunut astuu reunaa pitkin. Käsittelijä vertaa siksi askeleen suuntaa (`p.y < prev.y`). Jokainen huonepeli tarvitsee saman, ja RS 6.4:n esimerkissä oli sama vika. **Tehty:** vakiokirjaston `EDGE_STEP` ja `EDGE_CROSSES` (STD 5), ja RS 6.4:n esimerkki korjattiin. Rintamasuuntaa ei käytetty, koska ulospäin tarkoittaa askeleen suuntaa: sivuaskel ulos kelpaa, ja Dungeon Master -tyyppisessä pelissä rintamasuunta ei seuraa askelta. Rintamasuunnasta tehdään oma suunnitelma ([RLML-rintamasuunta](RLML-rintamasuunta.md)).
+  - **Näkökenttä aukossa.** Kun pelaaja seisoo reunan aukossa, varjonheitto näyttää valaistusta huoneesta vain kartion, koska aukon reunat ovat seiniä. Atarissa koko huone näkyy. Käyttäjän päätös 7.12.2026: näköyhteys jää, eikä tähän tarvita muutosta.
   - Vakiopelaajan näkösäde oli liian lyhyt 40 solun huoneelle, joten sankari saa oman `sight`-rivinsä.
 
 Alla on alkuperäinen tehtävälista.

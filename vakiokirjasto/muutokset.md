@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 7.12.2026 (huoneen reunat):** uloskäyntimoduuli sai huonepelien reunat: käsittelijä `EDGE_STEP` siirtää reunan aukkoon (`N`, `S`, `E`, `W`) ulospäin astuvan naapurihuoneeseen, jonka kartan samanniminen muuttuja nimeää, ja korvattava kysely `EDGE_CROSSES` rajaa siirtyjät (luvut [5](05-komennot.md) ja [1.3](01-rajaus-periaatteet-ja-lataus.md#13-lataus-ja-moduulit)). Löydös Adventure-testistä ([RLML-adventure](../RLML-adventure.md)).
+
 **Muutokset 7.12.2026 (tahti):** tahtipeli käyttää lepona `game`-lohkon `rest`-komentoa, tavallisesti `STD.WAIT`, kuten kiire ja seuraaminen. Talutushihna (`CAN_STEP`) on tahtipelissä oletuksena pois, koska estetty askel näyttäisi jumittumiselta ([RLML-tahti](../RLML-tahti.md)). Kirjaston koodi ei muutu.
 
 **Muutokset 7.12.2026 (biomien nupit):** generaattoreilla on enemmän nuppeja (luku [10.3](10-generointi.md#103-biomit-ja-maailma)). Oletusarvoilla kartat ovat samat kuin ennen.

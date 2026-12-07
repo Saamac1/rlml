@@ -26,23 +26,7 @@ on begin() as HURRY:
 ## Reunat
 
 > Huoneen reunan aukot ovat nimiöryhmiä `N`, `S`, `E` ja `W`, ja naapurit
-> ovat kartan muuttujissa samoilla nimillä. Kuka tahansa, joka astuu
-> reunaruutuun ulospäin, siirtyy naapurin vastakkaiseen reunaan samaan
-> kohtaan (`align: true`, M 6.7). Saapumisruudussa ei lähetetä
-> `enter`-tapahtumaa, ja reunaa pitkin kulkeva askel ei ole ulospäin, joten
-> kukaan ei pomppaa takaisin. Epäloogiset yhteydet, kuten Atarin kiertävät
-> reunat, ovat vain eri nimiä muuttujissa.
-
-```roguescript
-on enter(who, p, prev) as EDGE_N when prev != none and p.y < prev.y and p in label(N):
-    travel(who, map.N, at: S, align: true)
-
-on enter(who, p, prev) as EDGE_S when prev != none and p.y > prev.y and p in label(S):
-    travel(who, map.S, at: N, align: true)
-
-on enter(who, p, prev) as EDGE_E when prev != none and p.x > prev.x and p in label(E):
-    travel(who, map.E, at: W, align: true)
-
-on enter(who, p, prev) as EDGE_W when prev != none and p.x < prev.x and p in label(W):
-    travel(who, map.W, at: E, align: true)
-```
+> ovat kartan muuttujissa samoilla nimillä. Vakiokirjaston `EDGE_STEP`
+> (STD 5) siirtää kenet tahansa, joka astuu reunaruutuun ulospäin,
+> naapurin vastakkaiseen reunaan samaan kohtaan. Epäloogiset yhteydet,
+> kuten Atarin kiertävät reunat, ovat vain eri nimiä muuttujissa.

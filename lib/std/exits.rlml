@@ -70,3 +70,23 @@ on arrive(who, map, p) as GROUP_ARRIVAL when seat_of(who) != none or who has FOL
     if spot.count > 0:
         move(who, to: spot)
 ```
+
+## Huoneen reunat
+
+> Huonepelin reunat (STD 5): reunan aukot ovat nimiöryhmiä `N`, `S`, `E`
+> ja `W`, ja naapurit ovat kartan muuttujissa samoilla nimillä.
+
+```roguescript
+query EDGE_CROSSES(who: entity) -> bool:
+    return true
+
+after enter(who, p, prev) as EDGE_STEP when prev != none and distance(p, prev) == 1 and EDGE_CROSSES(who):
+    if p.y < prev.y and p in label(N) and map.N != 0:
+        travel(who, map.N, at: S, align: true)
+    elif p.y > prev.y and p in label(S) and map.S != 0:
+        travel(who, map.S, at: N, align: true)
+    elif p.x > prev.x and p in label(E) and map.E != 0:
+        travel(who, map.E, at: W, align: true)
+    elif p.x < prev.x and p in label(W) and map.W != 0:
+        travel(who, map.W, at: E, align: true)
+```

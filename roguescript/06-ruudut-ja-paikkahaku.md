@@ -71,13 +71,14 @@ generator FIELD(depth: number) size 40x20:
 map FIELD_A generate FIELD(depth: 1)
 map FIELD_B generate FIELD(depth: 1)
 
-on enter(who, p, prev) when seat_of(who) != none and p in label(EAST):
+on enter(who, p, prev) when seat_of(who) != none and prev != none and p.x > prev.x and p in label(EAST):
     travel(who, FIELD_B, at: WEST, align: true)
 
-on enter(who, p, prev) when seat_of(who) != none and p in label(WEST):
+on enter(who, p, prev) when seat_of(who) != none and prev != none and p.x < prev.x and p in label(WEST):
     travel(who, FIELD_A, at: EAST, align: true)
 ```
 
+- **Vain ulospäin.** Saapumisruutu kuuluu kohdekartan reunaryhmään, joten käsittelijä vertaa askeleen suuntaa (`p.x > prev.x`). Ilman ehtoa reunaa pitkin kulkeva askel pysyisi ryhmässä ja siirtäisi takaisin. Vakiokirjaston `EDGE_STEP` tekee saman piirretyille huoneille nimiöillä `N`, `S`, `E` ja `W` ja samannimisillä kartan muuttujilla (STD 5).
 - **Saapumisruutu arvotaan.** Oletuksena saapumisruutu arvotaan kohderyhmästä kutsujan virrasta.
 - **Saapuminen samaan indeksiin.** `align: true` vie ruutuun, jolla on kohderyhmässä sama indeksi kuin siirtyjän lähtöruudulla omassa nimiöryhmässään. Ruudulla on enintään yksi nimiö (dataformaatit, luku [8.5](../dataformaatit/08-kartat-ja-prefabit.md#85-nimiöt-ryhmät-ja-johtimet)), joten lähtöryhmää ei tarvitse nimetä. Jos kohderyhmässä on vähemmän ruutuja, saavutaan viimeiseen. Näin saman kokoiset reunat yhdistyvät ilman koordinaatteja: `edge(east)` ja `edge(west)` ovat molemmat lukujärjestyksessä ylhäältä alas. Jos siirtyjä ei seiso nimiöryhmässä, ruutu arvotaan.
 - **Puuttuva `at`** vie nimiöön `START`.
