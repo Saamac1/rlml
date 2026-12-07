@@ -27,6 +27,12 @@ generator CAVE(depth: number) size 80x40 attempts 20:
     scatter(SPAWN.CAVE, count: 5..8, in: at(FLOOR) - near(label(START), 10))
 ```
 
+- **Koko.** `size 80x40` antaa kartan koon. Leveys ja korkeus voivat olla myös generaattorin `number`-parametreja, jolloin karttarivi tai työkalu valitsee koon:
+  ```roguescript
+  generator MEADOW(width: number in 16..256 = 64, height: number in 10..120 = 30) size width x height:
+      carve(tiles(), GRASS)
+  ```
+  Parametrit lasketaan ennen kuin kartta luodaan. Sivun pituus on 1–4096. Muu kuin luku tai liian pitkä sivu on käyttöhetken virhe. Työkalut (`rlml gen`, Kartografi) näyttävät koon parametrien oletuksista.
 - `tile(paikka, TILE, layer: KERROS, label: NIMIÖ)` asettaa ruudun tilen. Ilman `layer`-argumenttia `tile` menee oletuskerrokseen, ja `none` tyhjentää kerroksen.
 - **Saapumiskohdat.** Generoidulla kartalla ei ole legendiä, joten generaattori nimeää saapumiskohdat itse: `START` ja muut nimiöt, joihin `travel` vie (`tile(…, label:)` tai `tag`, luku [6.4](06-ruudut-ja-paikkahaku.md#64-siirtyminen-kartalta-toiselle)).
 - `place(PREFAB, area: …)` painaa prefabin karttaan kohtaan, jossa sen kaikki piirretyt ruudut mahtuvat joukkoon. Sijoitusehto on generaattorin logiikkaa: prefab kuvaa datassa vain muotonsa, ja generaattori päättää, sijoitetaanko se (`if depth >= 3 and chance(30%):` yllä). `place` tulee ennen `connect`-kutsua, jotta prefab liittyy käytäviin.

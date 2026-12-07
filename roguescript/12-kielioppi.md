@@ -43,9 +43,11 @@ rtype       = type | "name" "|" "text" ;  (* name|text vain naming-kyselylle *)
 command     = "command" QNAME "(" [ params ] ")" [ "cost" INT ] [ "noverb" ] ":" block
             | "command" QNAME "=" call NL ;
 ai          = "ai" QNAME ":" block ;      (* self kontekstista, paluuarvo command *)
-generator   = "generator" QNAME "(" [ params ] ")" [ "size" SIZE ]
+generator   = "generator" QNAME "(" [ params ] ")" [ "size" gensize ]
               [ "attempts" INT ] [ "best" INT ] [ "else" ( "best" | QNAME ) ]
               [ "seed" ( "stream" | "key" "(" [ expr { "," expr } ] ")" ) ] ":" block ;
+gensize     = SIZE | side "x" side ;
+side        = INT | NAME ;            (* NAME on generaattorin number-parametri *)
 mapdecl     = "map" QNAME [ "transient" ] [ "wrap" ] [ "nosave" ] "generate" call NL ;
 ```
 

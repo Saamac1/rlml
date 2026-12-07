@@ -378,59 +378,60 @@ fn LAND_START():
     if walk.count > 0:
         tag(walk[0].choose(), START)
 
-generator WORLD(land: percent = 40%, pole: percent = 50%, names: list text = [], islands: number in 2..40 = 16, relief: percent = 50%, warmth: percent = 50%, wetness: percent = 50%) size 256x120:
+generator WORLD(land: percent = 40%, pole: percent = 50%, names: list text = [], islands: number in 2..40 = 16, relief: percent = 50%, warmth: percent = 50%, wetness: percent = 50%, width: number in 64..512 = 256, height: number in 32..256 = 120) size width x height:
     PAINT_WORLD(land: land, pole: pole, names: names, islands: islands, relief: relief, warmth: warmth, wetness: wetness)
     LAND_START()
 
-// the single maps: the painter's knobs, then `relief` and `scale` of the terrain
-generator MARSH_MAP(trees: percent = 40%, reeds: percent = 50%, water: percent = 50%, relief: percent = 50%, scale: number in 4..40 = 16) size 64x30:
-    height = RELIEF(relief: relief, scale: scale)
-    wet = blend(WET(height, SEA(height)), field_of(tiles(), 70%), 50%)
-    BIOME.MARSH(tiles(), height, wet, trees: trees, reeds: reeds, water: water)
+// the single maps: the painter's knobs, then `relief` and `scale` of the
+// terrain and the map's `width` and `height`
+generator MARSH_MAP(trees: percent = 40%, reeds: percent = 50%, water: percent = 50%, relief: percent = 50%, scale: number in 4..40 = 16, width: number in 16..256 = 64, height: number in 10..120 = 30) size width x height:
+    ground = RELIEF(relief: relief, scale: scale)
+    wet = blend(WET(ground, SEA(ground)), field_of(tiles(), 70%), 50%)
+    BIOME.MARSH(tiles(), ground, wet, trees: trees, reeds: reeds, water: water)
     LAND_START()
 
-generator TAIGA_MAP(forest: percent = 55%, stones: percent = 45%, lakes: percent = 50%, snow: percent = 50%, relief: percent = 50%, scale: number in 4..40 = 16) size 64x30:
-    height = RELIEF(relief: relief, scale: scale)
-    BIOME.TAIGA(tiles(), height, COLD(height, pole: 70%), forest: forest, stones: stones, lakes: lakes, snow: snow)
+generator TAIGA_MAP(forest: percent = 55%, stones: percent = 45%, lakes: percent = 50%, snow: percent = 50%, relief: percent = 50%, scale: number in 4..40 = 16, width: number in 16..256 = 64, height: number in 10..120 = 30) size width x height:
+    ground = RELIEF(relief: relief, scale: scale)
+    BIOME.TAIGA(tiles(), ground, COLD(ground, pole: 70%), forest: forest, stones: stones, lakes: lakes, snow: snow)
     LAND_START()
 
-generator ASHLANDS_MAP(ash: percent = 50%, cracks: number in 0..3 = 1, lava: percent = 50%, relief: percent = 50%, scale: number in 4..40 = 16) size 64x30:
-    height = RELIEF(relief: relief, scale: scale)
-    BIOME.ASHLANDS(tiles(), height, invert(COLD(height)), ash: ash, cracks: cracks, lava: lava)
+generator ASHLANDS_MAP(ash: percent = 50%, cracks: number in 0..3 = 1, lava: percent = 50%, relief: percent = 50%, scale: number in 4..40 = 16, width: number in 16..256 = 64, height: number in 10..120 = 30) size width x height:
+    ground = RELIEF(relief: relief, scale: scale)
+    BIOME.ASHLANDS(tiles(), ground, invert(COLD(ground)), ash: ash, cracks: cracks, lava: lava)
     LAND_START()
 
-generator ISLANDS_MAP(land: percent = 40%, names: list text = [], islands: number in 2..40 = 12, palms: percent = 25%, woods: percent = 45%, hills: percent = 50%, relief: percent = 50%) size 64x30:
-    height = HEIGHT(land: land, islands: islands, relief: relief)
-    BIOME.ISLANDS(tiles(), height, WET(height, SEA(height)), names: names, palms: palms, woods: woods, hills: hills)
+generator ISLANDS_MAP(land: percent = 40%, names: list text = [], islands: number in 2..40 = 12, palms: percent = 25%, woods: percent = 45%, hills: percent = 50%, relief: percent = 50%, width: number in 16..256 = 64, height: number in 10..120 = 30) size width x height:
+    ground = HEIGHT(land: land, islands: islands, relief: relief)
+    BIOME.ISLANDS(tiles(), ground, WET(ground, SEA(ground)), names: names, palms: palms, woods: woods, hills: hills)
     LAND_START()
 
-generator DESERT_MAP(dunes: percent = 50%, oases: percent = 30%, rocks: percent = 50%, relief: percent = 50%, scale: number in 4..40 = 16) size 64x30:
-    height = RELIEF(relief: relief, scale: scale)
-    BIOME.DESERT(tiles(), height, field_of(tiles(), 20%), dunes: dunes, oases: oases, rocks: rocks)
+generator DESERT_MAP(dunes: percent = 50%, oases: percent = 30%, rocks: percent = 50%, relief: percent = 50%, scale: number in 4..40 = 16, width: number in 16..256 = 64, height: number in 10..120 = 30) size width x height:
+    ground = RELIEF(relief: relief, scale: scale)
+    BIOME.DESERT(tiles(), ground, field_of(tiles(), 20%), dunes: dunes, oases: oases, rocks: rocks)
     LAND_START()
 
-generator WOODLAND_MAP(trees: percent = 50%, flowers: percent = 40%, shrubs: percent = 40%, hills: percent = 50%, relief: percent = 50%, scale: number in 4..40 = 16) size 64x30:
-    height = RELIEF(relief: relief, scale: scale)
-    BIOME.WOODLAND(tiles(), height, WET(height, SEA(height)), trees: trees, flowers: flowers, shrubs: shrubs, hills: hills)
+generator WOODLAND_MAP(trees: percent = 50%, flowers: percent = 40%, shrubs: percent = 40%, hills: percent = 50%, relief: percent = 50%, scale: number in 4..40 = 16, width: number in 16..256 = 64, height: number in 10..120 = 30) size width x height:
+    ground = RELIEF(relief: relief, scale: scale)
+    BIOME.WOODLAND(tiles(), ground, WET(ground, SEA(ground)), trees: trees, flowers: flowers, shrubs: shrubs, hills: hills)
     LAND_START()
 
-generator TUNDRA_MAP(glacier: percent = 40%, stones: percent = 30%, ponds: percent = 50%, snow: percent = 50%, relief: percent = 50%, scale: number in 4..40 = 16) size 64x30:
-    height = RELIEF(relief: relief, scale: scale)
-    BIOME.TUNDRA(tiles(), height, COLD(height, pole: 80%), glacier: glacier, stones: stones, ponds: ponds, snow: snow)
+generator TUNDRA_MAP(glacier: percent = 40%, stones: percent = 30%, ponds: percent = 50%, snow: percent = 50%, relief: percent = 50%, scale: number in 4..40 = 16, width: number in 16..256 = 64, height: number in 10..120 = 30) size width x height:
+    ground = RELIEF(relief: relief, scale: scale)
+    BIOME.TUNDRA(tiles(), ground, COLD(ground, pole: 80%), glacier: glacier, stones: stones, ponds: ponds, snow: snow)
     LAND_START()
 
-generator MOUNTAINS_MAP(peaks: percent = 50%, passes: number in 0..3 = 1, meadows: percent = 50%, snow: percent = 50%, relief: percent = 50%, scale: number in 4..40 = 16) size 64x30:
-    height = RELIEF(relief: relief, scale: scale)
-    BIOME.MOUNTAINS(tiles(), height, COLD(height), peaks: peaks, passes: passes, meadows: meadows, snow: snow)
+generator MOUNTAINS_MAP(peaks: percent = 50%, passes: number in 0..3 = 1, meadows: percent = 50%, snow: percent = 50%, relief: percent = 50%, scale: number in 4..40 = 16, width: number in 16..256 = 64, height: number in 10..120 = 30) size width x height:
+    ground = RELIEF(relief: relief, scale: scale)
+    BIOME.MOUNTAINS(tiles(), ground, COLD(ground), peaks: peaks, passes: passes, meadows: meadows, snow: snow)
     LAND_START()
 
-generator JUNGLE_MAP(trees: percent = 70%, ruins: percent = 40%, undergrowth: percent = 40%, palms: percent = 20%, hills: percent = 50%, relief: percent = 50%, scale: number in 4..40 = 16) size 64x30:
-    height = RELIEF(relief: relief, scale: scale)
-    BIOME.JUNGLE(tiles(), height, field_of(tiles(), 80%), trees: trees, ruins: ruins, undergrowth: undergrowth, palms: palms, hills: hills)
+generator JUNGLE_MAP(trees: percent = 70%, ruins: percent = 40%, undergrowth: percent = 40%, palms: percent = 20%, hills: percent = 50%, relief: percent = 50%, scale: number in 4..40 = 16, width: number in 16..256 = 64, height: number in 10..120 = 30) size width x height:
+    ground = RELIEF(relief: relief, scale: scale)
+    BIOME.JUNGLE(tiles(), ground, field_of(tiles(), 80%), trees: trees, ruins: ruins, undergrowth: undergrowth, palms: palms, hills: hills)
     LAND_START()
 
-generator SAVANNA_MAP(trees: percent = 25%, waterholes: percent = 30%, grass: percent = 50%, shrubs: percent = 6%, hills: percent = 50%, relief: percent = 50%, scale: number in 4..40 = 16) size 64x30:
-    height = RELIEF(relief: relief, scale: scale)
-    BIOME.SAVANNA(tiles(), height, WET(height, SEA(height)), trees: trees, waterholes: waterholes, grass: grass, shrubs: shrubs, hills: hills)
+generator SAVANNA_MAP(trees: percent = 25%, waterholes: percent = 30%, grass: percent = 50%, shrubs: percent = 6%, hills: percent = 50%, relief: percent = 50%, scale: number in 4..40 = 16, width: number in 16..256 = 64, height: number in 10..120 = 30) size width x height:
+    ground = RELIEF(relief: relief, scale: scale)
+    BIOME.SAVANNA(tiles(), ground, WET(ground, SEA(ground)), trees: trees, waterholes: waterholes, grass: grass, shrubs: shrubs, hills: hills)
     LAND_START()
 ```

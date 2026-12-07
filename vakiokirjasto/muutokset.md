@@ -7,6 +7,7 @@ Uusin ensin. Lisää uusi merkintä listan alkuun.
 **Muutokset 7.12.2026 (biomien nupit):** generaattoreilla on enemmän nuppeja (luku [10.3](10-generointi.md#103-biomit-ja-maailma)). Oletusarvoilla kartat ovat samat kuin ennen.
 - Maaston korkeuserot: `RELIEF` saa nupit `relief` (tasainen–jyrkkä) ja `scale` (kumpareiden leveys), `HEIGHT` nupin `relief`. Yhden maaston kartoilla on molemmat nupit, saaristolla `relief` ja `islands`.
 - `WORLD` ja `PAINT_WORLD` saavat nupit `islands`, `relief`, `warmth` ja `wetness`. Uusi funktio `SHIFT` siirtää kenttää kohti ääripäätä.
+- Kartan koko on generaattorin parametreina `width` ja `height` (`size width x height`, RogueScript luku [8.1](../roguescript/08-generointi.md#81-generaattorit)). Generaattorien paikallinen korkeuskenttä on siksi nimeltään `ground`.
 - Maalareille uusia nuppeja: järvet, lammet, lumi, laava, kivikot, kukkulat, palmut, pensaat, aluskasvillisuus, ruoho ja niityt.
 
 **Muutokset 6.12.2026 (uudet biomit):** biomimoduulissa on neljä uutta biomia, ja maailma jakautuu kymmeneen biomiin (luku [10.3](10-generointi.md#103-biomit-ja-maailma)).

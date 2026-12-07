@@ -269,20 +269,38 @@ fn check_decl(
         ItemKind::Ai { body } => run(Ctx::Ai, true, &mut |b| b.body(body)),
         ItemKind::Generator {
             params,
+            size,
             body,
             tries,
-            ..
-        } => run(Ctx::Generator, false, &mut |b| {
-            b.params(params);
-            // `seed key(…)` is read when the generation starts (RS 8.5)
-            for k in tries.key.iter().flatten() {
-                let t = b.expr(k);
-                if matches!(t, Ty::Field | Ty::Area | Ty::Deck | Ty::Collection(_)) {
-                    b.error(k.pos, format!("`seed key(…)` takes numbers, percents, names and texts, not a `{t}` (RS 8.5)"));
+        } => {
+            run(Ctx::Generator, false, &mut |b| {
+                b.params(params);
+                // `size width x height` names `number` parameters (RS 8.1)
+                for side in size.iter().flat_map(|(w, h)| [w, h]) {
+                    if let Side::Param(n) = side {
+                        match params.iter().find(|p| &p.name == n) {
+                        Some(p) if p.ty.base == "number" => {}
+                        Some(p) => b.error(
+                            p.pos,
+                            format!("`size` takes a `number` parameter, but `{n}` is a `{}` (RS 8.1)", p.ty),
+                        ),
+                        None => b.error(
+                            item.pos,
+                            format!("`size`: the generator has no parameter `{n}` (RS 8.1)"),
+                        ),
+                    }
+                    }
                 }
-            }
-            b.body(body);
-        }),
+                // `seed key(…)` is read when the generation starts (RS 8.5)
+                for k in tries.key.iter().flatten() {
+                    let t = b.expr(k);
+                    if matches!(t, Ty::Field | Ty::Area | Ty::Deck | Ty::Collection(_)) {
+                        b.error(k.pos, format!("`seed key(…)` takes numbers, percents, names and texts, not a `{t}` (RS 8.5)"));
+                    }
+                }
+                b.body(body);
+            })
+        }
         ItemKind::Map { generate, .. } => run(Ctx::Function, false, &mut |b| {
             if let ExprKind::Call(f, args) = &generate.kind
                 && let ExprKind::Name { name, root } = &f.kind

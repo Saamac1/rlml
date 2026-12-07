@@ -212,3 +212,21 @@ fn the_painters_knobs_change_the_map() {
     let warm = glyphs(&m, "EARTH", &[("warmth", "100%")], '°');
     assert!(warm < cold, "{warm} {cold}");
 }
+
+#[test]
+fn the_size_is_a_knob() {
+    let m = model();
+    let set = |w: i64, h: i64| {
+        vec![
+            ("width".to_string(), Value::Number(w)),
+            ("height".to_string(), Value::Number(h)),
+        ]
+    };
+    let p = preview(&m, "M6", 7, &set(40, 12), None).unwrap_or_else(|e| panic!("{}", e.message));
+    assert_eq!(p.map.len(), 12);
+    assert!(p.map.iter().all(|r| r.chars().count() == 40));
+    // the default is 64 × 30, and the world is 256 × 120
+    assert_eq!(preview(&m, "M6", 7, &[], None).unwrap().map.len(), 30);
+    let e = preview(&m, "M6", 7, &set(0, 12), None).err().unwrap();
+    assert!(e.message.contains("1–4096"), "{}", e.message);
+}

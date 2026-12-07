@@ -161,8 +161,8 @@ Rajat ovat kiinteitä prosentteja, joten sama kenttä antaa saman biomin kaikkia
 | --- | --- |
 | `PAINT_WORLD(land: percent = 40%, pole: percent = 50%, names: list text = [], islands: number in 2..40 = 16, relief: percent = 50%, warmth: percent = 50%, wetness: percent = 50%) -> dict name area` | laskee ilmaston (`warmth` ja `wetness` siirtävät kylmyyttä ja kosteutta `SHIFT`-funktiolla, `relief` ja `islands` menevät `HEIGHT`-funktiolle), valitsee biomit taulukosta, maalaa jokaisen alueen sen maalarilla ja palauttaa biomien alueet |
 | `LAND_START()` | nimeää aloitusruudun `START` suurimmalta yhtenäiseltä maalta, jolla voi kävellä (`components(passable())`) |
-| `generator WORLD(land, pole, names, islands, relief, warmth, wetness) size 256x120` | koko maailma: `PAINT_WORLD` ja `LAND_START` |
-| `MARSH_MAP`, `TAIGA_MAP`, `ASHLANDS_MAP`, `ISLANDS_MAP`, `DESERT_MAP`, `WOODLAND_MAP`, `TUNDRA_MAP`, `MOUNTAINS_MAP`, `JUNGLE_MAP`, `SAVANNA_MAP` | yhden maaston kartta 64×30; parametrit ovat maalarin nupit sekä maaston `relief` ja `scale` (`RELIEF`). `ISLANDS_MAP` saa `scale`-nupin sijaan `islands`-nupin ja käyttää `HEIGHT`-funktiota |
+| `generator WORLD(land, pole, names, islands, relief, warmth, wetness, width = 256, height = 120) size width x height` | koko maailma: `PAINT_WORLD` ja `LAND_START` |
+| `MARSH_MAP`, `TAIGA_MAP`, `ASHLANDS_MAP`, `ISLANDS_MAP`, `DESERT_MAP`, `WOODLAND_MAP`, `TUNDRA_MAP`, `MOUNTAINS_MAP`, `JUNGLE_MAP`, `SAVANNA_MAP` | yhden maaston kartta, oletuksena 64×30; parametrit ovat maalarin nupit, maaston `relief` ja `scale` (`RELIEF`) sekä kartan koko `width` (16–256) ja `height` (10–120). `ISLANDS_MAP` saa `scale`-nupin sijaan `islands`-nupin ja käyttää `HEIGHT`-funktiota |
 
 Peli, joka haluaa maailmaan omia kohteitaan, kirjoittaa oman generaattorin, joka kutsuu `PAINT_WORLD`-funktiota ja lisää kohteet, esimerkiksi luolan suun.
 

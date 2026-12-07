@@ -188,14 +188,14 @@ fn generate_gives_json_for_a_generator_with_knobs() {
         "STD.MARSH_MAP",
         &[("trees".into(), "80%".into())],
         3,
-        &["height".into()],
+        &["ground".into()],
     );
     for key in [
         "\"map\":\"map STD.MARSH_MAP size 64x30",
         "\"width\":64,\"height\":30",
         "\"stats\":{\"generator\":\"STD.MARSH_MAP\",\"tried\":1",
-        "\"locals\":[{\"name\":\"height\",\"kind\":\"field\"}",
-        "\"shown\":{\"height\":{\"kind\":\"field\",\"width\":64,\"height\":30,\"values\":[",
+        "\"locals\":[{\"name\":\"ground\",\"kind\":\"field\"}",
+        "\"shown\":{\"ground\":{\"kind\":\"field\",\"width\":64,\"height\":30,\"values\":[",
     ] {
         assert!(out.contains(key), "{key}\n{}", &out[..400.min(out.len())]);
     }

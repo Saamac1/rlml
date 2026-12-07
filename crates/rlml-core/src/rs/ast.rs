@@ -237,6 +237,34 @@ pub struct Param {
     pub pos: Pos,
 }
 
+/// A side of a generator's `size`: a number or the name of a `number`
+/// parameter (`size width x height`, RS 8.1).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Side {
+    Num(u32),
+    Param(String),
+}
+
+/// A generator's size before it runs: a parameter's side is its default
+/// when that is a plain number, and 0 when it is not.
+pub fn default_size(params: &[Param], size: &Option<(Side, Side)>) -> (u32, u32) {
+    let side = |s: &Side| match s {
+        Side::Num(n) => *n,
+        Side::Param(name) => params
+            .iter()
+            .find(|p| &p.name == name)
+            .and_then(|p| match p.default.as_ref().map(|e| &e.kind) {
+                Some(ExprKind::Int(n)) => u32::try_from(*n).ok(),
+                _ => None,
+            })
+            .unwrap_or(0),
+    };
+    match size {
+        Some((w, h)) => (side(w), side(h)),
+        None => (0, 0),
+    }
+}
+
 /// A generator's attempts and seed (RS 8.5).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Tries {
@@ -372,7 +400,7 @@ pub enum ItemKind {
     },
     Generator {
         params: Vec<Param>,
-        size: Option<(u32, u32)>,
+        size: Option<(Side, Side)>,
         /// `attempts N`, `best N`, `else best|MAP` and `seed …` (RS 8.5).
         tries: Tries,
         body: Vec<Stmt>,

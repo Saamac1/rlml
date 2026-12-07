@@ -360,6 +360,33 @@ impl Parser {
         }
     }
 
+    /// A generator's `size`: `80x40`, or sides that are numbers or
+    /// parameters, `width x height` (RS 8.1).
+    fn gen_size(&mut self) -> R<(Side, Side)> {
+        const HOW: &str = "`size` takes `WxH`, such as `size 80x40`, or parameters, such as `size width x height`";
+        if let Tok::Size(w, h) = self.peek().tok {
+            self.bump();
+            return Ok((Side::Num(w), Side::Num(h)));
+        }
+        let side = |p: &mut Self| match p.peek().tok.clone() {
+            Tok::Int(n) if (1..=u32::MAX as i64).contains(&n) => {
+                p.bump();
+                Ok(Side::Num(n as u32))
+            }
+            Tok::Word(w) if w != "x" => {
+                p.bump();
+                Ok(Side::Param(w))
+            }
+            _ => Err(p.err(HOW)),
+        };
+        let w = side(self)?;
+        if !self.eat_word("x") {
+            return Err(self.err(HOW));
+        }
+        let h = side(self)?;
+        Ok((w, h))
+    }
+
     fn int(&mut self) -> R<i64> {
         let neg = self.eat_op("-");
         match self.peek().tok {
@@ -665,10 +692,7 @@ impl Parser {
                 name = self.qname()?;
                 let params = self.params()?;
                 let size = if self.eat_word("size") {
-                    match self.bump().tok {
-                        Tok::Size(w, h) => Some((w, h)),
-                        _ => return Err(self.err("`size` takes `WxH`, such as `size 80x40`")),
-                    }
+                    Some(self.gen_size()?)
                 } else {
                     None
                 };

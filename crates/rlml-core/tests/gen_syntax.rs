@@ -181,3 +181,39 @@ fn paper_sections_load_and_other_styles_are_errors() {
         r.errors().map(|d| d.to_string()).collect::<Vec<_>>()
     );
 }
+
+// the generator's header with another size
+fn size_errors(size: &str) -> Vec<String> {
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut f = MemFiles::default();
+    read_tree(&repo, &repo.join("lib"), &mut f.engine);
+    let game = GAME.replace("BODY", "").replace(
+        "rivers: number in 0..3 = 1) size 64x30",
+        &format!("rivers: number in 0..3 = 1, w: number = 40) size {size}"),
+    );
+    f.game.insert("game.rlml".into(), game);
+    let (_, r) = rlml_core::check_game(&f, "game.rlml");
+    r.errors().map(|d| d.to_string()).collect()
+}
+
+#[test]
+fn the_size_may_name_number_parameters() {
+    assert!(
+        size_errors("w x 30").is_empty(),
+        "{:#?}",
+        size_errors("w x 30")
+    );
+    assert!(size_errors("w x rivers").is_empty());
+    let e = size_errors("w x depth");
+    assert!(
+        e.iter().any(|e| e.contains("no parameter `depth`")),
+        "{e:#?}"
+    );
+    let e = size_errors("wet x 30");
+    assert!(
+        e.iter().any(|e| e.contains("takes a `number` parameter")),
+        "{e:#?}"
+    );
+    let e = size_errors("w by 30");
+    assert!(e.iter().any(|e| e.contains("`size` takes")), "{e:#?}");
+}

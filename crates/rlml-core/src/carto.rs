@@ -62,7 +62,7 @@ fn generator_of(
         .ok()?;
     let size = match &g.source {
         crate::model::Source::Decl(gd) => match &gd.item.kind {
-            ItemKind::Generator { size, .. } => size.unwrap_or((0, 0)),
+            ItemKind::Generator { params, size, .. } => crate::rs::ast::default_size(params, size),
             _ => (0, 0),
         },
         _ => (0, 0),
@@ -463,7 +463,7 @@ pub fn generators_json(files: &dyn Files, main: &str) -> String {
                 )
             })
             .collect();
-        let (w, h) = size.unwrap_or((0, 0));
+        let (w, h) = crate::rs::ast::default_size(params, size);
         rows.push(format!(
             "{{\"name\":{},\"file\":{},\"line\":{},\"width\":{w},\"height\":{h},\"params\":[{}]}}",
             json_str(&d.full),

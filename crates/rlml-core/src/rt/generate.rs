@@ -175,13 +175,60 @@ impl World<'_> {
         else {
             return Err(format!("`{gen_full}` is not a generator"));
         };
-        let (w, h) = size.ok_or_else(|| {
-            format!(
+        let Some(size) = size else {
+            return Err(format!(
                 "{gfile}:{}: runtime error: generator `{gen_full}` has no `size` (RS 8.1)",
                 item.pos.line
-            )
-        })?;
-        let (w, h) = (w as i32, h as i32);
+            ));
+        };
+
+        // development's parameters replace the map line's, by name
+        if !self.gen_set.is_empty() {
+            let mut named: Vec<(Option<String>, Value)> = vec![];
+            let mut k = 0;
+            for (n, v) in argv {
+                let n = n.or_else(|| {
+                    k += 1;
+                    params.get(k - 1).map(|p| p.name.clone())
+                });
+                named.push((n, v));
+            }
+            for (n, v) in self.gen_set.clone() {
+                if !params.iter().any(|p| p.name == n) {
+                    return Err(format!("generator `{gen_full}` has no parameter `{n}`"));
+                }
+                named.retain(|(m, _)| m.as_deref() != Some(n.as_str()));
+                named.push((Some(n), v));
+            }
+            argv = named;
+        }
+        // the header's parameters: the seed G (M 6.5.1) and the size, which
+        // may name parameters (`size width x height`, RS 8.1)
+        let mut header = Env::new(BodyKind::Generator, &gen_full, gns.clone(), &gfile);
+        self.bind_params(params, argv.clone(), &mut header, gns.as_deref(), item.pos)?;
+        let side = |s: &Side| -> RtResult<i32> {
+            let n = match s {
+                Side::Num(n) => *n as i64,
+                Side::Param(p) => match header.locals.get(p) {
+                    Some(Value::Number(n)) => *n,
+                    v => {
+                        return Err(format!(
+                            "{gfile}:{}: runtime error: `size` takes a number, but `{p}` is {} (RS 8.1)",
+                            item.pos.line,
+                            v.map_or("none".to_string(), |v| format!("`{v}`"))
+                        ));
+                    }
+                },
+            };
+            if !(1..=MAX_SIDE).contains(&n) {
+                return Err(format!(
+                    "{gfile}:{}: runtime error: generator `{gen_full}`: a side of the map is {n}; it takes 1–{MAX_SIDE} (RS 8.1)",
+                    item.pos.line
+                ));
+            }
+            Ok(n as i32)
+        };
+        let (w, h) = (side(&size.0)?, side(&size.1)?);
 
         // the empty map: the layers' fills (D 7.2)
         let layers = self.layers();
@@ -213,30 +260,7 @@ impl World<'_> {
             }
         };
 
-        // development's parameters replace the map line's, by name
-        if !self.gen_set.is_empty() {
-            let mut named: Vec<(Option<String>, Value)> = vec![];
-            let mut k = 0;
-            for (n, v) in argv {
-                let n = n.or_else(|| {
-                    k += 1;
-                    params.get(k - 1).map(|p| p.name.clone())
-                });
-                named.push((n, v));
-            }
-            for (n, v) in self.gen_set.clone() {
-                if !params.iter().any(|p| p.name == n) {
-                    return Err(format!("generator `{gen_full}` has no parameter `{n}`"));
-                }
-                named.retain(|(m, _)| m.as_deref() != Some(n.as_str()));
-                named.push((Some(n), v));
-            }
-            argv = named;
-        }
-        // the seed G from the header's parameters (M 6.5.1)
-        let mut header = Env::new(BodyKind::Generator, &gen_full, gns.clone(), &gfile);
         header.map = Some(id);
-        self.bind_params(params, argv.clone(), &mut header, gns.as_deref(), item.pos)?;
         let seed = self.generation_seed(full, tries, &mut header)?;
         let call = Call {
             map: id,
@@ -790,6 +814,9 @@ fn localize(r: &RawItem, locals: &[String], k: usize) -> RtResult<RawItem> {
 /// A field or an area as rows of text (RLML-generointi.md step 6): a
 /// field's cell is a digit 0–9 by tenths of 100 %, an area's cells are `#`
 /// and the others `.`. Other values have no picture.
+/// The longest side of a generated map (RS 8.1).
+pub const MAX_SIDE: i64 = 4096;
+
 pub fn picture(v: &Value, size: (i32, i32)) -> Option<Vec<String>> {
     let (w, h) = size;
     match v {
