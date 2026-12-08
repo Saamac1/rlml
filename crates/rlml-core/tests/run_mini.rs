@@ -1920,11 +1920,27 @@ fn adventure() -> MemFiles {
     f
 }
 
+/// The Adventure as steps 1–4 knew it: the small world's ring without the
+/// game's choice (step 5), and the chalice in the castle's hall.
+fn adventure_step4() -> MemFiles {
+    let mut f = adventure();
+    let world = f.game.get_mut("logic/world.rlml").unwrap();
+    *world = world.replace(
+        "    start(GAME_SELECT())\n",
+        "    game.SETUP.option = 1\n    hurry(100ms)\n",
+    );
+    let gold = f.game.get_mut("maps/gold.rlml").unwrap();
+    *gold = gold.replace("- c FLOOR\n", "- c FLOOR with CHALICE\n");
+    let black = f.game.get_mut("maps/black.rlml").unwrap();
+    *black = black.replace("- c FLOOR with CHALICE\n", "- c FLOOR\n");
+    f
+}
+
 /// The Adventure of steps 2 and 3, without the bat and the magnet (step
 /// 4): their tests follow one mechanic along a fixed path, which the bat's
 /// and the magnet's moving of things would change.
 fn adventure_step3() -> MemFiles {
-    let mut f = adventure();
+    let mut f = adventure_step4();
     let map = f.game.get_mut("maps/gold.rlml").unwrap();
     *map = map
         .replace("- B FLOOR with BAT\n", "- B FLOOR\n")
@@ -2201,7 +2217,7 @@ fn golden_adventure_slay() {
 #[test]
 fn adventure_the_magnet_pulls_the_chalice() {
     use rlml_core::rt::play::Session;
-    let m = model(&adventure());
+    let m = model(&adventure_step4());
     let mut s = Session::start(&m, 7).unwrap();
     let (_, x0, y0) = thing_at(&s.r.w, "CHALICE");
     let (_, mx, my) = thing_at(&s.r.w, "MAGNET");
@@ -2234,7 +2250,7 @@ fn rooms(w: &World) -> Vec<(String, String)> {
 #[test]
 fn adventure_the_bat_carries_things_where_the_player_is_not() {
     use rlml_core::rt::play::Session;
-    let m = model(&adventure());
+    let m = model(&adventure_step4());
     let mut s = Session::start(&m, 7).unwrap();
     let mut seen = Vec::new();
     for _ in 0..200 {
@@ -2256,9 +2272,20 @@ fn adventure_the_bat_carries_things_where_the_player_is_not() {
     );
 }
 
+/// Step 5's playthrough: the whole world chosen, out of the castle, west
+/// through the hall into the west corridor and down its shaft into the
+/// dark catacombs.
+fn adventure_world_keys() -> String {
+    format!(
+        "enter 2 j j b b b b {}b b {}j j j j j j j j",
+        "h ".repeat(15),
+        "h ".repeat(16)
+    )
+}
+
 #[test]
-fn golden_adventure_bat() {
-    golden_of(adventure(), "adventure_bat", &". ".repeat(72));
+fn golden_adventure_world() {
+    golden_of(adventure(), "adventure_world", &adventure_world_keys());
 }
 
 /// Step 4: a slain dragon does not block, and the bat carries it; `r`
@@ -2314,6 +2341,124 @@ fn adventure_the_bat_carries_a_dead_dragon() {
     assert_eq!(dragon_field(&s.r.w, "dead"), Value::Bool(false));
     assert!(!carried_by_bat(&s.r.w));
     assert!(s.r.w.s.get(d).components.iter().any(|c| c.name == "blocks"));
+}
+
+/// Step 5: each option puts the things where its world wants them.
+#[test]
+fn adventure_options_place_the_things() {
+    use rlml_core::rt::play::Session;
+    let m = model(&adventure());
+    let start = |option: &str| {
+        let mut s = Session::start(&m, 7).unwrap();
+        s.press("enter").unwrap();
+        s.press(option).unwrap();
+        s
+    };
+    let s = start("1");
+    assert_eq!(thing_at(&s.r.w, "KEY.BLUE").0, "ROOM.MAZE.A");
+    assert_eq!(thing_at(&s.r.w, "CHALICE").0, "ROOM.BLUE_INSIDE");
+    assert_eq!(s.r.w.s.game.hurry, 100);
+    let s = start("2");
+    assert_eq!(thing_at(&s.r.w, "KEY.BLUE").0, "ROOM.CATACOMB.FAR");
+    assert_eq!(
+        thing_at(&s.r.w, "CHALICE"),
+        ("ROOM.BLACK_INSIDE".into(), 20, 2)
+    );
+    // option 3: each thing in another open room, the same for the same seed
+    let s = start("3");
+    let kinds = [
+        "KEY.GOLD",
+        "KEY.BLUE",
+        "KEY.BLACK",
+        "SWORD",
+        "CHALICE",
+        "BRIDGE",
+        "MAGNET",
+    ];
+    let rooms: Vec<String> = kinds.iter().map(|k| thing_at(&s.r.w, k).0).collect();
+    let distinct: std::collections::HashSet<_> = rooms.iter().collect();
+    assert_eq!(distinct.len(), kinds.len(), "{rooms:?}");
+    for r in &rooms {
+        assert!(!r.ends_with("_INSIDE"), "{rooms:?}");
+    }
+    let again = start("3");
+    let rooms2: Vec<String> = kinds.iter().map(|k| thing_at(&again.r.w, k).0).collect();
+    assert_eq!(rooms, rooms2);
+}
+
+/// Step 5: the bridge's deck makes the walls under it passable while it
+/// lies, and not while it is carried.
+#[test]
+fn adventure_the_bridge_opens_walls_only_where_it_lies() {
+    use adventure_bot::Bot;
+    let m = model(&adventure_bot::world());
+    let mut b = Bot::start(&m, 7, 2);
+    let tile = |b: &Bot, x: i32, y: i32| {
+        let w = &b.s.r.w;
+        let id =
+            w.s.maps
+                .iter()
+                .position(|m| m.name == "ROOM.MAZE.B")
+                .unwrap();
+        w.s.maps[id].tile(0, x, y).unwrap().to_string()
+    };
+    // the deck lies over the maze's wall at (6, 8)
+    assert_eq!(tile(&b, 6, 8), "BRIDGEWAY");
+    // taken from the east, the bridge is held west of the player: lifted,
+    // the wall is back, and the carried deck opens nothing
+    assert!(b.take("BRIDGE", &[(-1, 0)]));
+    assert_eq!(b.here().1, (5, 9));
+    assert_eq!(tile(&b, 6, 8), "WALL");
+    assert_eq!(tile(&b, 5, 8), "WALL", "carried, the deck is over (5, 8)");
+    // put down, the deck lies one cell west
+    b.drop();
+    assert_eq!(b.place_of(b.thing("BRIDGE")).1, (4, 9));
+    assert_eq!(tile(&b, 5, 8), "BRIDGEWAY");
+    assert_eq!(tile(&b, 6, 8), "WALL");
+    // and the player walks over it
+    b.walk_to((5, 6));
+    assert_eq!(b.here().1, (5, 6));
+}
+
+/// Step 5's goal: every option can be played through. The player takes
+/// the keys to their gates, the bridge over the black castle's wall, and
+/// the chalice home.
+#[test]
+fn adventure_option_1_can_be_won() {
+    use adventure_bot::Bot;
+    let m = model(&adventure_bot::world());
+    let mut b = Bot::start(&m, 7, 1);
+    b.open("KEY.GOLD", "ROOM.GOLD_CASTLE");
+    b.open("KEY.BLUE", "ROOM.BLUE_CASTLE");
+    b.deliver();
+}
+
+#[test]
+fn adventure_option_2_can_be_won() {
+    use adventure_bot::Bot;
+    let m = model(&adventure_bot::world());
+    let mut b = Bot::start(&m, 7, 2);
+    b.open("KEY.GOLD", "ROOM.GOLD_CASTLE");
+    b.open("KEY.BLUE", "ROOM.BLUE_CASTLE");
+    b.open("KEY.BLACK", "ROOM.BLACK_CASTLE");
+    // the bridge held west, its handle west of the deck: put down at
+    // (20, 6), the deck runs north over the wall into the pocket
+    assert!(b.take("BRIDGE", &[(-1, 0)]));
+    b.go("ROOM.BLACK_INSIDE");
+    b.walk_to((20, 6));
+    b.drop();
+    b.deliver();
+}
+
+#[test]
+fn adventure_option_3_can_be_won() {
+    use adventure_bot::Bot;
+    let m = model(&adventure_bot::world());
+    for seed in [7, 8, 9] {
+        let mut b = Bot::start(&m, seed, 3);
+        b.open("KEY.GOLD", "ROOM.GOLD_CASTLE");
+        b.deliver();
+    }
 }
 
 #[test]
@@ -2713,4 +2858,428 @@ fn a_follower_whose_leaders_are_on_another_map_wanders() {
         moved |= at(&r.w, robin) != start;
     }
     assert!(moved, "Robin wanders");
+}
+
+/// Step 5's player: plays a chosen Adventure through by reading the world
+/// as a player would see the map, room by room. The dragons and the bat are
+/// left out, so a win shows that the option can be won, not how hard it is.
+mod adventure_bot {
+    use super::*;
+    use rlml_core::rt::play::Session;
+    use std::collections::{HashSet, VecDeque};
+
+    type Cell = (i32, i32);
+    const DIRS: [Cell; 8] = [
+        (0, -1),
+        (0, 1),
+        (-1, 0),
+        (1, 0),
+        (-1, -1),
+        (1, -1),
+        (-1, 1),
+        (1, 1),
+    ];
+
+    /// The world without the dragons, the bat and the magnet.
+    pub fn world() -> MemFiles {
+        let mut f = adventure();
+        for (file, from, to) in [
+            (
+                "maps/gold.rlml",
+                "- D FLOOR with DRAGON.YELLOW\n",
+                "- D FLOOR\n",
+            ),
+            ("maps/gold.rlml", "- B FLOOR with BAT\n", "- B FLOOR\n"),
+            ("maps/gold.rlml", "- m FLOOR with MAGNET\n", "- m FLOOR\n"),
+            (
+                "maps/mazes.rlml",
+                "- D FLOOR with DRAGON.GREEN\n",
+                "- D FLOOR\n",
+            ),
+            (
+                "maps/black.rlml",
+                "- D FLOOR with DRAGON.RED\n",
+                "- D FLOOR\n",
+            ),
+        ] {
+            let text = f.game.get_mut(file).unwrap();
+            assert!(text.contains(from), "{file}: {from}");
+            *text = text.replace(from, to);
+        }
+        f
+    }
+
+    fn key(d: Cell) -> &'static str {
+        match d {
+            (0, -1) => "k",
+            (0, 1) => "j",
+            (-1, 0) => "h",
+            (1, 0) => "l",
+            (-1, -1) => "y",
+            (1, -1) => "u",
+            (-1, 1) => "b",
+            (1, 1) => "n",
+            _ => unreachable!(),
+        }
+    }
+
+    fn side_dir(side: &str) -> Cell {
+        match side {
+            "N" => (0, -1),
+            "S" => (0, 1),
+            "E" => (1, 0),
+            "W" => (-1, 0),
+            _ => unreachable!(),
+        }
+    }
+
+    pub struct Bot<'m> {
+        pub s: Session<'m>,
+        pub option: i32,
+    }
+
+    impl<'m> Bot<'m> {
+        pub fn start(m: &'m Model, seed: u64, option: i32) -> Self {
+            let mut s = Session::start(m, seed).unwrap();
+            s.press("enter").unwrap();
+            s.press(&option.to_string()).unwrap();
+            Bot { s, option }
+        }
+
+        fn w(&self) -> &World<'_> {
+            &self.s.r.w
+        }
+
+        fn press(&mut self, k: &str) {
+            self.s.press(k).unwrap();
+        }
+
+        /// The player's map and cell.
+        pub fn here(&self) -> (usize, Cell) {
+            let w = self.w();
+            match w.s.get(w.s.player.unwrap()).place {
+                Place::Map(p) => (p.map, (p.x, p.y)),
+                _ => panic!("the player is off the map"),
+            }
+        }
+
+        pub fn map_name(&self, m: usize) -> String {
+            self.w().s.maps[m].name.clone()
+        }
+
+        fn map_id(&self, name: &str) -> usize {
+            self.w().s.maps.iter().position(|m| m.name == name).unwrap()
+        }
+
+        fn blocked(&self, m: usize, c: Cell) -> bool {
+            let map = &self.w().s.maps[m];
+            if c.0 < 0 || c.1 < 0 || c.0 >= map.width || c.1 >= map.height {
+                return true;
+            }
+            match map.tile(0, c.0, c.1) {
+                Some(t) => t.starts_with("WALL") || ["GATE", "GATE.1", "GATE.2"].contains(&t),
+                None => true,
+            }
+        }
+
+        fn label(&self, m: usize, l: &str) -> Vec<Cell> {
+            self.w().s.maps[m].label(l).to_vec()
+        }
+
+        fn edges(&self, m: usize) -> HashSet<Cell> {
+            ["N", "S", "E", "W"]
+                .iter()
+                .flat_map(|l| self.label(m, l))
+                .collect()
+        }
+
+        fn component(&self, e: usize, c: &str, f: &str) -> Option<Value> {
+            self.w()
+                .s
+                .get(e)
+                .components
+                .iter()
+                .find(|x| x.name == c)
+                .and_then(|x| x.get(f))
+                .cloned()
+        }
+
+        fn has(&self, e: usize, c: &str) -> bool {
+            self.w().s.get(e).components.iter().any(|x| x.name == c)
+        }
+
+        pub fn thing(&self, kind: &str) -> usize {
+            let w = self.w();
+            (0..w.s.entities.len())
+                .find(|&e| w.s.get(e).alive && w.s.get(e).kind == kind)
+                .unwrap_or_else(|| panic!("no {kind}"))
+        }
+
+        pub fn place_of(&self, e: usize) -> (usize, Cell) {
+            match self.w().s.get(e).place {
+                Place::Map(p) => (p.map, (p.x, p.y)),
+                _ => panic!("{e} is off the map"),
+            }
+        }
+
+        fn held(&self) -> Option<usize> {
+            let hero = self.w().s.player.unwrap();
+            match self.component(hero, "HOLDING", "item") {
+                Some(Value::Entity(e)) => Some(e),
+                _ => None,
+            }
+        }
+
+        fn off(&self) -> Option<Cell> {
+            let hero = self.w().s.player.unwrap();
+            match self.component(hero, "HOLDING", "off") {
+                Some(Value::Dir(_)) => {
+                    let (_, p) = self.here();
+                    let (_, i) = self.place_of(self.held()?);
+                    Some((i.0 - p.0, i.1 - p.1))
+                }
+                _ => None,
+            }
+        }
+
+        /// Cells with things the player would take by stepping on them.
+        fn things_on(&self, m: usize) -> HashSet<Cell> {
+            let w = self.w();
+            let held = self.held();
+            (0..w.s.entities.len())
+                .filter(|&e| w.s.get(e).alive && Some(e) != held && self.has(e, "PORTABLE"))
+                .filter_map(|e| match w.s.get(e).place {
+                    Place::Map(p) if p.map == m => Some((p.x, p.y)),
+                    _ => None,
+                })
+                .collect()
+        }
+
+        fn step_ok(&self, m: usize, a: Cell, d: Cell) -> bool {
+            let b = (a.0 + d.0, a.1 + d.1);
+            if self.blocked(m, b) {
+                return false;
+            }
+            // no corner cutting (M 3.4: corners false)
+            !(d.0 != 0
+                && d.1 != 0
+                && (self.blocked(m, (a.0 + d.0, a.1)) || self.blocked(m, (a.0, a.1 + d.1))))
+        }
+
+        /// A way on the player's map to a cell that `goal` accepts, without
+        /// stepping on an edge's cell or a thing.
+        fn route(&self, goal: &dyn Fn(Cell) -> bool) -> Option<Vec<Cell>> {
+            let (m, from) = self.here();
+            if goal(from) {
+                return Some(vec![from]);
+            }
+            let mut avoid = self.edges(m);
+            avoid.extend(self.things_on(m));
+            let mut prev = std::collections::HashMap::new();
+            let mut q = VecDeque::from([from]);
+            prev.insert(from, from);
+            let mut end = None;
+            while let Some(a) = q.pop_front() {
+                if goal(a) && a != from {
+                    end = Some(a);
+                    break;
+                }
+                for d in DIRS {
+                    let b = (a.0 + d.0, a.1 + d.1);
+                    if prev.contains_key(&b) || avoid.contains(&b) || !self.step_ok(m, a, d) {
+                        continue;
+                    }
+                    prev.insert(b, a);
+                    q.push_back(b);
+                }
+            }
+            let mut route = vec![end?];
+            while *route.last().unwrap() != from {
+                route.push(prev[route.last().unwrap()]);
+            }
+            route.reverse();
+            Some(route)
+        }
+
+        /// Walks the way `route` finds.
+        fn walk(&mut self, goal: &dyn Fn(Cell) -> bool) {
+            let (m, from) = self.here();
+            let route = self
+                .route(goal)
+                .unwrap_or_else(|| panic!("no way on {} from {from:?}", self.map_name(m)));
+            for w in route.windows(2) {
+                let d = (w[1].0 - w[0].0, w[1].1 - w[0].1);
+                self.press(key(d));
+                assert_eq!(self.here(), (m, w[1]), "a step went astray");
+            }
+        }
+
+        /// Steps out over the room's edge `side`.
+        fn cross(&mut self, side: &str) {
+            let (m, _) = self.here();
+            let d = side_dir(side);
+            let edge: HashSet<Cell> = self
+                .label(m, side)
+                .into_iter()
+                .filter(|&c| !self.blocked(m, c))
+                .collect();
+            let edges = self.edges(m);
+            let things = self.things_on(m);
+            let ok: Vec<Cell> = edge
+                .iter()
+                .map(|c| (c.0 - d.0, c.1 - d.1))
+                .filter(|c| !edges.contains(c) && !self.blocked(m, *c))
+                .filter(|c| !things.contains(&(c.0 + d.0, c.1 + d.1)))
+                .collect();
+            self.walk(&|c| ok.contains(&c));
+            self.press(key(d));
+            assert_ne!(
+                self.here().0,
+                m,
+                "no crossing {side} from {}",
+                self.map_name(m)
+            );
+        }
+
+        /// The neighbour over `side`, as the game's `EDGE_STEP` picks it.
+        fn next(&self, m: usize, side: &str) -> Option<usize> {
+            let vars = &self.w().s.maps[m].vars;
+            let var = |n: &str| {
+                vars.iter()
+                    .find(|(k, _)| k == n)
+                    .and_then(|(_, v)| match v {
+                        Value::Name(n) => Some(n.clone()),
+                        _ => None,
+                    })
+            };
+            let small = if self.option == 1 {
+                var(&format!("{side}1"))
+            } else {
+                None
+            };
+            let to = small.or_else(|| var(side))?;
+            let open = self.label(m, side).iter().any(|&c| !self.blocked(m, c));
+            open.then(|| self.map_id(&to))
+        }
+
+        /// Goes room by room to the map `name`.
+        pub fn go(&mut self, name: &str) {
+            let target = self.map_id(name);
+            let (start, _) = self.here();
+            let mut prev = std::collections::HashMap::new();
+            prev.insert(start, (start, ""));
+            let mut q = VecDeque::from([start]);
+            while let Some(m) = q.pop_front() {
+                for side in ["N", "S", "E", "W"] {
+                    if let Some(n) = self.next(m, side)
+                        && !prev.contains_key(&n)
+                    {
+                        prev.insert(n, (m, side));
+                        q.push_back(n);
+                    }
+                }
+            }
+            assert!(prev.contains_key(&target), "no way to {name}");
+            let mut sides = vec![];
+            let mut m = target;
+            while m != start {
+                let (p, side) = prev[&m];
+                sides.push(side);
+                m = p;
+            }
+            for side in sides.into_iter().rev() {
+                self.cross(side);
+            }
+        }
+
+        /// Takes the thing `kind` by stepping onto it in one of `dirs`,
+        /// so that it is held in that direction.
+        pub fn take(&mut self, kind: &str, dirs: &[Cell]) -> bool {
+            let e = self.thing(kind);
+            let (m, at) = self.place_of(e);
+            let name = self.map_name(m);
+            self.go(&name);
+            let edges = self.edges(m);
+            for &d in dirs {
+                let a = (at.0 - d.0, at.1 - d.1);
+                if self.blocked(m, a) || edges.contains(&a) || !self.step_ok(m, a, d) {
+                    continue;
+                }
+                if self.things_on(m).contains(&a) || self.route(&|c| c == a).is_none() {
+                    continue;
+                }
+                self.walk(&|c| c == a);
+                self.press(key(d));
+                assert_eq!(self.held(), Some(e), "{kind} not taken");
+                return true;
+            }
+            false
+        }
+
+        pub fn drop(&mut self) {
+            self.press("d");
+        }
+
+        pub fn walk_to(&mut self, to: Cell) {
+            self.walk(&|c| c == to);
+        }
+
+        pub fn wait(&mut self, n: usize) {
+            for _ in 0..n {
+                self.press(".");
+            }
+        }
+
+        /// Opens the gate of the castle `castle` with its key: the key held
+        /// north (or north-east, north-west) is stepped into the gate.
+        pub fn open(&mut self, key_kind: &str, castle: &str) {
+            let north = [(0, -1), (1, -1), (-1, -1)];
+            if !self.take(key_kind, &north) {
+                // held some other way: put it down in the castle's yard and
+                // take it again from the south
+                assert!(self.take(key_kind, &DIRS), "{key_kind} out of reach");
+                self.go(castle);
+                let (m, _) = self.here();
+                let off = self.off().unwrap();
+                let free = |b: &Self, c: Cell| !b.blocked(m, c) && !b.edges(m).contains(&c);
+                let spot = (1..39)
+                    .flat_map(|x| (8..11).map(move |y| (x, y)))
+                    .find(|&c| {
+                        let k = (c.0 + off.0, c.1 + off.1);
+                        free(self, c) && free(self, k) && free(self, (k.0, k.1 + 1)) && k.1 < 10
+                    })
+                    .unwrap();
+                self.walk(&|c| c == spot);
+                self.drop();
+                assert!(self.take(key_kind, &north));
+            }
+            self.go(castle);
+            let (m, _) = self.here();
+            let off = self.off().unwrap();
+            let door = self.label(m, "DOOR");
+            let edges = self.edges(m);
+            self.walk(&|c| door.contains(&(c.0 + off.0, c.1 + off.1)) && !edges.contains(&c));
+            self.wait(3);
+            assert!(!self.blocked(m, door[0]), "the gate of {castle} is open");
+            self.drop();
+        }
+
+        pub fn won(&self) -> bool {
+            let quest = self
+                .w()
+                .s
+                .game
+                .components
+                .iter()
+                .find(|c| c.name == "QUEST");
+            quest.and_then(|c| c.get("won")) == Some(&Value::Bool(true))
+        }
+
+        /// Takes the chalice and carries it home.
+        pub fn deliver(&mut self) {
+            assert!(self.take("CHALICE", &DIRS), "the chalice out of reach");
+            self.go("ROOM.GOLD_INSIDE");
+            assert!(self.won(), "the chalice home wins");
+        }
+    }
 }

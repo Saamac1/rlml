@@ -1,0 +1,67 @@
+# Katakombit
+
+> Pimeät holvit läntisen käytävän alla. Lattia `FLOOR.DARK` ja seinä
+> `WALL.DARK` eivät ole valaistuja, joten pelaaja näkee vain lähelle
+> (`sight … dark 3`), ja ruutu unohtuu, kun se jää taakse. Toisessa
+> holvissa on sininen avain.
+
+## Ensimmäinen holvi
+
+map ROOM.CATACOMB.NEAR
+
+```
+##################NNNN##################
+#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#
+#,,#,,,,,,,#,,,,,,,,,,,,,,,,,#,,,,,,,,,#
+#,,,,,,j,,,,,,,,,,##,,,,,,,,,,,,,,#,,,,#
+#,,,,#,,,,,,,,#,,,,,,,,,#,,,,,,,,,,,,,,E
+#,,,,,,,,,#,,,,,,,,,,,,,,,,,,,#,,,,,,,,E
+#,,#,,,,,,,,,,,,,,#,,,,,,,,,,,,,,,,,#,,E
+#,,,,,,,,,,,,,#,,,,,,,,,#,,,,,,,,,,,,,,E
+#,,,,,#,,,,,,,,,,,,,,,,,,,,,,#,,,,,,,,,#
+#,,,,,,,,,,,,#,,,,,,#,,,,,,,,,,,,j,,,,,#
+#,,#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#,,#
+########################################
+```
+
+legend:
+- # WALL.DARK
+- , FLOOR.DARK
+- N FLOOR.DARK as N
+- E FLOOR.DARK as E
+- j FLOOR.DARK as ITEM_SPOT
+
+vars:
+- N ROOM.CORRIDOR.WEST
+- E ROOM.CATACOMB.FAR
+
+## Toinen holvi
+
+map ROOM.CATACOMB.FAR
+
+```
+##################NNNN##################
+#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#
+#,,,,#,,,,,,,,,,#,,,,,,,,,,#,,,,,,,#,,,#
+#,,,,,,,,,#,,,,,,,,,,,,,,,,,,,,,,,,,,,,#
+W,,#,,,,,,,,,,,,,,,,,#,,,,,,,,#,,,,,,,,#
+W,,,,,,,,,,,,,#,,,,,,,,,,,,,,,,,,,k,,,,#
+W,,,,,,,#,,,,,,,,,,,,,,,,#,,,,,,,,,,,,,#
+W,,,,,,,,,,,,,,,,,,#,,,,,,,,,,,,,#,,,,,#
+#,,,#,,,,,,,,,#,,,,,,,,,,,,,,,,,,,,,,,,#
+#,,,,,,,,,,j,,,,,,,,,,,#,,,,,,,j,,,,,#,#
+#,,,,,,,#,,,,,,,,,,,,,,,,,,,#,,,,,,,,,,#
+########################################
+```
+
+legend:
+- # WALL.DARK
+- , FLOOR.DARK
+- N FLOOR.DARK as N
+- W FLOOR.DARK as W
+- k FLOOR.DARK with KEY.BLUE
+- j FLOOR.DARK as ITEM_SPOT
+
+vars:
+- W ROOM.CATACOMB.NEAR
+- N ROOM.BLACK_CASTLE

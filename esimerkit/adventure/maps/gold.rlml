@@ -1,43 +1,47 @@
 # Keltaisen linnan alue
 
-> Linna, sen edustan halli ja käytävä. Vaiheessa 1 käytävän itäreuna
-> kiertää hallin länsireunaan kuten Atarin kiertävät reunat, joten kolme
-> huonetta muodostaa kehän. Vaihe 5 vaihtaa käytävän naapurit muihin
-> alueisiin.
+> Keltainen linna, sen sisähuone, linnan edusta ja kaksi käytävää. Edustan,
+> itäisen ja läntisen käytävän itä- ja länsireunat kiertävät toisiinsa
+> kehäksi. Pienessä maailmassa (vaihtoehto 1) läntistä käytävää ei ole:
+> kartan muuttujat `W1` ja `E1` yhdistävät edustan ja itäisen käytävän
+> suoraan (`logic/world.rlml`). Pisteet `ITEM_SPOT` ovat vaihtoehdon 3
+> satunnaisia esinepaikkoja.
 
 ## Linna
 
 > Linnan portti (`G`) on kiinni. Kun keltainen avain koskee porttiin,
 > portti nousee (`logic/items.rlml`). Portin ruudut ovat nimiöryhmä `N`,
 > joten avoimesta portista astutaan vakiokirjaston reunasiirrolla linnan
-> sisähuoneeseen, ja sisähuoneen eteläreuna palaa portille. Kartan
-> muuttuja `KEY` kertoo, mikä avain portin avaa.
+> sisähuoneeseen. Kartan muuttuja `KEY` kertoo, mikä avain portin avaa.
+> Linnan muurit ovat keltaista seinää `WALL.GOLD`.
 
 map ROOM.GOLD_CASTLE
 
 ```
 ########################################
 #......................................#
-#...........#.#.#......#.#.#...........#
-#...........#####......#####...........#
-#...........#####.#..#.#####...........#
-#...........################...........#
-#...........################...........#
-#...........######GGGG######...........#
-#......................................#
-#..............s...@...k...............#
+#...........%.%.%......%.%.%...........#
+#...........%%%%%......%%%%%...........#
+#...........%%%%%.%..%.%%%%%...........#
+#...........%%%%%%%%%%%%%%%%...........#
+#...........%%%%%%%%%%%%%%%%...........#
+#...........%%%%%%GGGG%%%%%%...........#
+#..i...................................#
+#..............s...@...k...........i...#
 #......................................#
 ##################SSSS##################
 ```
 
 legend:
 - # WALL
+- % WALL.GOLD
 - . FLOOR
 - G GATE as N as DOOR
 - @ FLOOR as START
 - k FLOOR with KEY.GOLD
 - s FLOOR with SWORD
 - S FLOOR as S
+- i FLOOR as ITEM_SPOT
 
 vars:
 - N ROOM.GOLD_INSIDE
@@ -54,10 +58,10 @@ map ROOM.GOLD_INSIDE
 ########################################
 #......................................#
 #......................................#
-#.............############.............#
-#.............#..........#.............#
-#.............#..........#.............#
-#.............####....####.............#
+#.............%%%%%%%%%%%%.............#
+#.............%..........%.............#
+#.............%..........%.............#
+#.............%%%%....%%%%.............#
 #......................................#
 #......................................#
 #......................................#
@@ -67,28 +71,30 @@ map ROOM.GOLD_INSIDE
 
 legend:
 - # WALL
+- % WALL.GOLD
 - . FLOOR
 - S FLOOR as S
 
 vars:
 - S ROOM.GOLD_CASTLE
 
-## Halli
+## Linnan edusta
 
-> Magneetti on hallin kaakkoiskulmassa ja vetää maljaa puoleensa.
+> Magneetti on edustan kaakkoiskulmassa. Ruutu `c` on vaiheiden 2–4
+> testien maljan paikka; pelissä malja on mustassa linnassa.
 
 map ROOM.GOLD_HALL
 
 ```
 ##################NNNN##################
 #......................................#
-#......................................#
+#......i...............................#
 #...................c..................#
 W......................................E
 W......................................E
 W......................................E
 W......................................E
-#......................................#
+#..........................i...........#
 #..................................m...#
 #......................................#
 ########################################
@@ -97,29 +103,32 @@ W......................................E
 legend:
 - # WALL
 - . FLOOR
-- c FLOOR with CHALICE
+- c FLOOR
 - m FLOOR with MAGNET
 - N FLOOR as N
 - E FLOOR as E
 - W FLOOR as W
+- i FLOOR as ITEM_SPOT
 
 vars:
 - N ROOM.GOLD_CASTLE
 - E ROOM.CORRIDOR.EAST
-- W ROOM.CORRIDOR.EAST
+- W ROOM.CORRIDOR.WEST
+- W1 ROOM.CORRIDOR.EAST
 
-## Käytävä
+## Itäinen käytävä
 
-> Lepakko aloittaa käytävän itäpäästä.
+> Lepakko ja keltainen lohikäärme aloittavat täältä. Pohjoisen kuilun
+> kautta pääsee labyrinttiin.
 
 map ROOM.CORRIDOR.EAST
 
 ```
-########################################
-########################################
-########################################
-########################################
-W.......##....................##.......E
+##################NNNN##################
+##################....##################
+##################....##################
+##################....##################
+W...i...##....................##...i...E
 W......................................E
 W...................D...............B..E
 W.......##....................##.......E
@@ -132,11 +141,49 @@ W.......##....................##.......E
 legend:
 - # WALL
 - . FLOOR
+- N FLOOR as N
 - E FLOOR as E
 - W FLOOR as W
 - D FLOOR with DRAGON.YELLOW
 - B FLOOR with BAT
+- i FLOOR as ITEM_SPOT
 
 vars:
+- N ROOM.MAZE.A
 - W ROOM.GOLD_HALL
+- E ROOM.CORRIDOR.WEST
+- E1 ROOM.GOLD_HALL
+
+## Läntinen käytävä
+
+> Etelän kuilu vie katakombeihin. Vain koko maailmassa.
+
+map ROOM.CORRIDOR.WEST
+
+```
+########################################
+########################################
+########################################
+########################################
+W.......##....................##.......E
+W.....i................................E
+W..........................i...........E
+W.......##....................##.......E
+##################....##################
+##################....##################
+##################....##################
+##################SSSS##################
+```
+
+legend:
+- # WALL
+- . FLOOR
+- S FLOOR as S
+- E FLOOR as E
+- W FLOOR as W
+- i FLOOR as ITEM_SPOT
+
+vars:
 - E ROOM.GOLD_HALL
+- W ROOM.CORRIDOR.EAST
+- S ROOM.CATACOMB.NEAR

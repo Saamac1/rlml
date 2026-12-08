@@ -1,0 +1,73 @@
+# Labyrintit
+
+> Kaksi labyrinttiä itäisen käytävän ja sinisen linnan välissä. Ne on
+> generoitu kerran siemenellä ja piirretty tähän, joten ne ovat samat
+> joka pelissä. Käytävät ovat kahden ruudun levyisiä, ja silta tekee
+> seinästä oikotien.
+
+## Alempi labyrintti
+
+> Pienessä maailmassa sininen avain on täällä (`SPOT1`).
+
+map ROOM.MAZE.A
+
+```
+##################NNNN##################
+#i..........#..............#........#..#
+##########..#..##########..#..####..#..#
+#..#.....#.....#.....#.....#..#.....#..#
+#..#..#..#..#..#..#..#..####..#..####..#
+#.....#.....#........#........#..#.....#
+#..################..##########..#..####
+#..#..............#..#........#..#...i.#
+#..#######..####..#..#..####..#..####..#
+#...........#..............#......1....#
+##################....##################
+##################SSSS##################
+```
+
+legend:
+- # WALL
+- . FLOOR
+- N FLOOR as N
+- S FLOOR as S
+- 1 FLOOR as SPOT1
+- i FLOOR as ITEM_SPOT
+
+vars:
+- S ROOM.CORRIDOR.EAST
+- N ROOM.MAZE.B
+
+## Ylempi labyrintti
+
+> Vihreä lohikäärme ja silta.
+
+map ROOM.MAZE.B
+
+```
+##################NNNN##################
+#i....#.......................#........#
+####..#..####..#..#..#######..#######..#
+#..#..#.....#..#.....#.....#..#........#
+#..#..####..#..#######..#..#..#..####..#
+#.....#.....#D....#.....#.....#..#..#..#
+#..#######..####..#..####..#..#..#..#..#
+#..............#..#.....#.....#..#..#..#
+#######..#######..####..#######..#..#..#
+#....h...........................#...i.#
+##################....##################
+##################SSSS##################
+```
+
+legend:
+- # WALL
+- . FLOOR
+- N FLOOR as N
+- S FLOOR as S
+- D FLOOR with DRAGON.GREEN
+- h FLOOR with BRIDGE
+- i FLOOR as ITEM_SPOT
+
+vars:
+- S ROOM.MAZE.A
+- N ROOM.BLUE_CASTLE

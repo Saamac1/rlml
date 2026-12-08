@@ -1,7 +1,9 @@
 # ASCII-tyyli
 
-> Tilet ja esineet. Linnojen värit tulevat linnan seinien omista tileistä
-> vaiheessa 5; keltainen linna on nyt tavallista seinää ja keltainen portti.
+> Tilet ja esineet. Linnojen muurit ovat omia tilejään (`WALL.GOLD`,
+> `WALL.BLUE`, `WALL.BLACK`), ja portit ovat kaikissa linnoissa samat.
+> Katakombien lattia `FLOOR.DARK` ja seinä `WALL.DARK` eivät ole valaistuja. Sillan kansi seinän
+> päällä on tile `BRIDGEWAY`.
 > Nouseva portti näkyy välivaiheina (`GATE.1`, `GATE.2`), ja avoin portti
 > (`GATE.3`) on keltainen lattia.
 
@@ -9,21 +11,39 @@ colors
 - STONE 7a7a8e
 - DARK 1a1a22
 - GOLD f0d040
+- BLUE 4080f0
+- NIGHT 2a2a34
 
 tiles.glyphs ascii
 - default ? fg ff00ff
 - WALL # fg STONE bg DARK
+- WALL.GOLD # fg GOLD bg DARK
+- WALL.BLUE # fg BLUE bg DARK
+- WALL.BLACK # fg NIGHT bg 0a0a0e
 - FLOOR . fg 4a4a5a
+- WALL.DARK # fg 4a4a5a bg DARK
+- FLOOR.DARK . fg 30303a
+- BRIDGEWAY : fg c08040
 - GATE = fg GOLD bg DARK
 - GATE.1 ^ fg GOLD bg DARK
 - GATE.2 ' fg GOLD bg DARK
 - GATE.3 . fg GOLD
 - GLYPH.KEY.GOLD ⚷ fg GOLD
+- GLYPH.KEY.BLUE ⚷ fg BLUE
+- GLYPH.KEY.BLACK ⚷ fg 8080a0
+- GLYPH.BRIDGE H fg c08040
+- GLYPH.BRIDGE.DECK : fg c08040
 - GLYPH.CHALICE Y fg f080f0
 - GLYPH.SWORD † fg d0d0ff
 - GLYPH.DRAGON.YELLOW D fg GOLD
 - GLYPH.DRAGON.YELLOW.GAPE Ð fg ff6040
 - GLYPH.DRAGON.YELLOW.DEAD d fg 8a7a30
+- GLYPH.DRAGON.GREEN D fg 40d060
+- GLYPH.DRAGON.GREEN.GAPE Ð fg ff6040
+- GLYPH.DRAGON.GREEN.DEAD d fg 307040
+- GLYPH.DRAGON.RED D fg f04040
+- GLYPH.DRAGON.RED.GAPE Ð fg ffa040
+- GLYPH.DRAGON.RED.DEAD d fg 803030
 - GLYPH.HERO @ fg ffffff
 - GLYPH.BAT B fg b060ff
 - GLYPH.MAGNET ∩ fg ff6060

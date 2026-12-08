@@ -65,13 +65,13 @@ Alkuperäisessä esine kulkee pelaajan vieressä, ja juuri se lyö lohikäärmet
 - **Avaimet ja portit:** värin mukainen avain portin vieressä vaihtaa portin tilen aikajanalla (`GATE.1..3`). Portti on linnan huoneen nimiö `GATE`.
 - **Lepakko** lentää satunnaisesti kohti esineitä huoneesta toiseen ja vaihtaa kantamansa esineen siihen, johon se törmää. Se voi viedä pelaajan kädestä esineen tai kantaa kuolleen lohikäärmeen.
 - **Magneetti** vetää huoneensa irrallisia esineitä askeleen kohti itseään joka kierros (`on turn`).
-- **Silta** tekee seinästä kuljettavan: pelin oma `CAN_STEP` hyväksyy seinäruudun, jonka päällä on silta. Silta on usean ruudun kokoinen. Moottorin `shape`-komponenttia ei ole kuvattu, joten testi tekee sillan ensin yhden ruudun osista (löydös).
+- **Silta** tekee seinästä kuljettavan. Silta on usean ruudun kokoinen. Moottorin `shape`-komponenttia ei ole kuvattu, joten testi tekee sillan ensin yhden ruudun osista (löydös). Toteutus vaihtaa kannen alla olevan seinän tilen, koska `CAN_STEP` ei riitä (vaihe 5).
 - **Malja** keltaiseen linnaan käynnistää voittokohtauksen ja `final`-valikon `VICTORY`.
 - **Salahuone** (valinnainen): piste-esine avaa seinän, kun huoneessa on tarpeeksi esineitä. Se on hyvä testi entiteetin estolle (`blocks`), joka riippuu tilasta.
 
 ### Pelivaihtoehdot
 
-- Alkuvalikko (`title`) valitsee vaihtoehdon 1–3 ja vaikeuskytkimet (`adjust`), ja valinnat tallentuvat `game`-komponenttiin.
+- Alkuvalikko (`title`) valitsee vaihtoehdon 1–3 ja vaikeuskytkimet (`adjust`), ja valinnat tallentuvat `game`-komponenttiin. Alkuvalikko ei pysty siihen, joten toteutuksessa valinta on aloituskohtaus `GAME_SELECT` (vaihe 5). Vaikeuskytkimet tulevat vaiheessa 7.
 - **1:** pieni maailma, **2:** koko maailma, **3:** esineet satunnaisiin paikkoihin. Vaihtoehdossa 3 `begin` valitsee esineille paikat nimiöryhmästä `ITEM_SPOT` (`pick`), joten sama siemen tuottaa saman pelin.
 
 ### Tiedostot
@@ -192,6 +192,27 @@ Alla on alkuperäinen tehtävälista.
 - **Valmis, kun** testi osoittaa, että lepakko siirtää esineen huoneesta toiseen pelaajan ollessa muualla.
 
 ### 5. Koko maailma
+
+Tehty 8.12.2026 samassa haarassa:
+- **Maailma:** 13 huonetta viidessä karttatiedostossa: keltainen, sininen ja musta linna sisähuoneineen, linnan edusta, itäinen ja läntinen käytävä, kaksi labyrinttiä (`maps/mazes.rlml`, generoitu kerran siemenellä ja piirretty) ja kaksi pimeää katakombia. Linnojen muurit ovat omia tilejään (`WALL.GOLD`, `WALL.BLUE`, `WALL.BLACK`), ja portin logiikka on kaikille sama: kartan muuttuja `KEY` nimeää avaimen. Uudet lohikäärmeet ovat vihreä (nopeus 9, ylempi labyrintti) ja punainen (12, mustan linnan piha).
+- **Pelivaihtoehdot** (`logic/world.rlml`): kohtaus `GAME_SELECT` pelin alussa. Vaihtoehto 1 on pieni maailma (keltainen ja sininen linna, labyrintit ja itäinen käytävä, joka kiertää edustaan kuten vaiheissa 1–4); sininen avain on alemmassa labyrintissä ja malja sinisessä linnassa. Vaihtoehto 2 on koko maailma: sininen avain katakombeissa, musta avain sinisessä linnassa ja malja mustan linnan taskussa, jonne pääsee vain sillalla. Vaihtoehto 3 sijoittaa seitsemän esinettä eri huoneisiin satunnaisesti (`pick`) nimiöryhmän `ITEM_SPOT` ruutuihin. Paikat ovat vain huoneissa, joihin pääsee ilman avainta ja siltaa, joten peli on aina voitettavissa. Lähialue (`WORLD`) on vaihtoehdon huoneet.
+- **Pienen maailman reunat:** kartan muuttujat `W1` ja `E1` ovat vaihtoehdon 1 naapurit, ja peli korvaa vakiokirjaston `EDGE_STEP`-käsittelijän, joka katsoo ne.
+- **Silta** (`logic/bridge.rlml`): kahva `BRIDGE` on esine ja sen itäpuolella neljän ruudun kansi pohjoiseen (`BRIDGE.DECK`, syntyy kahvan `created`-tapahtumasta). Laskettu kansi vaihtaa alla olevan seinän tileksi `BRIDGEWAY` ja nostettu palauttaa alkuperäisen (`tile_original`). Kannettu silta ei avaa seiniä, joten sillä ei kaiveta, eikä se ohita portteja. Pelin tapahtumat `TOOK` ja `LET_GO` nostavat ja laskevat kannen.
+- **Pimeys:** katakombien lattia ja seinät ovat `lit false forget`, joten pelaaja näkee vain säteellä 3.
+- **Testit** (`crates/rlml-core/tests/run_mini.rs`): `adventure_options_place_the_things` tarkistaa vaihtoehtojen sijoitukset ja sen, että sama siemen antaa saman sijoituksen. `adventure_the_bridge_opens_walls_only_where_it_lies` tarkistaa sillan nostamisen ja laskemisen. **Valmis-ehto:** testin oma pelaaja (`adventure_bot`) pelaa jokaisen vaihtoehdon läpi ilman lohikäärmeitä, lepakkoa ja magneettia: se lukee kartan tilet, nimiöt ja muuttujat, hakee reitin huoneesta toiseen ja huoneen sisällä, avaa portit avaimilla, laskee sillan ja vie maljan kotiin (`adventure_option_1_can_be_won`, `…_2_…`, `…_3_…` kolmella siemenellä). Golden-läpipeluu `adventure_world` valitsee koko maailman ja kulkee linnasta katakombeihin; se korvaa vaiheen 4 lepakon läpipeluun, joka ei enää näyttänyt lepakkoa. Vaiheiden 2–4 testit käyttävät näiden vaiheiden maailmaa (`adventure_step4`: pienen maailman kehä ilman valintaa ja malja edustalla).
+- **Suorituskyky** (testin kohta 2): kaikki 13 huonetta aktiivisina 300 kierrosta vie 1,3 ms kierrokselta julkaisukäännöksellä (`rlml bench`), kun kierroksen aika on 100 ms. Noin 30 huoneella lähialuetta ei tarvitse rajata.
+- **Löydökset:**
+  - **Alkuvalikko ei voi asettaa pelin tilaa.** `title`-valikko avautuu ennen pelin luontia, eikä sen valinta voi kirjoittaa `game`-komponenttiin, kuten suunnitelma oletti. Kiertotie: valinta on aloituskohtaus. Ehdotus: alkuvalikon kohta voisi antaa uudelle pelille parametrin (`new_game OPTION`), jonka `begin` saa.
+  - **Vakiokirjaston `STEP` katsoo tilen eston `CAN_STEP`-kyselyn jälkeen,** joten suunnitelman `CAN_STEP`-korvaus ei tee seinästä kuljettavaa. Kiertotie: kansi vaihtaa tilen. Tilenvaihto toimii myös reitinhaulle ja tekoälylle, joten se on ehkä parempikin.
+  - **Naapurin valintaa ei voi korvata erikseen.** Pieni maailma tarvitsi vaihtoehtokohtaiset naapurit, ja koko `EDGE_STEP`-käsittelijä piti kopioida. Ehdotus: vakiokirjaston kysely `EDGE_TO(side)`, joka antaa naapurin, jolloin peli korvaa vain sen.
+  - **Listoja ei voi yhdistää** (`a + b` on luvuille, teksteille ja ruudun ja suunnan summalle, RS 5.3). Maailman lista kirjoitettiin kahdesti.
+  - Moottorin `shape`-komponenttia ei ole kuvattu (testin kohta 5), joten silta on tehty yhden ruudun osista. Osien seuraaminen, kulku huoneesta toiseen ja nosto vaativat kuusi käsittelijää. Kuvattu `shape` säästäisi ne.
+  - Nimen osa ei voi olla luku (`ROOM.CATACOMB.1`, D 2.1), joten holvit ovat `NEAR` ja `FAR`.
+  - Pimeä tile tarvitsee rivin `lit false`, koska `default lit` periytyy (D 7.5), ja myös seinät pitää pimentää: valaistu seinä näyttää naapurinsa koko näkösäteellä. Toimi speksin mukaan, mutta se on helppo unohtaa.
+  - `rlml inspect … map.NIMI` ei löydä karttaa, jonka nimessä on piste (`map.ROOM.MAZE.B` → `no map ROOM`).
+  - Kaikki lähialueen kartat ladataan alussa, joten esineet ovat olemassa, kun valinta sijoittaa ne. Toimi sellaisenaan.
+
+Alla on alkuperäinen tehtävälista.
 
 - Muut linnat, labyrintit, katakombit, silta ja pelivaihtoehdot 1–3.
 - Valinnainen salahuone.

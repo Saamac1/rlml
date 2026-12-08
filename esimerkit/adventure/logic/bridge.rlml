@@ -1,0 +1,83 @@
+# Silta
+
+> Silta tekee seinästä kuljettavan. Moottorin `shape`-komponenttia ei ole
+> kuvattu (M 3.4), joten silta on tehty yhden ruudun osista: kahva
+> `BRIDGE` on esine, jota kannetaan kuten muitakin, ja sen itäpuolella on
+> neljän ruudun kansi pohjoiseen (`BRIDGE.DECK`). Pelaaja kävelee kannen
+> saraketta eikä astu kahvaan, joten hän ei nosta siltaa uudelleen.
+>
+> Vakiokirjaston `STEP` katsoo tilen eston `CAN_STEP`-kyselyn jälkeen,
+> joten pelkkä `CAN_STEP`-korvaus ei riitä. Laskettu kansi vaihtaa siksi
+> alla olevan seinän tileksi `BRIDGEWAY`, ja nostettu kansi palauttaa
+> alkuperäisen tilen (`tile_original`). Kannettu silta ei avaa seiniä,
+> joten sillä ei voi kaivaa. Portti ei ole seinä, joten silta ei ohita
+> sitä.
+
+component SPAN
+- decks list entity
+
+component DECK
+- handle entity
+- k number default 0
+
+```roguescript
+query DECK_SPOT(h: entity, k: number) -> pos:
+    if k == 0:
+        return h.at + east
+    if k == 1:
+        return h.at + northeast
+    if k == 2:
+        return h.at + northeast + north
+    return h.at + northeast + north + north
+
+query DECK_FIT(h: entity, k: number) -> pos:
+    p = DECK_SPOT(h, k)
+    if not (p in tiles()):
+        return h.at
+    return p
+
+query IS_WALL(p: pos) -> bool:
+    t = tile_of(p)
+    return t == WALL or t == WALL.GOLD or t == WALL.BLUE or t == WALL.BLACK or t == WALL.DARK
+
+fn DECK_LAY(d: entity):
+    if d.at != none and IS_WALL(d.at):
+        tile(d.at, BRIDGEWAY)
+
+fn DECK_LIFT(d: entity, p: pos):
+    if tile_of(p) == BRIDGEWAY and (entities(in: p) where it has DECK and it != d).count == 0:
+        tile(p, tile_original(p))
+
+after created(e) as BRIDGE_BUILT when e has SPAN:
+    for k in [0, 1, 2, 3]:
+        d = spawn(BRIDGE.DECK, at: DECK_FIT(e, k))
+        d.DECK.handle = e
+        d.DECK.k = k
+        e.SPAN.decks += d
+        DECK_LAY(d)
+
+after enter(who, p, prev) as BRIDGE_FOLLOWS when who has SPAN:
+    for d in who.SPAN.decks:
+        move(d, to: DECK_FIT(who, d.DECK.k))
+
+after arrive(who, m, p) as BRIDGE_TRAVELS when who has SPAN:
+    for d in who.SPAN.decks:
+        travel(d, to: DECK_FIT(who, d.DECK.k))
+
+after leave(who, p) as DECK_LEAVES when who has DECK:
+    DECK_LIFT(who, p)
+
+after enter(who, p, prev) as DECK_ENTERS when who has DECK and who.DECK.handle has no CARRIED:
+    DECK_LAY(who)
+
+after arrive(who, m, p) as DECK_ARRIVES when who has DECK and who.DECK.handle has no CARRIED:
+    DECK_LAY(who)
+
+after TOOK(who, item) as BRIDGE_LIFTED when item has SPAN:
+    for d in item.SPAN.decks:
+        DECK_LIFT(d, d.at)
+
+after LET_GO(who, item) as BRIDGE_LAID when item has SPAN:
+    for d in item.SPAN.decks:
+        DECK_LAY(d)
+```

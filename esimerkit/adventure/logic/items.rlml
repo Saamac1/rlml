@@ -26,7 +26,8 @@ component QUEST
 > astumalla sen ruutuun, ja se jää askeleen suuntaan pelaajan eteen.
 > Vanha esine jää paikalleen, ja `DROP_HELD` pudottaa esineen. Toisen
 > kantama esine vaihtaa kantajaa: lepakko vie sen pelaajan kädestä, ja
-> pelaaja ottaa sen lepakolta. Tapahtuma `TOOK` kertoo otosta. Jokaisen
+> pelaaja ottaa sen lepakolta. Tapahtumat `TOOK` ja `LET_GO` kertovat
+> otosta ja irrotuksesta. Jokaisen
 > askeleen jälkeen esine siirretään kutsulla `move`, joka ei tarkista
 > estoa, joten esine kulkee seinän läpi kuten alkuperäisessä. Jos ruutu
 > on kartan ulkopuolella, esine on pelaajan ruudussa.
@@ -39,12 +40,15 @@ fn SYNC_HELD(who: entity):
     if not move(item, to: who.at + who.HOLDING.off):
         move(item, to: who.at)
 
+event LET_GO(who: entity, item: entity)
+
 fn RELEASE(who: entity):
     item = who.HOLDING.item
     if item == none:
         return
     remove(item, CARRIED)
     who.HOLDING.item = none
+    emit LET_GO(who, item)
 
 event TOOK(who: entity, item: entity)
 
@@ -78,14 +82,14 @@ command DROP_HELD() cost 0:
 ## Esine huoneesta toiseen
 
 > Vakiokirjaston reunasiirto ei siirrä kädessä olevaa esinettä itsestään
-> (`EDGE_CROSSES`, STD 5). Kun kantaja saapuu uuteen huoneeseen, esine
+> (`EDGE_CROSSES`, STD 5), eikä sillan kantta. Kun kantaja saapuu uuteen huoneeseen, esine
 > siirtyy sen viereen samaan suuntaan kuin ennen, tai kantajan ruutuun,
 > jos se ruutu on kartan ulkopuolella. `travel(…, to:)` vie suoraan
 > toisen kartan ruutuun.
 
 ```roguescript
 override query STD.EDGE_CROSSES(who: entity) -> bool:
-    return who has no CARRIED
+    return who has no CARRIED and who has no DECK
 
 after arrive(who, m, p) as HELD_TRAVELS when who has HOLDING and who.HOLDING.item != none:
     to = p + who.HOLDING.off

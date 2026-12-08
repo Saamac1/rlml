@@ -5,12 +5,14 @@
 > 40 × 12 solun karttansa, ja huoneen reunan aukosta astutaan naapurihuoneen
 > vastaavaan kohtaan. Huoneet, nimet ja tekstit ovat omia.
 
-> Vaiheet 1–4: keltainen linna ja sen sisähuone, linnan edusta ja käytävä,
-> reunat, lähialue ja valo; kädessä pidettävät esineet, avain ja portti
-> sekä malja, joka linnan sisähuoneeseen tuotuna voittaa pelin; keltainen
-> lohikäärme, joka jahtaa ja nielee, miekka, joka tappaa sen, ja `RESET`;
-> lepakko, joka vaihtaa esineitä, ja magneetti, joka vetää niitä. Tahti ei
-> ole vielä moottorissa, joten aloitus pitää kiirettä (`hurry(100ms)`):
+> Vaiheet 1–5: kolme linnaa sisähuoneineen, linnan edusta, kaksi käytävää,
+> kaksi labyrinttiä ja pimeät katakombit; reunat, lähialue ja valo;
+> pelivaihtoehdot 1–3 (`logic/world.rlml`); kädessä pidettävät esineet, avain ja portti
+> sekä malja, joka keltaisen linnan sisähuoneeseen tuotuna voittaa pelin;
+> kolme lohikäärmettä, jotka jahtaavat ja nielevät, miekka, joka tappaa sen, ja `RESET`;
+> lepakko, joka vaihtaa esineitä, magneetti, joka vetää niitä, ja silta,
+> joka tekee seinästä kuljettavan. Tahti ei ole vielä moottorissa, joten
+> valittu peli pitää kiirettä (`hurry(100ms)`):
 > maailma etenee, vaikka pelaaja ei paina mitään.
 
 game ADVENTURE
@@ -22,6 +24,7 @@ game ADVENTURE
 - neighbors WORLD
 - QUEST
 - LAIR
+- SETUP
 
 include lib/std.rlml
 include logic/*
@@ -36,6 +39,12 @@ settings
 
 tiles
 - WALL blocks move sight sound
+- WALL.GOLD blocks move sight sound
+- WALL.BLUE blocks move sight sound
+- WALL.BLACK blocks move sight sound
+- WALL.DARK blocks move sight sound lit false forget
+- FLOOR.DARK blocks none lit false forget
+- BRIDGEWAY blocks none lit
 - GATE blocks move sight sound
 - GATE.3 blocks none
 - default blocks none lit
@@ -49,6 +58,25 @@ entity KEY.GOLD
 - PORTABLE
 - KEY
 - render GLYPH.KEY.GOLD
+
+entity KEY.BLUE
+- PORTABLE
+- KEY
+- render GLYPH.KEY.BLUE
+
+entity KEY.BLACK
+- PORTABLE
+- KEY
+- render GLYPH.KEY.BLACK
+
+entity BRIDGE
+- PORTABLE
+- SPAN
+- render GLYPH.BRIDGE
+
+entity BRIDGE.DECK
+- DECK
+- render GLYPH.BRIDGE.DECK
 
 entity CHALICE
 - PORTABLE
@@ -65,6 +93,22 @@ entity DRAGON.YELLOW
 - BELLY
 - render GLYPH.DRAGON.YELLOW
 - movement speed 8
+- blocks move
+- ai behavior DRAGON.AI
+
+entity DRAGON.GREEN
+- DRAGON look GLYPH.DRAGON.GREEN gape GLYPH.DRAGON.GREEN.GAPE corpse GLYPH.DRAGON.GREEN.DEAD
+- BELLY
+- render GLYPH.DRAGON.GREEN
+- movement speed 9
+- blocks move
+- ai behavior DRAGON.AI
+
+entity DRAGON.RED
+- DRAGON look GLYPH.DRAGON.RED gape GLYPH.DRAGON.RED.GAPE corpse GLYPH.DRAGON.RED.DEAD
+- BELLY
+- render GLYPH.DRAGON.RED
+- movement speed 12
 - blocks move
 - ai behavior DRAGON.AI
 

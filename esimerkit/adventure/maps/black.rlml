@@ -1,0 +1,71 @@
+# Musta linna
+
+> Mustan avaimen linna katakombien takana. Punainen lohikäärme vartioi
+> pihaa. Malja on sisähuoneen suljetussa taskussa, jonka kahden ruudun
+> paksuisen muurin yli pääsee vain sillalla.
+
+## Linna
+
+map ROOM.BLACK_CASTLE
+
+```
+########################################
+#......................................#
+#...........%.%.%......%.%.%...........#
+#...........%%%%%......%%%%%...........#
+#...........%%%%%.%..%.%%%%%...........#
+#...........%%%%%%%%%%%%%%%%...........#
+#...........%%%%%%%%%%%%%%%%...........#
+#...........%%%%%%GGGG%%%%%%...........#
+#..i...................................#
+#......i......................D........#
+#......................................#
+##################SSSS##################
+```
+
+legend:
+- # WALL
+- % WALL.BLACK
+- . FLOOR
+- G GATE as N as DOOR
+- S FLOOR as S
+- D FLOOR with DRAGON.RED
+- i FLOOR as ITEM_SPOT
+
+vars:
+- N ROOM.BLACK_INSIDE
+- S ROOM.CATACOMB.FAR
+- KEY KEY.BLACK
+
+## Sisähuone
+
+> Tasku on rivien 1–3 sarakkeissa 15–24. Silta lasketaan muurin
+> eteläpuolelta: kahva ruutuun (19, 5), jolloin kansi peittää ruudut
+> (20, 2)–(20, 5).
+
+map ROOM.BLACK_INSIDE
+
+```
+########################################
+#............%%..........%%............#
+#............%%.....c....%%............#
+#............%%..........%%............#
+#............%%%%%%%%%%%%%%............#
+#............%%%%%%%%%%%%%%............#
+#......................................#
+#......................................#
+#......................................#
+#......................................#
+#......................................#
+##################SSSS##################
+```
+
+legend:
+- # WALL
+- % WALL.BLACK
+- . FLOOR
+- S FLOOR as S
+- c FLOOR with CHALICE
+
+vars:
+- S ROOM.BLACK_CASTLE

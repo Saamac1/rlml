@@ -8,6 +8,25 @@ ROOM.GOLD_CASTLE.NAME Keltainen linna
 ROOM.GOLD_HALL.NAME Linnan edusta
 ROOM.CORRIDOR.EAST.NAME Itäinen käytävä
 ROOM.GOLD_INSIDE.NAME Keltaisen linnan sali
+ROOM.CORRIDOR.WEST.NAME Läntinen käytävä
+ROOM.MAZE.A.NAME Alempi labyrintti
+ROOM.MAZE.B.NAME Ylempi labyrintti
+ROOM.BLUE_CASTLE.NAME Sininen linna
+ROOM.BLUE_INSIDE.NAME Sinisen linnan sali
+ROOM.CATACOMB.NEAR.NAME Ensimmäinen holvi
+ROOM.CATACOMB.FAR.NAME Toinen holvi
+ROOM.BLACK_CASTLE.NAME Musta linna
+ROOM.BLACK_INSIDE.NAME Mustan linnan sali
+KEY.BLUE.NAME sininen avain
+KEY.BLACK.NAME musta avain
+BRIDGE.NAME silta
+BRIDGE.DECK.NAME sillan kansi
+DRAGON.GREEN.NAME vihreä lohikäärme
+DRAGON.RED.NAME punainen lohikäärme
+GAME_SELECT.TEXT Valitse peli.
+GAME_SELECT.GAME_1 Pieni valtakunta
+GAME_SELECT.GAME_2 Koko valtakunta
+GAME_SELECT.GAME_3 Koko valtakunta, esineet hajallaan
 KEY.GOLD.NAME keltainen avain
 CHALICE.NAME malja
 SWORD.NAME miekka
