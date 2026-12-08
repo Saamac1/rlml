@@ -30,6 +30,36 @@ pub struct PadState {
 }
 
 impl PadState {
+    /// The button or stick side a raw event lets go, if any: call before
+    /// `event`, which updates the state (RLML-tahti step 3).
+    pub fn released(&self, raw: &Raw, deadzone: f32) -> Option<String> {
+        match raw {
+            Raw::Button { name, down: false } => self.held.contains(name).then(|| name.clone()),
+            Raw::Axis { name, value } => {
+                let side = if *value > deadzone {
+                    1
+                } else if *value < -deadzone {
+                    -1
+                } else {
+                    0
+                };
+                let was = self.sides.get(name).copied().unwrap_or(0);
+                if was == 0 || side == was {
+                    return None;
+                }
+                let (stick, axis) = name.rsplit_once('.')?;
+                let dir = match (axis, was) {
+                    ("x", 1) => "right",
+                    ("x", _) => "left",
+                    ("y", 1) => "up",
+                    _ => "down",
+                };
+                Some(format!("{stick}.{dir}"))
+            }
+            _ => None,
+        }
+    }
+
     /// The press a raw event makes, if any; `deadzone` is a share of the
     /// stick's reach.
     pub fn event(&mut self, raw: &Raw, deadzone: f32) -> Option<PadPress> {

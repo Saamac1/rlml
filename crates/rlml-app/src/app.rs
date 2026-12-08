@@ -181,7 +181,12 @@ pub struct App<'m> {
     /// anchors, and the pace it was set for.
     anchor: Option<(Duration, i64, i64)>,
     /// Each seat's buffered command at a pace (M 8); a new press replaces it.
-    buffers: BTreeMap<SeatId, CommandValue>,
+    buffers: BTreeMap<SeatId, Buffered>,
+    /// The keyboard tells when a key is let go (`key_release`): `latch` is
+    /// a hold there. Pads always tell (RLML-tahti step 3).
+    pub key_releases: bool,
+    /// The player's `latch on` (D 3.2): `latch` locks on every device.
+    latch_lock: bool,
     /// When the game's time stopped at a pace: the stop moves the anchor.
     paused_at: Option<Duration>,
     /// When the awaited seat's wait began, for the upper bound at a pace.
@@ -451,6 +456,11 @@ impl<'m> App<'m> {
                 .map(|d| d.full.clone());
             Some(Idle { after, ai, command })
         });
+        // `latch on` locks rather than holds (D 3.2)
+        let latch_lock = settings
+            .get("latch")
+            .and_then(|i| i.word(1))
+            .is_some_and(|w| w == "on");
         // `pace 1.5x` slows the game's pace (D 3.2)
         let pace_scale = settings
             .get("pace")
@@ -503,6 +513,8 @@ impl<'m> App<'m> {
             pace_scale,
             anchor: None,
             buffers: BTreeMap::new(),
+            key_releases: false,
+            latch_lock,
             paused_at: None,
             wait_began: Duration::ZERO,
             last_failed: false,
@@ -2239,10 +2251,18 @@ impl<'m> App<'m> {
             return Ok(());
         }
         let contexts = self.contexts();
+        let pressed = press.clone();
         match self.input.press_on(self.m, &contexts, device, press) {
             Effect::Command(cmd) if self.pace_ms().is_some() && !self.r.w.is_anytime(&cmd.name) => {
                 if let Some(n) = self.seat_of_device(device) {
-                    self.paced_command(n, cmd, now)?;
+                    let latch = if !self.input.keys.latched.contains(&cmd.name) {
+                        Latch::Once
+                    } else if self.reports_release(device) {
+                        Latch::Held(device, pressed)
+                    } else {
+                        Latch::Locked
+                    };
+                    self.paced_command(n, Buffered { cmd, latch }, now)?;
                 }
             }
             Effect::Command(cmd) => self.command(cmd)?,
@@ -2371,6 +2391,12 @@ impl<'m> App<'m> {
             }
         }
         match a {
+            // `stop` empties the seat's buffer: a locked command stops (M 8)
+            "stop" => {
+                if let Some(n) = self.seat_of_device(self.last_device) {
+                    self.buffers.remove(&n);
+                }
+            }
             // `pass` runs the next round when the player has no turn (M 6.1.2)
             "pass" if self.playing && !self.menus.is_open() && !self.players_turn() => {
                 self.last_round = now;
@@ -4140,6 +4166,11 @@ impl<'m> App<'m> {
         (p > 0 && self.playing).then(|| p as f64 * self.pace_scale)
     }
 
+    /// The game goes at a pace now (M 6.1.2).
+    pub fn paced(&self) -> bool {
+        self.pace_ms().is_some()
+    }
+
     /// The seat a device drives, if any (M 8.2).
     fn seat_of_device(&self, device: Device) -> Option<SeatId> {
         self.r
@@ -4207,18 +4238,52 @@ impl<'m> App<'m> {
     /// A seat's command at a pace: before its turn is due it waits in the
     /// seat's buffer, the last press winning; after, it runs at once, and
     /// the lateness moves the schedule (M 6.1.2, M 8).
-    fn paced_command(&mut self, n: SeatId, cmd: CommandValue, now: Duration) -> RtResult<()> {
+    /// A continuous command (`latch`) stays in the buffer: until its key is
+    /// let go on a device that tells, else until another press or `stop`.
+    fn paced_command(&mut self, n: SeatId, b: Buffered, now: Duration) -> RtResult<()> {
+        let cmd = b.cmd.clone();
+        if b.latch == Latch::Once {
+            self.buffers.remove(&n);
+        } else {
+            self.buffers.insert(n, b.clone());
+        }
         if self.players_turn() && self.r.awaiting() == Some(n) {
             let t = self.r.w.s.game.time;
             let due = self.due(t);
             if now >= due {
                 self.shift_pace(now - due);
-                self.buffers.remove(&n);
                 return self.paced_turn(n, Some(cmd), now);
             }
         }
-        self.buffers.insert(n, cmd);
+        self.buffers.insert(n, b);
         Ok(())
+    }
+
+    /// Does `device` tell when a key is let go, so `latch` holds? (M 8)
+    fn reports_release(&self, device: Device) -> bool {
+        !self.latch_lock
+            && match device {
+                Device::Pad(_) => true,
+                Device::Keyboard(_) => self.key_releases,
+            }
+    }
+
+    /// A key let go: a command it holds leaves its buffer (M 8).
+    pub fn key_release(&mut self, b: Binding, _now: Duration) {
+        let code = |b: &Binding| match b {
+            Binding::Key(c, _) => Some(*c),
+            _ => None,
+        };
+        self.buffers.retain(|_, x| {
+            !matches!(&x.latch, Latch::Held(Device::Keyboard(_), Press::Key(k)) if code(k) == code(&b))
+        });
+    }
+
+    /// A pad's button or stick side let go (M 8).
+    pub fn pad_release(&mut self, id: usize, button: &str, _now: Duration) {
+        self.buffers.retain(|_, x| {
+            !matches!(&x.latch, Latch::Held(Device::Pad(p), Press::Pad(pp)) if *p == id && pp.button == button)
+        });
     }
 
     /// Seat `n`'s turn at `at` in the schedule: its command, or the rest
@@ -4302,8 +4367,11 @@ impl<'m> App<'m> {
                 self.wait_began = due;
                 continue;
             }
-            if let Some(cmd) = self.buffers.remove(&n) {
-                self.paced_turn(n, Some(cmd), due)?;
+            if let Some(b) = self.buffers.get(&n).cloned() {
+                if b.latch == Latch::Once {
+                    self.buffers.remove(&n);
+                }
+                self.paced_turn(n, Some(b.cmd), due)?;
                 continue;
             }
             let deadline = self
@@ -4367,4 +4435,21 @@ fn draw_inspector(lines: &[String], top: usize, w: usize, h: usize, bottom: &str
         f.text(0, h - 1, w, bottom, Role::Dim);
     }
     f
+}
+
+/// A seat's buffered command at a pace (M 8) and how long it lasts.
+#[derive(Debug, Clone, PartialEq)]
+struct Buffered {
+    cmd: CommandValue,
+    latch: Latch,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+enum Latch {
+    /// Run once.
+    Once,
+    /// Until another press or `stop`: a device that does not tell releases.
+    Locked,
+    /// Until this press is let go.
+    Held(Device, Press),
 }

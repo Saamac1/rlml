@@ -185,3 +185,45 @@ fn the_loading_checks_the_pace() {
         "{errors:#?} {warnings:#?}"
     );
 }
+
+#[test]
+fn the_loading_checks_latch_stop_repeat_and_asking_bindings() {
+    let keys = "\nkeys GAME\n- STD.MOVE.EAST l latch\n- stop x\n- repeat r\n- LOOK_AT q\n- pass z latch\n\n```roguescript\ncommand LOOK_AT(d: dir ask) cost 0:\n    return true\n```\n";
+    let (_, errors, warnings) = check("- keys GAME\n- pace 100ms\n- rest STD.WAIT", keys);
+    assert!(
+        errors
+            .iter()
+            .any(|e| e.contains("`latch` makes a command continuous, and `pass` is no command")),
+        "{errors:#?}"
+    );
+    assert_eq!(errors.len(), 1, "{errors:#?}");
+    for says in [
+        "`repeat` is not in use at a pace",
+        "`LOOK_AT` asks for a parameter",
+    ] {
+        assert!(
+            warnings.iter().any(|w| w.contains(says)),
+            "{says}: {warnings:#?}"
+        );
+    }
+    // without a pace `latch` and `stop` do nothing
+    let keys = "\nkeys GAME\n- STD.MOVE.EAST l latch\n- stop x\n";
+    let mut f = files("- keys GAME", keys);
+    let g = f.game.get_mut("game.rlml").unwrap();
+    *g = g
+        .replace("    pace(50ms)\n", "")
+        .replace("    pace(none)\n", "");
+    let (_, r) = rlml_core::check_game(&f, "game.rlml");
+    let errors: Vec<String> = r.errors().map(|d| d.to_string()).collect();
+    let warnings: Vec<String> = r.warnings().map(|d| d.to_string()).collect();
+    assert!(errors.is_empty(), "{errors:#?}");
+    for says in [
+        "`latch` on `STD.MOVE.EAST` in a game without a pace",
+        "`stop` in a game without a pace",
+    ] {
+        assert!(
+            warnings.iter().any(|w| w.contains(says)),
+            "{says}: {warnings:#?}"
+        );
+    }
+}

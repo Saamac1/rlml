@@ -89,7 +89,11 @@ struct Body<'a> {
     keyed: Option<Pos>,
 }
 
-/// Checks every RogueScript body; returns the tiles the logic names.
+/// Among the names `check` returns: the logic calls `pace` (M 6.1.2).
+pub const CALLS_PACE: &str = "<pace()>";
+
+/// Checks every RogueScript body; returns the tiles the logic names, and
+/// `CALLS_PACE` when it calls `pace`.
 pub fn check(m: &Model, r: &mut Report) -> BTreeSet<String> {
     let texts = text_keys(m);
     let mut tiles = BTreeSet::new();
@@ -1642,6 +1646,9 @@ impl Body<'_> {
         }
         if w == "external" && self.ctx != Ctx::Generator {
             self.error(pos, "`external` is allowed only in a generator (M 9.3)");
+        }
+        if w == "pace" {
+            self.tiles.insert(CALLS_PACE.to_string());
         }
         // the hurry and the pace run the game's `rest` command (M 6.1.2)
         if (w == "hurry" || w == "pace")

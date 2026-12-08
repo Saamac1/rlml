@@ -3517,3 +3517,108 @@ fn at_a_pace_an_in_between_moment_shows_at_its_place_in_the_schedule() {
     // ten turns of the player, and the rats' moves between them
     assert!(changes > 10, "{changes} changes");
 }
+
+/// `paced` with east and west bound `latch` and `x` as `stop`
+/// (RLML-tahti step 3).
+fn latched(settings: &str) -> MemFiles {
+    let mut f = paced(settings);
+    let ui = f.game.get_mut("ui/main.rlml").unwrap();
+    *ui = ui.replacen(
+        "- MOVE.WEST h left\n- MOVE.EAST l right\n",
+        "- MOVE.WEST h left latch\n- MOVE.EAST l right latch\n- stop x\n",
+        1,
+    );
+    f
+}
+
+#[test]
+fn a_locked_latch_goes_on_until_another_press_or_stop() {
+    let m = model(&latched(""));
+    let mut app = App::new(&m, 7, (60, 30)).unwrap();
+    let x = player_x(&app);
+    app.key(key("l"), ms(10)).unwrap();
+    ticks(&mut app, 20, 200);
+    assert_eq!(player_x(&app), x + 2, "two turns east, one press");
+    // another direction takes over
+    app.key(key("h"), ms(205)).unwrap();
+    ticks(&mut app, 210, 300);
+    assert_eq!(player_x(&app), x + 1);
+    // `stop` ends it, and the rest runs
+    app.key(key("x"), ms(305)).unwrap();
+    let time = app.r.w.s.game.time;
+    ticks(&mut app, 310, 500);
+    assert_eq!(player_x(&app), x + 1);
+    assert_eq!(app.r.w.s.game.time, time + 240);
+    replays_the_same(&m, &app);
+}
+
+#[test]
+fn a_latched_step_into_a_wall_goes_on_when_the_way_opens() {
+    let m = model(&latched(""));
+    let mut app = App::new(&m, 7, (60, 30)).unwrap();
+    let x = player_x(&app);
+    app.key(key("l"), ms(10)).unwrap();
+    ticks(&mut app, 20, 500);
+    // two steps east, then the wall: the steps fail, the time goes on
+    assert_eq!(player_x(&app), x + 2);
+    // the wall goes, and the latched step goes on
+    let p = app.r.w.s.at(app.r.w.s.player.unwrap()).unwrap();
+    app.r.w.s.maps[p.map].set_tile(0, p.x + 1, p.y, Some("FLOOR".into()));
+    ticks(&mut app, 510, 600);
+    assert_eq!(player_x(&app), x + 3);
+}
+
+#[test]
+fn a_held_latch_goes_on_until_its_key_is_let_go() {
+    let m = model(&latched(""));
+    let mut app = App::new(&m, 7, (60, 30)).unwrap();
+    app.key_releases = true;
+    let x = player_x(&app);
+    app.key(key("l"), ms(10)).unwrap();
+    ticks(&mut app, 20, 100);
+    assert_eq!(player_x(&app), x + 1);
+    app.key_release(key("l"), ms(150));
+    ticks(&mut app, 160, 400);
+    assert_eq!(player_x(&app), x + 1, "let go");
+    // `latch on` locks even where releases are told
+    let m = model(&latched("- latch on\n"));
+    let mut app = App::new(&m, 7, (60, 30)).unwrap();
+    app.key_releases = true;
+    app.key(key("l"), ms(10)).unwrap();
+    ticks(&mut app, 20, 100);
+    app.key_release(key("l"), ms(150));
+    ticks(&mut app, 160, 200);
+    assert_eq!(player_x(&app), x + 2, "locked");
+}
+
+#[test]
+fn a_stick_lets_its_side_go_in_the_deadzone() {
+    use rlml_app::pad::{PadState, Raw};
+    let mut pad = PadState::default();
+    let axis = |v: f32| Raw::Axis {
+        name: "left.x".into(),
+        value: v,
+    };
+    assert_eq!(pad.released(&axis(0.9), 0.5), None);
+    assert_eq!(pad.event(&axis(0.9), 0.5).unwrap().button, "left.right");
+    assert_eq!(pad.released(&axis(0.7), 0.5), None, "still right");
+    pad.event(&axis(0.7), 0.5);
+    assert_eq!(pad.released(&axis(0.1), 0.5).as_deref(), Some("left.right"));
+    pad.event(&axis(0.1), 0.5);
+    pad.event(&axis(0.9), 0.5);
+    // turning to the other side lets the first go
+    assert_eq!(
+        pad.released(&axis(-0.9), 0.5).as_deref(),
+        Some("left.right")
+    );
+    let button = Raw::Button {
+        name: "south".into(),
+        down: true,
+    };
+    pad.event(&button, 0.5);
+    let up = Raw::Button {
+        name: "south".into(),
+        down: false,
+    };
+    assert_eq!(pad.released(&up, 0.5).as_deref(), Some("south"));
+}

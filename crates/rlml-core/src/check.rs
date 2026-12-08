@@ -50,6 +50,7 @@ pub const ENGINE_ACTIONS: &[&str] = &[
     "first",
     "last",
     "hold",
+    "stop",
 ];
 
 /// Engine events (M 9.1, M 9.6).
@@ -106,7 +107,8 @@ struct Drawn {
 }
 
 pub fn check(m: &Model, main: &str, r: &mut Report) {
-    let logic_tiles = crate::rs::check::check(m, r);
+    let mut logic_tiles = crate::rs::check::check(m, r);
+    let calls_pace = logic_tiles.remove(crate::rs::check::CALLS_PACE);
     let mut c = Checker {
         m,
         r,
@@ -127,7 +129,7 @@ pub fn check(m: &Model, main: &str, r: &mut Report) {
     c.layouts();
     c.logs();
     c.texts();
-    c.keys();
+    c.keys(calls_pace);
     c.menus();
     c.code();
     c.std_shadowing();
@@ -1506,8 +1508,10 @@ impl Checker<'_> {
         }
     }
 
-    fn keys(&mut self) {
+    fn keys(&mut self, calls_pace: bool) {
         let game = self.m.named_game();
+        // a paced game: a `pace` field or a `pace()` call (M 6.1.2)
+        let paced = calls_pace || game.is_some_and(|g| g.items.iter().any(|i| i.key() == "pace"));
         let upper = game
             .and_then(|g| g.items.iter().find(|i| i.key() == "seats"))
             .and_then(|i| i.word(1))
@@ -1577,7 +1581,34 @@ impl Checker<'_> {
                             .push(item.err("a key row names the action and then its keys"));
                     }
                     let action = row.span(0, n.min(row.tokens.len())).to_string();
-                    for k in &row.tokens[n.min(row.tokens.len())..] {
+                    // `latch` after the keys makes a command continuous (D 11.3)
+                    let latch =
+                        row.tokens.len() > n && row.tokens.last().is_some_and(|t| t.is("latch"));
+                    let end = if latch {
+                        row.tokens.len() - 1
+                    } else {
+                        row.tokens.len()
+                    };
+                    if latch {
+                        if names::is_vocabulary(row.key()) || n != 1 {
+                            self.r.push(item.err(format!("`latch` makes a command continuous, and `{action}` is no command (D 11.3)")));
+                        } else if !paced {
+                            self.r.push(item.warn(format!("`latch` on `{action}` in a game without a pace: it has no effect (D 11.3)")));
+                        }
+                    }
+                    if paced && row.key() == "repeat" {
+                        self.r
+                            .push(item.warn("`repeat` is not in use at a pace (M 8)"));
+                    }
+                    if !paced && row.key() == "stop" {
+                        self.r.push(
+                            item.warn("`stop` in a game without a pace: it has no effect (D 11.3)"),
+                        );
+                    }
+                    if paced && n == 1 && !names::is_vocabulary(row.key()) && self.asks(&row) {
+                        self.r.push(item.warn(format!("`{action}` asks for a parameter, which stops the time at a pace; bind it with its arguments (M 8)")));
+                    }
+                    for k in &row.tokens[n.min(end)..end] {
                         if let Some(line) = seen.insert(k.text.clone(), item.line) {
                             // also across keyboard parts: whose press would it be?
                             self.r.push(item.err(format!("key `{}` is bound twice in context `{name}` (also line {line}), in one keyboard part or in two (D 11.3)", k.text)));
@@ -1602,6 +1633,33 @@ impl Checker<'_> {
                 }
             }
         }
+    }
+
+    /// Does the row's command ask a parameter from the player (`from`,
+    /// `aim`, `ask`, M 8)? An alias gives its arguments.
+    fn asks(&self, row: &RawItem) -> bool {
+        let Ok(d) = self
+            .m
+            .resolve_kind(row.namespace.as_deref(), row.key(), &[Kind::Command])
+        else {
+            return false;
+        };
+        let crate::model::Source::Decl(decl) = &d.source else {
+            return false;
+        };
+        let crate::rs::ast::ItemKind::Command { params, .. } = &decl.item.kind else {
+            return false;
+        };
+        params.iter().any(|p| {
+            matches!(
+                p.source,
+                Some(
+                    crate::rs::ast::Source::From(_)
+                        | crate::rs::ast::Source::Aim { .. }
+                        | crate::rs::ast::Source::Ask(_)
+                )
+            )
+        })
     }
 
     /// Checks the action at the start of a key or menu row; returns how many

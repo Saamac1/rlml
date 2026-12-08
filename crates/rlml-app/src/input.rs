@@ -8,7 +8,7 @@
 //! contexts have default bindings, and the game's row for the same action
 //! in the same context replaces the default.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use rlml_core::model::{Kind, Model};
 use rlml_core::names;
@@ -253,6 +253,8 @@ pub struct Keys {
     pub base: Option<String>,
     /// Key names that could not be read.
     pub warnings: Vec<String>,
+    /// Commands bound with `latch`: continuous at a pace (D 11.3).
+    pub latched: BTreeSet<String>,
 }
 
 impl Keys {
@@ -356,11 +358,22 @@ impl Keys {
                             Err(_) => continue,
                         },
                     };
+                    // `latch` after the keys (D 11.3)
+                    let latch =
+                        row.tokens.len() > n && row.tokens.last().is_some_and(|t| t.is("latch"));
+                    let end = if latch {
+                        row.tokens.len() - 1
+                    } else {
+                        row.tokens.len()
+                    };
+                    if latch && let Action::Command(c) = &action {
+                        keys.latched.insert(c.clone());
+                    }
                     let ctx = keys.contexts.get_mut(&name).unwrap();
                     if b.kind == "pad" {
                         // the game's row for an action replaces the default's buttons
                         ctx.pad.retain(|(_, a)| *a != action);
-                        for k in row.tokens.iter().skip(n) {
+                        for k in &row.tokens[n.min(end)..end] {
                             match PadPress::parse(&k.text) {
                                 Ok(p) => {
                                     ctx.pad.retain(|(x, _)| *x != p);
@@ -380,7 +393,7 @@ impl Keys {
                         ctx.parts.entry(part).or_default()
                     };
                     rows.retain(|(_, a)| *a != action);
-                    for k in row.tokens.iter().skip(n) {
+                    for k in &row.tokens[n.min(end)..end] {
                         match parse_binding(&k.text) {
                             Ok(b) => {
                                 rows.retain(|(x, _)| *x != b);

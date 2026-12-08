@@ -17,6 +17,8 @@ use crate::pad::{PadState, Raw};
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
     Key(Binding),
+    /// A key let go, from a front end that tells (`App::key_releases`).
+    KeyRelease(Binding),
     /// A mouse button or wheel at a cell.
     Press {
         binding: Binding,
@@ -69,6 +71,7 @@ impl Feed {
             }
             match ev {
                 Event::Key(b) => app.key(b, now)?,
+                Event::KeyRelease(b) => app.key_release(b, now),
                 Event::Press { binding, x, y } => app.mouse_press(binding, x, y, now)?,
                 Event::Release => app.mouse_release(),
                 Event::Move { .. } => {}
@@ -83,6 +86,10 @@ impl Feed {
                 }
                 Event::Pad(id, raw) => {
                     let deadzone = app.input.keys.deadzone(&app.contexts());
+                    let pad = self.pads.entry(id).or_default();
+                    if let Some(b) = pad.released(&raw, deadzone) {
+                        app.pad_release(id, &b, now);
+                    }
                     if let Some(p) = self.pads.entry(id).or_default().event(&raw, deadzone) {
                         app.pad(id, p, now)?;
                     }
