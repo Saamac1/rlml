@@ -5,10 +5,11 @@
 > 40 × 12 solun karttansa, ja huoneen reunan aukosta astutaan naapurihuoneen
 > vastaavaan kohtaan. Huoneet, nimet ja tekstit ovat omia.
 
-> Vaiheet 1–3: keltainen linna ja sen sisähuone, linnan edusta ja käytävä,
+> Vaiheet 1–4: keltainen linna ja sen sisähuone, linnan edusta ja käytävä,
 > reunat, lähialue ja valo; kädessä pidettävät esineet, avain ja portti
 > sekä malja, joka linnan sisähuoneeseen tuotuna voittaa pelin; keltainen
-> lohikäärme, joka jahtaa ja nielee, miekka, joka tappaa sen, ja `RESET`. Tahti ei
+> lohikäärme, joka jahtaa ja nielee, miekka, joka tappaa sen, ja `RESET`;
+> lepakko, joka vaihtaa esineitä, ja magneetti, joka vetää niitä. Tahti ei
 > ole vielä moottorissa, joten aloitus pitää kiirettä (`hurry(100ms)`):
 > maailma etenee, vaikka pelaaja ei paina mitään.
 
@@ -66,3 +67,15 @@ entity DRAGON.YELLOW
 - movement speed 8
 - blocks move
 - ai behavior DRAGON.AI
+
+entity BAT
+- WINGS
+- HOLDING
+- render GLYPH.BAT
+- movement speed 15
+- ai behavior BAT.AI
+
+entity MAGNET
+- PORTABLE
+- PULL
+- render GLYPH.MAGNET

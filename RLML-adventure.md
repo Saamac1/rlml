@@ -172,6 +172,22 @@ Alla on alkuperäinen tehtävälista.
 
 ### 4. Lepakko ja magneetti
 
+Tehty 8.12.2026 samassa haarassa:
+- **Lepakko** (`logic/bat.rlml`): nopeus 15, ei estä liikettä. Se kantaa samalla `HOLDING`-mekaniikalla kuin pelaaja, joten vaihto (uusi esine, vanha jää), kulku reunan yli ja esineen seuraaminen tulivat valmiina. Tekoäly `BAT.AI` hakee huoneen lähimmän esineen (`BAT.SEEK`), ja vaihdon jälkeen se lentää `BAT_REST` toimintoa kohti satunnaista reunaa, josta pääsee naapuriin (`BAT.ROAM`). Suljettu portti ei kelpaa, koska reittiä ei ole. Lepakko aloittaa käytävän itäpäästä.
+- **Kantajan vaihto:** toisen kantama esine vaihtaa kantajaa (`TAKE` vapauttaa edellisen kantajan), joten lepakko vie esineen pelaajan kädestä ja pelaaja ottaa sen lepakolta. Pelin tapahtuma `TOOK` kertoo otosta, ja lepakon lepo alkaa siitä. Kysely `CAN_TAKE` päättää, mitä kukin voi ottaa: kuollut lohikäärme on esine vain lepakolle.
+- **Kuollut lohikäärme** ei estä liikettä (`remove(d, blocks)`), joten lepakko voi lentää sen ruutuun ja kantaa sitä. `RESET` palauttaa eston ja irrottaa herätetyn lohikäärmeen lepakolta.
+- **Magneetti** (komponentti `PULL`, `on turn`) vetää huoneensa irrallisia esineitä askeleen kohti itseään joka kierros, kunnes ne ovat sen vieressä. Seinä pysäyttää vedon. Magneetti on hallin kaakkoiskulmassa, ja se on itse esine, jonka voi kantaa ja jonka lepakko voi viedä.
+- **Testit:** `adventure_the_magnet_pulls_the_chalice`, `adventure_the_bat_carries_things_where_the_player_is_not` (pelaaja odottaa linnassa, ja lepakko vie esineen kahden muun huoneen välillä), `adventure_the_bat_carries_a_dead_dragon` (testin oma komento kutsuu lepakon surmapaikalle) ja golden-läpipeluu `adventure_bat`, jossa lepakko tuo magneetin linnaan odottavan pelaajan luo. Vaiheiden 2 ja 3 testit kulkevat kiinteää polkua, joten ne käyttävät maailmaa ilman lepakkoa ja magneettia.
+- **Löydökset:**
+  - **Korjattu:** `arrive`-käsittelijän `travel` jäi seuraavan toiminnon loppuun, vaikka M 6.1.7 sanoo siirtojen käsittelijöiden kuuluvan samaan toimintoon. Lepakko (nopeus 15) ehti astua uudessa huoneessa ennen kuin sen kantama esine oli perillä, ja `move` esineelle vanhalla kartalla oli ajon virhe. Toiminnon loppu tekee nyt siirtoja, kunnes jono on tyhjä (M 6.7). Samasta syystä maljan voitto tulee nyt samalla askeleella, jolla pelaaja tuo sen sisään, eikä kierrosta myöhemmin.
+  - **Korjattu:** estoa ei voinut poistaa eikä lisätä ajossa, koska kysely `blocks(p, what)` peitti samannimisen komponentin: `remove(d, blocks)` oli tarkistimen virhe. Nyt `add`- ja `remove`-kutsun komponenttiargumentissa moottorin komponentin nimi on komponentti (M 9.5, RS 3.1), ja `add(d, blocks(move))` kirjoitetaan kuten datan rivi.
+  - Entiteetti ja komponentti eivät voi jakaa nimeä (kuten miekka vaiheessa 3), joten lepakon ja magneetin komponentit ovat `WINGS` ja `PULL`.
+  - `travel` reunan yli toimii lepakolle sellaisenaan (testin kohta 3): vakiokirjaston `EDGE_STEP` siirtää kenet tahansa.
+  - Huoneen reunojen luettelemiseen ei ole kyselyä, joten `BAT.EDGE` käy läpi nimiöt `N`, `S`, `E` ja `W` kiinteinä haaroina.
+  - Golden-apuri toistaa lokin ja tallentaa jokaisessa leikkauskohdassa, joten pelkkiä odotuksia sisältävä pitkä läpipeluu on hidas (130 odotusta vei 105 s debug-käännöksellä). Läpipeluu on 72 odotusta.
+
+Alla on alkuperäinen tehtävälista.
+
 - Lepakko lentää ja vaihtaa esineitä myös huoneissa, joissa pelaaja ei ole.
 - **Valmis, kun** testi osoittaa, että lepakko siirtää esineen huoneesta toiseen pelaajan ollessa muualla.
 

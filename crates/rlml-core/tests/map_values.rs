@@ -118,6 +118,9 @@ keys GAME
 - TO_B b
 - ALIGNED a
 - FETCH f
+- BRING w
+- ROCK_OFF o
+- ROCK_ON i
 
 component MARKED
 
@@ -134,6 +137,8 @@ component OUT
 - mark entity default none
 - hops number default 0
 - seen_at bool default true
+- bring bool default false
+- free bool default false
 
 ```roguescript
 on begin():
@@ -178,6 +183,24 @@ command HIDE() cost 100:
 command HOP() cost 0 anytime:
     game.OUT.hops += 1
     game.OUT.seen_at = actor.at != none
+
+command BRING() cost 100:
+    game.OUT.bring = true
+    travel(actor, ROOM_C, at: W, align: E)
+
+after arrive(who, m, p) as BROUGHT when who == player and game.OUT.bring:
+    game.OUT.bring = false
+    travel(game.OUT.mark, to: p + east)
+
+command ROCK_OFF() cost 0:
+    rock = (entities() where it.kind == ROCK).first
+    remove(rock, blocks)
+    game.OUT.free = not blocks(rock.at, move, tiles: false)
+
+command ROCK_ON() cost 0:
+    rock = (entities() where it.kind == ROCK).first
+    add(rock, blocks(move))
+    game.OUT.free = not blocks(rock.at, move, tiles: false)
 ```
 "#;
 
@@ -373,4 +396,51 @@ fn an_anytime_command_is_free_and_asks_nothing() {
             "{want}: {errors:#?}"
         );
     }
+}
+
+/// A travel called by an `arrive` handler is done at the same action's
+/// end: the mark is beside the player before anyone acts again (M 6.7).
+#[test]
+fn a_travel_from_an_arrive_handler_is_done_in_the_same_action() {
+    let m = model();
+    let mut s = Session::start(&m, 7).unwrap();
+    press(&mut s, "w");
+    assert_eq!(at(&s).0, "ROOM_C");
+    let (_, x, y) = at(&s);
+    let mark =
+        s.r.w
+            .s
+            .entities
+            .iter()
+            .position(|e| e.kind == "MARK")
+            .unwrap();
+    assert_eq!(place(&s, mark), cell("ROOM_C", x + 1, y));
+}
+
+/// `remove(e, blocks)` and `add(e, blocks(move))` name the engine
+/// component, though the query `blocks(p, what)` has its name (M 9.5).
+#[test]
+fn blocks_is_removed_and_added_as_a_component() {
+    let m = model();
+    let mut s = Session::start(&m, 7).unwrap();
+    press(&mut s, "c o");
+    assert_eq!(out(&s, "free"), Value::Bool(true));
+    press(&mut s, "i");
+    assert_eq!(out(&s, "free"), Value::Bool(false));
+    // a value that is not written as in data is an error
+    let mut f = MemFiles::default();
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    read_tree(&repo, &repo.join("lib"), &mut f.engine);
+    f.game.insert(
+        "game.rlml".into(),
+        GAME.replace("add(rock, blocks(move))", "add(rock, blocks(1))"),
+    );
+    let (_, r) = rlml_core::check_game(&f, "game.rlml");
+    let errors: Vec<String> = r.errors().map(|d| d.to_string()).collect();
+    assert!(
+        errors
+            .iter()
+            .any(|e| e.contains("`blocks(…)` takes what it blocks")),
+        "{errors:#?}"
+    );
 }

@@ -1375,32 +1375,19 @@ impl Body<'_> {
                 let w = w.clone();
                 if ENGINE_COMPONENTS.contains(&w.as_str()) && engine_function(&w).is_none() {
                     // `ai(behavior: FOLLOWER)` is a component value (M 3.4)
-                    let tys: Vec<Ty> = args
-                        .iter()
-                        .map(|a| {
-                            if self.is_label_arg(&w, a, args) {
-                                Ty::Unknown
-                            } else {
-                                self.expr(&a.value)
-                            }
-                        })
-                        .collect();
-                    let fields = crate::fields::engine_component(&w).unwrap_or_default();
-                    let ps: Vec<(String, Ty, bool)> = fields
-                        .iter()
-                        .map(|fd| {
-                            (
-                                fd.name.clone(),
-                                sigs::engine_component_field(&w, &fd.name).unwrap_or(Ty::Unknown),
-                                true,
-                            )
-                        })
-                        .collect();
-                    self.check_args(f.pos, &format!("`{w}`"), &ps, false, args, &tys);
-                    return Ty::Component(Some(w));
+                    return self.engine_component_value(f.pos, &w, args);
                 }
                 let mut tys = Vec::new();
-                for a in args {
+                for (i, a) in args.iter().enumerate() {
+                    // `remove(e, blocks)`, `add(e, blocks(move))`: the
+                    // component, though an engine function has its name (M 9.5)
+                    if ["add", "remove"].contains(&w.as_str())
+                        && (a.name.as_deref() == Some("k") || (i == 1 && a.name.is_none()))
+                        && let Some(t) = self.component_arg(a)
+                    {
+                        tys.push((a.name.clone(), t));
+                        continue;
+                    }
                     // a label the call makes must not be a general name (D 2.1, D 8.5)
                     if ["tile", "tag", "name_area"].contains(&w.as_str())
                         && self.is_label_arg(&w, a, args)
@@ -1507,6 +1494,64 @@ impl Body<'_> {
                 _ => Ty::Unknown,
             },
             _ => Ty::Unknown,
+        }
+    }
+
+    /// An engine component's value: `ai(behavior: FOLLOWER)`, and
+    /// `blocks(move, sight)`, whose values are written as in data (M 3.4).
+    fn engine_component_value(&mut self, pos: Pos, w: &str, args: &[Arg]) -> Ty {
+        if w == "blocks" {
+            for a in args {
+                if a.name.is_some()
+                    || !matches!(a.value.kind, ExprKind::Name { .. } | ExprKind::Word(_))
+                {
+                    self.error(
+                        a.value.pos,
+                        "`blocks(…)` takes what it blocks as written: `move`, `sight` or a movement mode (M 3.4)",
+                    );
+                }
+            }
+            return Ty::Component(Some(w.to_string()));
+        }
+        let tys: Vec<Ty> = args
+            .iter()
+            .map(|a| {
+                if self.is_label_arg(w, a, args) {
+                    Ty::Unknown
+                } else {
+                    self.expr(&a.value)
+                }
+            })
+            .collect();
+        let fields = crate::fields::engine_component(w).unwrap_or_default();
+        let ps: Vec<(String, Ty, bool)> = fields
+            .iter()
+            .map(|fd| {
+                (
+                    fd.name.clone(),
+                    sigs::engine_component_field(w, &fd.name).unwrap_or(Ty::Unknown),
+                    true,
+                )
+            })
+            .collect();
+        self.check_args(pos, &format!("`{w}`"), &ps, false, args, &tys);
+        Ty::Component(Some(w.to_string()))
+    }
+
+    /// `add`'s and `remove`'s component argument: an engine component's
+    /// name or value, also where an engine function has the same name
+    /// (`blocks`, `label`, `light`; M 9.5).
+    fn component_arg(&mut self, a: &Arg) -> Option<Ty> {
+        match &a.value.kind {
+            ExprKind::Word(w) if ENGINE_COMPONENTS.contains(&w.as_str()) => Some(Ty::Name),
+            ExprKind::Call(f, args) => match &f.kind {
+                ExprKind::Word(w) if ENGINE_COMPONENTS.contains(&w.as_str()) => {
+                    let w = w.clone();
+                    Some(self.engine_component_value(f.pos, &w, args))
+                }
+                _ => None,
+            },
+            _ => None,
         }
     }
 

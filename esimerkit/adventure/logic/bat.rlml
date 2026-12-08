@@ -1,0 +1,98 @@
+# Lepakko ja magneetti
+
+> Lepakko lentää huoneesta toiseen ja vaihtaa kantamansa esineen siihen,
+> johon se törmää. Se kantaa esineitä samalla `HOLDING`-mekaniikalla kuin
+> pelaaja (`logic/items.rlml`), joten vaihto, pelaajan kädestä vienti ja
+> esineen kulku reunan yli tulevat sieltä. Lepakko ei estä liikettä, ja
+> kuollut lohikäärme on sille esine siinä missä muutkin. Koko maailma on
+> aktiivinen (`neighbors WORLD`), joten lepakko elää myös huoneissa, joissa
+> pelaaja ei ole.
+
+component WINGS
+- rest number default 0
+- goal pos
+- has_goal bool default false
+
+constants
+- BAT_REST 30
+
+## Tekoäly
+
+> Vaihdon jälkeen lepakko lentää `BAT_REST` toimintoa kohti satunnaista
+> reunaa, josta pääsee naapurihuoneeseen. Sen jälkeen se hakee huoneen
+> lähimmän esineen, tai jos huoneessa ei ole mitään, lentää taas reunalle.
+
+```roguescript
+query BAT_WANTS(bat: entity, e: entity) -> bool:
+    if e == bat or e == bat.HOLDING.item or e.at == none:
+        return false
+    return CAN_TAKE(bat, e)
+
+ai BAT.AI:
+    if self.WINGS.rest <= 0:
+        prey = nearest(entities() where BAT_WANTS(self, it), self)
+        if prey != none:
+            return BAT.SEEK(prey)
+    return BAT.ROAM()
+
+command BAT.SEEK(prey: entity) cost 120:
+    if path(actor, prey, for: actor).count == 0:
+        return BAT.ROAM()
+    actor.WINGS.has_goal = false
+    return STD.APPROACH(prey)
+
+query BAT.EDGE(i: number) -> area:
+    if i == 0 and map.N != 0:
+        return label(N)
+    if i == 1 and map.S != 0:
+        return label(S)
+    if i == 2 and map.E != 0:
+        return label(E)
+    if i == 3 and map.W != 0:
+        return label(W)
+    return none
+
+fn BAT.PICK_GOAL(bat: entity):
+    for i in [0, 1, 2, 3].shuffled():
+        edge = BAT.EDGE(i)
+        if edge != none and path(bat, edge, for: bat).count > 0:
+            bat.WINGS.goal = edge.choose()
+            bat.WINGS.has_goal = true
+            return
+
+command BAT.ROAM() cost 120:
+    if actor.WINGS.rest > 0:
+        actor.WINGS.rest -= 1
+    if actor.WINGS.has_goal and (actor.at == actor.WINGS.goal or path(actor, actor.WINGS.goal, for: actor).count == 0):
+        actor.WINGS.has_goal = false
+    if not actor.WINGS.has_goal:
+        BAT.PICK_GOAL(actor)
+    if not actor.WINGS.has_goal:
+        return STD.WANDER()
+    return STD.APPROACH(actor.WINGS.goal)
+
+after TOOK(who, item) as BAT_FED when who has WINGS:
+    who.WINGS.rest = BAT_REST
+    who.WINGS.has_goal = false
+
+after arrive(who, m, p) as BAT_ARRIVES when who has WINGS:
+    who.WINGS.has_goal = false
+```
+
+## Magneetti
+
+> Magneetti vetää huoneensa irrallisia esineitä askeleen kohti itseään
+> joka kierros, kunnes ne ovat sen vieressä. Kädessä oleva esine ei ole
+> irrallinen, mutta magneetti vetää myös kannettuna. Esine ei mene seinän
+> läpi, joten se ei jää kiven sisään.
+
+```roguescript
+component PULL():
+    on turn():
+        if self.at == none:
+            return
+        for e in entities(in: near(self, 40)) where it has PORTABLE and it != self and it has no CARRIED and distance(it, self) > 1:
+            to = e.at + dir_to(e.at, self.at)
+            if not blocks(to, move):
+                move(e, to: to)
+```

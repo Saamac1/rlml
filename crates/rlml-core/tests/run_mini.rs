@@ -1920,10 +1920,22 @@ fn adventure() -> MemFiles {
     f
 }
 
-/// The Adventure without its dragons: the rooms' tests walk the corridor,
-/// where the yellow dragon would hunt them.
-fn adventure_calm() -> MemFiles {
+/// The Adventure of steps 2 and 3, without the bat and the magnet (step
+/// 4): their tests follow one mechanic along a fixed path, which the bat's
+/// and the magnet's moving of things would change.
+fn adventure_step3() -> MemFiles {
     let mut f = adventure();
+    let map = f.game.get_mut("maps/gold.rlml").unwrap();
+    *map = map
+        .replace("- B FLOOR with BAT\n", "- B FLOOR\n")
+        .replace("- m FLOOR with MAGNET\n", "- m FLOOR\n");
+    f
+}
+
+/// The Adventure without its dragons, bat and magnet: the rooms' tests
+/// walk the corridor, where the yellow dragon would hunt them.
+fn adventure_calm() -> MemFiles {
+    let mut f = adventure_step3();
     let map = f.game.get_mut("maps/gold.rlml").unwrap();
     *map = map.replace("- D FLOOR with DRAGON.YELLOW\n", "- D FLOOR\n");
     f
@@ -1999,7 +2011,7 @@ fn thing_at(w: &World, kind: &str) -> (String, i32, i32) {
 #[test]
 fn adventure_the_chalice_comes_home() {
     use rlml_core::rt::play::Session;
-    let f = adventure();
+    let f = adventure_step3();
     let m = model(&f);
     let mut s = Session::start(&m, 7).unwrap();
     let at = |room: &str, x: i32, y: i32| (room.to_string(), x, y);
@@ -2040,7 +2052,7 @@ fn adventure_the_chalice_comes_home() {
 /// The Adventure test's winning playthrough.
 #[test]
 fn golden_adventure_chalice() {
-    golden_of(adventure(), "adventure_chalice", ADVENTURE_CHALICE);
+    golden_of(adventure_step3(), "adventure_chalice", ADVENTURE_CHALICE);
 }
 
 /// The Adventure test's playthrough: out of the castle, west through the
@@ -2101,7 +2113,7 @@ fn dragon_field(w: &World, field: &str) -> Value {
 #[test]
 fn adventure_a_dragon_hunts_over_the_edge_and_swallows() {
     use rlml_core::rt::play::Session;
-    let f = adventure();
+    let f = adventure_step3();
     let m = model(&f);
     let mut s = Session::start(&m, 7).unwrap();
     let keys = adventure_eaten_keys();
@@ -2143,7 +2155,7 @@ fn adventure_a_dragon_hunts_over_the_edge_and_swallows() {
 #[test]
 fn adventure_the_sword_slays_a_dragon_and_reset_wakes_it() {
     use rlml_core::rt::play::Session;
-    let f = adventure();
+    let f = adventure_step3();
     let m = model(&f);
     let mut s = Session::start(&m, 7).unwrap();
     let keys = adventure_slay_keys();
@@ -2172,12 +2184,136 @@ fn adventure_the_sword_slays_a_dragon_and_reset_wakes_it() {
 
 #[test]
 fn golden_adventure_eaten() {
-    golden_of(adventure(), "adventure_eaten", &adventure_eaten_keys());
+    golden_of(
+        adventure_step3(),
+        "adventure_eaten",
+        &adventure_eaten_keys(),
+    );
 }
 
 #[test]
 fn golden_adventure_slay() {
-    golden_of(adventure(), "adventure_slay", &adventure_slay_keys());
+    golden_of(adventure_step3(), "adventure_slay", &adventure_slay_keys());
+}
+
+/// Step 4: the magnet pulls the loose chalice across the hall, a cell a
+/// round, until it lies beside it; the player waits in the castle.
+#[test]
+fn adventure_the_magnet_pulls_the_chalice() {
+    use rlml_core::rt::play::Session;
+    let m = model(&adventure());
+    let mut s = Session::start(&m, 7).unwrap();
+    let (_, x0, y0) = thing_at(&s.r.w, "CHALICE");
+    let (_, mx, my) = thing_at(&s.r.w, "MAGNET");
+    let gap = |x: i32, y: i32| (x - mx).abs().max((y - my).abs());
+    s.press(".").unwrap();
+    let (room, x1, y1) = thing_at(&s.r.w, "CHALICE");
+    assert_eq!(room, "ROOM.GOLD_HALL");
+    assert!(gap(x1, y1) < gap(x0, y0), "a step toward the magnet");
+    for _ in 0..19 {
+        s.press(".").unwrap();
+    }
+    let (_, x, y) = thing_at(&s.r.w, "CHALICE");
+    assert_eq!(gap(x, y), 1, "beside the magnet, not on it");
+    assert_eq!(room_of(&s.r.w).0, "ROOM.GOLD_CASTLE");
+}
+
+/// The rooms of every thing but the player, by kind.
+fn rooms(w: &World) -> Vec<(String, String)> {
+    (0..w.s.entities.len())
+        .filter(|&e| w.s.get(e).alive && Some(e) != w.s.player)
+        .filter_map(|e| match w.s.get(e).place {
+            Place::Map(p) => Some((w.s.get(e).kind.clone(), w.s.maps[p.map].name.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Step 4's goal: the bat moves a thing from one room into another while
+/// the player waits in the castle, elsewhere.
+#[test]
+fn adventure_the_bat_carries_things_where_the_player_is_not() {
+    use rlml_core::rt::play::Session;
+    let m = model(&adventure());
+    let mut s = Session::start(&m, 7).unwrap();
+    let mut seen = Vec::new();
+    for _ in 0..200 {
+        let before = rooms(&s.r.w);
+        s.press(".").unwrap();
+        let after = rooms(&s.r.w);
+        let hero = room_of(&s.r.w).0;
+        for ((kind, from), (_, to)) in before.iter().zip(&after) {
+            if from != to && kind != "BAT" && *from != hero && *to != hero {
+                assert_eq!(after.iter().find(|t| t.0 == "BAT").unwrap().1, *to);
+                seen.push((kind.clone(), from.clone(), to.clone()));
+            }
+        }
+    }
+    assert_eq!(room_of(&s.r.w).0, "ROOM.GOLD_CASTLE");
+    assert!(
+        !seen.is_empty(),
+        "the bat carried nothing between other rooms"
+    );
+}
+
+#[test]
+fn golden_adventure_bat() {
+    golden_of(adventure(), "adventure_bat", &". ".repeat(72));
+}
+
+/// Step 4: a slain dragon does not block, and the bat carries it; `r`
+/// wakes it out of the bat's claws. The bat comes by a test command.
+#[test]
+fn adventure_the_bat_carries_a_dead_dragon() {
+    use rlml_core::rt::play::Session;
+    let mut f = adventure_step3();
+    let ui = f.game.get_mut("ui/main.rlml").unwrap();
+    *ui = ui.replace("- RESET r\n", "- RESET r\n- CALL_BAT B\n");
+    f.game.insert(
+        "logic/test_bat.rlml".into(),
+        "```roguescript\ncommand CALL_BAT() cost 0:\n    spawn(BAT, at: actor.at + west + west + west)\n```\n".into(),
+    );
+    let m = model(&f);
+    let mut s = Session::start(&m, 7).unwrap();
+    let keys = adventure_slay_keys();
+    let keys: Vec<&str> = keys.split_whitespace().collect();
+    for k in &keys[..keys.len() - 4] {
+        s.press(k).unwrap();
+    }
+    assert_eq!(dragon_field(&s.r.w, "dead"), Value::Bool(true));
+    let d = thing(&s.r.w, "DRAGON.YELLOW");
+    assert!(!s.r.w.s.get(d).components.iter().any(|c| c.name == "blocks"));
+    // the sword dropped, the bat called: it takes the sword or the dragon
+    // first and the other one after its rest
+    s.press("d").unwrap();
+    s.press("B").unwrap();
+    let carried_by_bat = |w: &World| {
+        let bat = thing(w, "BAT");
+        w.s.get(d)
+            .components
+            .iter()
+            .find(|c| c.name == "CARRIED")
+            .and_then(|c| c.get("by"))
+            .is_some_and(|v| *v == Value::Entity(bat))
+    };
+    let mut held = false;
+    for _ in 0..150 {
+        s.press(".").unwrap();
+        if carried_by_bat(&s.r.w) {
+            held = true;
+            break;
+        }
+    }
+    assert!(held, "the bat never took the dead dragon");
+    let before = thing_at(&s.r.w, "DRAGON.YELLOW");
+    for _ in 0..5 {
+        s.press(".").unwrap();
+    }
+    assert_ne!(thing_at(&s.r.w, "DRAGON.YELLOW"), before, "carried along");
+    s.press("r").unwrap();
+    assert_eq!(dragon_field(&s.r.w, "dead"), Value::Bool(false));
+    assert!(!carried_by_bat(&s.r.w));
+    assert!(s.r.w.s.get(d).components.iter().any(|c| c.name == "blocks"));
 }
 
 #[test]

@@ -24,7 +24,9 @@ component QUEST
 
 > `HOLDING` muistaa esineen ja sen suunnan pelaajasta. Esine otetaan
 > astumalla sen ruutuun, ja se jää askeleen suuntaan pelaajan eteen.
-> Vanha esine jää paikalleen, ja `DROP_HELD` pudottaa esineen. Jokaisen
+> Vanha esine jää paikalleen, ja `DROP_HELD` pudottaa esineen. Toisen
+> kantama esine vaihtaa kantajaa: lepakko vie sen pelaajan kädestä, ja
+> pelaaja ottaa sen lepakolta. Tapahtuma `TOOK` kertoo otosta. Jokaisen
 > askeleen jälkeen esine siirretään kutsulla `move`, joka ei tarkista
 > estoa, joten esine kulkee seinän läpi kuten alkuperäisessä. Jos ruutu
 > on kartan ulkopuolella, esine on pelaajan ruudussa.
@@ -44,16 +46,24 @@ fn RELEASE(who: entity):
     remove(item, CARRIED)
     who.HOLDING.item = none
 
+event TOOK(who: entity, item: entity)
+
+query CAN_TAKE(who: entity, e: entity) -> bool:
+    return e has PORTABLE or (who has WINGS and e has DRAGON and e.DRAGON.dead)
+
 fn TAKE(who: entity, item: entity, d: dir):
     RELEASE(who)
+    if item has CARRIED:
+        RELEASE(item.CARRIED.by)
     add(item, CARRIED(by: who))
     who.HOLDING.item = item
     who.HOLDING.off = d
     SYNC_HELD(who)
+    emit TOOK(who, item)
 
 after enter(who, p, prev) as TAKE_OR_CARRY when who has HOLDING and prev != none:
     d = dir_to(prev, p)
-    found = (entities(in: p) where it has PORTABLE and it != who.HOLDING.item).first
+    found = (entities(in: p) where it != who and it != who.HOLDING.item and CAN_TAKE(who, it)).first
     if found != none:
         TAKE(who, found, d)
     else:

@@ -12,6 +12,8 @@ KEY.GOLD.NAME keltainen avain
 CHALICE.NAME malja
 SWORD.NAME miekka
 DRAGON.YELLOW.NAME keltainen lohikäärme
+BAT.NAME lepakko
+MAGNET.NAME magneetti
 MESSAGE.DRAGON.ATE Sinut nielaisi {DRAGON}!
 MESSAGE.DRAGON.SLAIN Surmasit: {DRAGON}.
 EATEN.TEXT Lohikäärmeen vatsassa on pimeää. Tarina päättyy tähän, ellei aloita alusta.

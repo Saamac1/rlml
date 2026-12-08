@@ -109,6 +109,9 @@ scene EATEN():
 
 ## Miekka
 
+> Kuollut lohikäärme ei estä liikettä, joten lepakko voi kantaa sitä.
+> Herätys palauttaa eston ja irrottaa sen lepakolta.
+
 ```roguescript
 fn SLAY(d: entity):
     if d.DRAGON.dead:
@@ -119,6 +122,7 @@ fn SLAY(d: entity):
     d.DRAGON.has_trail = false
     d.render.tile = d.DRAGON.corpse
     remove(d, ai)
+    remove(d, blocks)
     log(MESSAGE.DRAGON.SLAIN, DRAGON: d)
 
 after enter(who, p, prev) as SWORD_STRIKES when who has BLADE:
@@ -139,9 +143,12 @@ after enter(who, p, prev) as DRAGON_MEETS_SWORD when who has DRAGON:
 
 ```roguescript
 fn REVIVE(d: entity):
+    if d has CARRIED:
+        RELEASE(d.CARRIED.by)
     d.DRAGON.dead = false
     d.render.tile = d.DRAGON.look
     add(d, ai(behavior: DRAGON.AI))
+    add(d, blocks(move))
 
 command RESET() cost 0 anytime:
     hero = player

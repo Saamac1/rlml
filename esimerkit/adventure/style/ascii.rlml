@@ -25,6 +25,8 @@ tiles.glyphs ascii
 - GLYPH.DRAGON.YELLOW.GAPE Ð fg ff6040
 - GLYPH.DRAGON.YELLOW.DEAD d fg 8a7a30
 - GLYPH.HERO @ fg ffffff
+- GLYPH.BAT B fg b060ff
+- GLYPH.MAGNET ∩ fg ff6060
 
 layers
 - GROUND map

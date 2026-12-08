@@ -291,6 +291,7 @@ Sama nimi on myös kahdessa lajissa: `at` (funktio, nimetty parametri ja `game`-
 **`add(e, KOMP(…))`** lisää komponentin. Moottori luo sen samoin kuin syntymässä (luku [3.2](03-pelin-tila.md#32-ilmentymän-syntyminen), askeleet 2–5): argumentit ovat ylikirjoitukset, puuttuvat kentät saavat oletusarvon, nopat heitetään ja kokoelmat täytetään.
 
 - Jos samanniminen komponentti on jo olemassa, uusi korvaa sen. Tila uusiutuu siis alusta (`add(self, POISONED(turns: 5))`).
+- **Moottorin komponentti, jolla on funktion nimi.** `add`- ja `remove`-kutsun komponenttiargumentissa moottorin komponentin nimi tarkoittaa komponenttia, vaikka samanniminen moottorin funktio on olemassa (`blocks`, `label`, `light`, `sound`, `name`): `remove(d, blocks)` ja `add(d, blocks(move))`. Muualla nimi on funktio. `blocks(…)` luettelee estettävät asiat kuten datan rivi `- blocks move sight` (luku [3.4](03-pelin-tila.md#34-moottorin-komponentit)): `move`, `sight` tai liikkumistapa, kirjoitettuna sellaisenaan.
 - `ai` laittaa ilmentymän herätysjonoon, jos se on kartalla (luku [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin)). Tapahtumaa ei lähetetä.
 - Komponentin lisäys tai poisto kokoelman jäsenelle voi muuttaa pinoja (luku [3.3](03-pelin-tila.md#33-kokoelmat)).
 

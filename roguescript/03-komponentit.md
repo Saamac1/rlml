@@ -21,7 +21,7 @@ component REGENERATES(rate: number = 1):
 - **Nimet käsittelijässä.** Komponentin omat kentät näkyvät paljaina niminä (`value`, `rate`). `self` on entiteetti, jolla komponentti on.
 - **Subjekti jää pois.** Komponentin käsittelijä saa tapahtumat, joiden subjekti on `self` (kokoelman jäsenellä kantaja `holder`, luku [3.4](#34-kokoelman-jäsenet-ja-tilat)), joten subjektia ei kirjoiteta parametriksi. Sääntö on sama moottorin ja pelin tapahtumille: `before HIT(attacker, amount)` saa tapahtuman `HIT(target, attacker, amount, cause)` parametrit subjektin jälkeen, ja `on enter(p, prev)` tapahtuman `enter(who, p, prev)` parametrit. Yleinen käsittelijä kirjoittaa subjektin aina (luku [4](04-tapahtumat-ja-kasittelijat.md)).
 - Entiteetin määrittely pysyy datassa ennallaan (`- ARMOR 2`). Entiteetillä ei ole muuta tyyppiä kuin komponenttinsa.
-- **Lisäys ja poisto ajossa.** `add(e, ARMOR(value: 2))` lisää komponentin, ja `remove(e, ARMOR)` poistaa sen (moottoridokumentti, luku [9.5](../moottori/09-moottorin-funktiot-ja-tapahtumat.md#95-ilmentymän-elinkaari-ja-komponentit)). Kumpikaan ei lähetä tapahtumaa.
+- **Lisäys ja poisto ajossa.** `add(e, ARMOR(value: 2))` lisää komponentin, ja `remove(e, ARMOR)` poistaa sen (moottoridokumentti, luku [9.5](../moottori/09-moottorin-funktiot-ja-tapahtumat.md#95-ilmentymän-elinkaari-ja-komponentit)). Kumpikaan ei lähetä tapahtumaa. Moottorin komponentin nimi tarkoittaa niissä komponenttia, vaikka samanniminen moottorin funktio on olemassa: `remove(d, blocks)` ja `add(d, blocks(move))`.
 
 ## 3.2 Datassa ja skriptissä
 

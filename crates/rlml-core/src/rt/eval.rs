@@ -1525,7 +1525,15 @@ impl World<'_> {
                     return Ok(Value::Component(self.component_value(w, vals)));
                 }
                 let mut vals = Vec::new();
-                for a in args {
+                for (i, a) in args.iter().enumerate() {
+                    // `remove(e, blocks)`, `add(e, blocks(move))` (M 9.5)
+                    if ["add", "remove"].contains(&w.as_str())
+                        && (a.name.as_deref() == Some("k") || (i == 1 && a.name.is_none()))
+                        && let Some(v) = self.component_arg(a, env)?
+                    {
+                        vals.push((a.name.clone(), v));
+                        continue;
+                    }
                     vals.push((a.name.clone(), self.engine_arg(w, a, env)?));
                 }
                 self.engine(w, vals, env, e.pos)
@@ -1538,6 +1546,48 @@ impl World<'_> {
                 self.engine(w, vals, env, e.pos)
             }
             _ => Err(self.rt_err(env, e.pos, format!("`{f}` cannot be called"))),
+        }
+    }
+
+    /// `add`'s and `remove`'s component argument: an engine component's
+    /// name or value, also where an engine function has the same name
+    /// (`blocks`, `label`, `light`; M 9.5). `blocks(move, sight)` lists
+    /// what it blocks as in data (M 3.4).
+    fn component_arg(&mut self, a: &Arg, env: &mut Env) -> RtResult<Option<Value>> {
+        let is_component = |w: &str| crate::fields::engine_component(w).is_some();
+        match &a.value.kind {
+            ExprKind::Word(w) if is_component(w) => Ok(Some(Value::Name(w.clone()))),
+            ExprKind::Call(f, args) => match &f.kind {
+                ExprKind::Word(w) if w == "blocks" => {
+                    let values = args
+                        .iter()
+                        .filter_map(|a| match &a.value.kind {
+                            ExprKind::Name { name, .. } => Some(Value::Name(name.clone())),
+                            ExprKind::Word(n) => Some(Value::Name(n.clone())),
+                            _ => None,
+                        })
+                        .collect();
+                    Ok(Some(Value::Component(ComponentValue {
+                        name: w.clone(),
+                        fields: vec![("values".into(), Value::List(values))],
+                    })))
+                }
+                ExprKind::Word(w) if is_component(w) => {
+                    let mut vals = Vec::new();
+                    for a in args {
+                        let v = match (&a.value.kind, a.name.as_deref()) {
+                            (ExprKind::Name { name, .. }, Some("mode" | "name")) => {
+                                Value::Name(name.clone())
+                            }
+                            _ => self.eval(&a.value, env)?,
+                        };
+                        vals.push((a.name.clone(), v));
+                    }
+                    Ok(Some(Value::Component(self.component_value(w, vals))))
+                }
+                _ => Ok(None),
+            },
+            _ => Ok(None),
         }
     }
 
@@ -3830,9 +3880,32 @@ impl World<'_> {
     /// Does the action's end work: travels in call order (M 6.1.7, M 6.7).
     pub fn end_action(&mut self) -> RtResult<()> {
         let env = Env::new(BodyKind::Handler, "<action end>", None, "<engine>");
-        let travels = std::mem::take(&mut self.travels);
         // `transient` maps made again in this action: once each (M 6.7)
         let mut recreated: Vec<MapId> = Vec::new();
+        // a travel called by an `arrive` or `depart` handler is done in the
+        // same action's end, after the ones before it (M 6.7)
+        let mut rounds = 0;
+        while !self.travels.is_empty() {
+            rounds += 1;
+            if rounds > 100 {
+                return Err(
+                    "travels go on calling more travels at the action's end (M 6.7)".to_string(),
+                );
+            }
+            let travels = std::mem::take(&mut self.travels);
+            self.do_travels(travels, &env, &mut recreated)?;
+        }
+        Ok(())
+    }
+
+    /// One batch of the action end's travels, in call order (M 6.7).
+    fn do_travels(
+        &mut self,
+        travels: Vec<Travel>,
+        env: &Env,
+        recreated: &mut Vec<MapId>,
+    ) -> RtResult<()> {
+        let env = env.clone();
         for t in travels {
             let Some(id) = self.s.map_id(&t.map) else {
                 continue;

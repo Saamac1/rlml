@@ -495,7 +495,7 @@ turn 29  time 3480  HP 10/10
 ##################....##################
 
 > k  STD.MOVE.NORTH
-turn 30  time 3600  HP 10/10
+turn 29  time 3480  HP 10/10
 [ROOM.GOLD_INSIDE]
 ######                          ########
 #......                         .......#
