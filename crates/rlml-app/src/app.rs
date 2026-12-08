@@ -12,7 +12,7 @@
 //!   menu the game starts there; `quit` returns to it, or without one to
 //!   the engine's menu of a new game and leaving.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::time::Duration;
 
 use rlml_core::model::Model;
@@ -175,6 +175,23 @@ pub struct App<'m> {
     /// The player's `hurry` setting (D 3.2): the game's hurry times this,
     /// or `None` for `hurry off`.
     hurry_scale: Option<f64>,
+    /// The player's `pace` setting (D 3.2): the game's pace times this.
+    pace_scale: f64,
+    /// The pace's schedule (M 6.1.2): the wall clock and the game's time it
+    /// anchors, and the pace it was set for.
+    anchor: Option<(Duration, i64, i64)>,
+    /// Each seat's buffered command at a pace (M 8); a new press replaces it.
+    buffers: BTreeMap<SeatId, CommandValue>,
+    /// When the game's time stopped at a pace: the stop moves the anchor.
+    paused_at: Option<Duration>,
+    /// When the awaited seat's wait began, for the upper bound at a pace.
+    wait_began: Duration,
+    /// The last command of the player failed and took no time (M 6.1.5).
+    last_failed: bool,
+    /// At a pace, the moments with a visible change and their frames, each
+    /// shown at its place in the schedule (M 7.2), and the one shown now.
+    paced_frames: VecDeque<(i64, Frame)>,
+    shown_paced: Option<Frame>,
     /// The page is hidden (a browser's tab): the clock stands as in a menu.
     pub hidden: bool,
     frame: Duration,
@@ -408,6 +425,9 @@ const SCENE_PACE: Duration = Duration::from_millis(33);
 /// The least time between two travel steps, so a travel shows even
 /// without `presentation frame` (M 8.1).
 const STEP_PACE: Duration = Duration::from_millis(80);
+/// The ticks' most time apart at a pace: well under any pace (RLML-tahti
+/// step 4).
+const PACE_TICK: Duration = Duration::from_millis(5);
 
 /// The turn marker flashes on for this long when a turn starts, then
 /// blinks with this period, half on and half off.
@@ -431,6 +451,14 @@ impl<'m> App<'m> {
                 .map(|d| d.full.clone());
             Some(Idle { after, ai, command })
         });
+        // `pace 1.5x` slows the game's pace (D 3.2)
+        let pace_scale = settings
+            .get("pace")
+            .and_then(|i| i.word(1))
+            .and_then(|w| w.strip_suffix('x'))
+            .and_then(|n| n.parse::<f64>().ok())
+            .filter(|f| *f > 0.0)
+            .unwrap_or(1.0);
         // `hurry 1.5x` scales the game's hurry, `hurry off` ends it (D 3.2)
         let hurry_scale = match settings.get("hurry").and_then(|i| i.word(1)) {
             Some("off") => None,
@@ -472,6 +500,14 @@ impl<'m> App<'m> {
             round: setting("round").as_deref().and_then(time),
             idle,
             hurry_scale,
+            pace_scale,
+            anchor: None,
+            buffers: BTreeMap::new(),
+            paused_at: None,
+            wait_began: Duration::ZERO,
+            last_failed: false,
+            paced_frames: VecDeque::new(),
+            shown_paced: None,
             hidden: false,
             frame,
             last_round: Duration::ZERO,
@@ -738,6 +774,11 @@ impl<'m> App<'m> {
         self.menus.clear();
         self.frames.clear();
         self.last_frame = None;
+        self.anchor = None;
+        self.buffers.clear();
+        self.paused_at = None;
+        self.paced_frames.clear();
+        self.shown_paced = None;
         self.status = Status::NoPlayer { rounds: 0 };
         self.playing = true;
         self.assign_devices();
@@ -999,6 +1040,10 @@ impl<'m> App<'m> {
                     termplate_core::frame::Role::Normal,
                 );
             }
+            return f;
+        }
+        // at a pace an in-between moment shows until the next is due (M 7.2)
+        if let Some(f) = self.paced_frame() {
             return f;
         }
         self.view.marked = self.turn_marker();
@@ -1814,10 +1859,17 @@ impl<'m> App<'m> {
 
     fn advance(&mut self, rounds: i64) -> RtResult<()> {
         self.sync_debug();
-        let keep = !self.frame.is_zero();
+        // at a pace the frames keep their moments for the schedule (M 7.2)
+        let paced = self.pace_ms().is_some();
+        let keep = !self.frame.is_zero() || paced;
         let (w, h) = self.size;
         let lang = self.lang.clone();
-        let (view, frames, last) = (&mut self.view, &mut self.frames, &mut self.last_frame);
+        let (view, frames, last, timed) = (
+            &mut self.view,
+            &mut self.frames,
+            &mut self.last_frame,
+            &mut self.paced_frames,
+        );
         self.status = self.r.run_with(rounds, &mut |world| {
             if !keep {
                 return;
@@ -1826,7 +1878,11 @@ impl<'m> App<'m> {
             // only a moment where something visible changed is a frame
             if last.as_ref() != Some(&f) {
                 *last = Some(f.clone());
-                frames.push(f);
+                if paced {
+                    timed.push_back((world.s.game.time, f));
+                } else {
+                    frames.push(f);
+                }
             }
         })?;
         self.write_saves();
@@ -1838,6 +1894,7 @@ impl<'m> App<'m> {
         if wait != self.idle_wait {
             self.idle_wait = wait;
             self.last_key = self.clock;
+            self.wait_began = self.clock;
         }
         self.sync_scene()
     }
@@ -2163,6 +2220,8 @@ impl<'m> App<'m> {
             } else if self.players_turn()
                 && let Some(n) = self.r.awaiting()
                 && !self.drives(device, n)
+                // at a pace every seat's press goes to its buffer (M 8.2)
+                && self.pace_ms().is_none()
             {
                 return Ok(());
             }
@@ -2181,6 +2240,11 @@ impl<'m> App<'m> {
         }
         let contexts = self.contexts();
         match self.input.press_on(self.m, &contexts, device, press) {
+            Effect::Command(cmd) if self.pace_ms().is_some() && !self.r.w.is_anytime(&cmd.name) => {
+                if let Some(n) = self.seat_of_device(device) {
+                    self.paced_command(n, cmd, now)?;
+                }
+            }
             Effect::Command(cmd) => self.command(cmd)?,
             Effect::Engine(a) => self.engine(&a, now)?,
             Effect::Open {
@@ -2572,7 +2636,7 @@ impl<'m> App<'m> {
             match self.r.w.next_ask(actor, &a.command, &a.args)? {
                 Ask::Ready => {
                     self.asking = None;
-                    self.r.player(&CommandValue {
+                    self.last_failed = !self.r.player(&CommandValue {
                         name: a.command,
                         args: a.args,
                     })?;
@@ -2580,6 +2644,7 @@ impl<'m> App<'m> {
                 }
                 Ask::Fails => {
                     self.asking = None;
+                    self.last_failed = true;
                     return Ok(());
                 }
                 Ask::Given(name, v) => self.asking.as_mut().unwrap().args.push((Some(name), v)),
@@ -2971,11 +3036,13 @@ impl<'m> App<'m> {
             self.last_round = now;
             self.last_key = now;
             self.last_scene = now;
+            self.pause_pace(now);
             return Ok(());
         }
         // a timeline's clock goes on at the ticks' pace; a line stops it
         // (RS 9.5)
         if self.r.scene_clock_runs() {
+            self.pause_pace(now);
             let ms = now.saturating_sub(self.last_scene).as_millis() as i64;
             self.last_scene = now;
             self.r.scene_tick(ms)?;
@@ -2989,6 +3056,10 @@ impl<'m> App<'m> {
             };
         }
         self.last_scene = now;
+        if self.pace_ms().is_some() {
+            self.resume_pace(now);
+            return self.paced_tick(now);
+        }
         if !self.players_turn() {
             if let Some(round) = self.round
                 && now.saturating_sub(self.last_round) >= round
@@ -3039,6 +3110,8 @@ impl<'m> App<'m> {
     /// the waits for `idle`, the hurry and the rounds start again at `now`,
     /// so the stop's time does not run them out.
     pub fn resume_clock(&mut self, now: Duration) {
+        let stood = now.saturating_sub(self.clock);
+        self.shift_pace(stood);
         self.last_key = now;
         self.last_round = now;
         self.last_scene = now;
@@ -3103,6 +3176,10 @@ impl<'m> App<'m> {
         // the teletype types on at the frames' pace (D 9.3)
         if self.baud.is_some() && self.typed < self.r.w.log.len() {
             return TYPE_PACE;
+        }
+        // at a pace the schedule is kept to the ticks (M 6.1.2)
+        if self.pace_ms().is_some() {
+            return PACE_TICK;
         }
         if self.players_turn() && self.r.awaiting().is_some_and(|n| self.r.travelling(n)) {
             return self.frame.max(STEP_PACE);
@@ -4054,6 +4131,213 @@ impl<'m> App<'m> {
 
     /// One step of the awaited seat's travel, then the world to the next
     /// turn (M 8.1).
+    // ---- the pace (M 6.1.2, RLML-tahti step 2) ----
+
+    /// The game's pace as the player's setting scales it, in milliseconds a
+    /// round, or `None` without one.
+    fn pace_ms(&self) -> Option<f64> {
+        let p = self.r.w.s.game.pace;
+        (p > 0 && self.playing).then(|| p as f64 * self.pace_scale)
+    }
+
+    /// The seat a device drives, if any (M 8.2).
+    fn seat_of_device(&self, device: Device) -> Option<SeatId> {
+        self.r
+            .w
+            .s
+            .seats
+            .iter()
+            .map(|s| s.n)
+            .find(|&n| self.drives(device, n))
+    }
+
+    /// Moment `t`'s place in the schedule. A new pace anchors one round
+    /// after the wait's start, as if the turn before had been due then.
+    fn due(&mut self, t: i64) -> Duration {
+        let Some(ms) = self.pace_ms() else {
+            return self.clock;
+        };
+        let pace = self.r.w.s.game.pace;
+        if !self.anchor.is_some_and(|(_, _, p)| p == pace) {
+            let round = Duration::from_secs_f64(ms / 1000.0);
+            self.anchor = Some((self.wait_began + round, t, pace));
+        }
+        let (wall, at, _) = self.anchor.unwrap();
+        let rounds = (t - at).max(0) as f64 / 120.0;
+        wall + Duration::from_secs_f64(rounds * ms / 1000.0)
+    }
+
+    /// The schedule moves on by `by`: a stop's time or a late turn's
+    /// lateness is not caught up.
+    fn shift_pace(&mut self, by: Duration) {
+        if let Some((wall, _, _)) = self.anchor.as_mut() {
+            *wall += by;
+        }
+        self.wait_began += by;
+    }
+
+    /// The game's time stopped: the buffers empty, and the stop's time will
+    /// move the schedule (M 6.1.2).
+    fn pause_pace(&mut self, now: Duration) {
+        if self.paused_at.is_none() {
+            self.paused_at = Some(now);
+        }
+        self.buffers.clear();
+        self.paced_frames.clear();
+        self.shown_paced = None;
+    }
+
+    fn resume_pace(&mut self, now: Duration) {
+        if let Some(at) = self.paused_at.take() {
+            self.shift_pace(now.saturating_sub(at));
+        }
+    }
+
+    /// The upper bound: the shorter of the player's `idle` and the game's
+    /// hurry, and whether it is the hurry's (M 6.1.2).
+    fn upper(&self) -> Option<(Duration, bool)> {
+        let idle = self.idle.as_ref().map(|i| (i.after, false));
+        let hurry = self.hurry_after().map(|h| (h, true));
+        match (idle, hurry) {
+            (Some(i), Some(h)) => Some(if h.0 <= i.0 { h } else { i }),
+            (i, h) => i.or(h),
+        }
+    }
+
+    /// A seat's command at a pace: before its turn is due it waits in the
+    /// seat's buffer, the last press winning; after, it runs at once, and
+    /// the lateness moves the schedule (M 6.1.2, M 8).
+    fn paced_command(&mut self, n: SeatId, cmd: CommandValue, now: Duration) -> RtResult<()> {
+        if self.players_turn() && self.r.awaiting() == Some(n) {
+            let t = self.r.w.s.game.time;
+            let due = self.due(t);
+            if now >= due {
+                self.shift_pace(now - due);
+                self.buffers.remove(&n);
+                return self.paced_turn(n, Some(cmd), now);
+            }
+        }
+        self.buffers.insert(n, cmd);
+        Ok(())
+    }
+
+    /// Seat `n`'s turn at `at` in the schedule: its command, or the rest
+    /// without one; a failed command rests at the same moment (M 6.1.5).
+    fn paced_turn(&mut self, n: SeatId, cmd: Option<CommandValue>, at: Duration) -> RtResult<()> {
+        let t = self.r.w.s.game.time;
+        let ran = match cmd {
+            Some(cmd) => {
+                self.last_failed = false;
+                self.command(cmd)?;
+                // a command that asks for a parameter stops the time
+                if self.menus.is_open() || self.asking.is_some() {
+                    return Ok(());
+                }
+                !self.last_failed
+            }
+            None => false,
+        };
+        if !ran && self.players_turn() && self.r.awaiting() == Some(n) && self.r.w.s.game.time == t
+        {
+            self.rest()?;
+        }
+        self.wait_began = at;
+        Ok(())
+    }
+
+    /// The rest: the game's `rest` command, or `idle`'s own when the
+    /// player's `idle` is the upper bound (M 6.1.2).
+    fn rest(&mut self) -> RtResult<()> {
+        if self.upper().is_some_and(|(_, hurry)| !hurry)
+            && let Some(idle) = self.idle.clone()
+            && let Some(cmd) = self.idle_command(&idle)?
+        {
+            return self.command(cmd);
+        }
+        if let Some(rest) = self.r.fields.rest.clone() {
+            self.command(CommandValue {
+                name: rest,
+                args: vec![],
+            })?;
+        }
+        Ok(())
+    }
+
+    /// The clock at a pace: the due turns in order, each with its seat's
+    /// buffered command or, at the deadline, the rest. Turns that fell
+    /// behind run one after another (M 6.1.2).
+    fn paced_tick(&mut self, now: Duration) -> RtResult<()> {
+        let Some(ms) = self.pace_ms() else {
+            return Ok(());
+        };
+        // without a player's turn the rounds go on at the pace
+        if !self.players_turn() {
+            let round = Duration::from_secs_f64(ms / 1000.0);
+            if now.saturating_sub(self.last_round) >= round {
+                self.last_round += round;
+                if now.saturating_sub(self.last_round) >= round {
+                    self.last_round = now;
+                }
+                self.advance(1)?;
+            }
+            return Ok(());
+        }
+        self.last_round = now;
+        // no more turns at once than the window could need: a long stall
+        // is caught up over a few ticks
+        for _ in 0..64 {
+            if !self.players_turn() || self.menus.is_open() || self.asking.is_some() {
+                break;
+            }
+            let Some(n) = self.r.awaiting() else {
+                break;
+            };
+            let due = self.due(self.r.w.s.game.time);
+            if now < due {
+                break;
+            }
+            // a travel steps at its turns (M 8.1)
+            if self.r.travelling(n) && !self.buffers.contains_key(&n) {
+                self.travel_step(now)?;
+                self.wait_began = due;
+                continue;
+            }
+            if let Some(cmd) = self.buffers.remove(&n) {
+                self.paced_turn(n, Some(cmd), due)?;
+                continue;
+            }
+            let deadline = self
+                .upper()
+                .map_or(due, |(u, _)| due.max(self.wait_began + u));
+            if now < deadline {
+                break;
+            }
+            self.shift_pace(deadline - due);
+            self.paced_turn(n, None, deadline)?;
+        }
+        Ok(())
+    }
+
+    /// The in-between moment to show now at a pace: the last that is due
+    /// while later ones wait. `None` when the world's state now is due.
+    fn paced_frame(&mut self) -> Option<Frame> {
+        if self.paced_frames.is_empty() {
+            self.shown_paced = None;
+            return None;
+        }
+        while let Some(t) = self.paced_frames.front().map(|(t, _)| *t) {
+            if self.due(t) > self.clock {
+                break;
+            }
+            self.shown_paced = self.paced_frames.pop_front().map(|(_, f)| f);
+        }
+        if self.paced_frames.is_empty() {
+            self.shown_paced = None;
+            return None;
+        }
+        self.shown_paced.clone()
+    }
+
     fn travel_step(&mut self, now: Duration) -> RtResult<()> {
         self.last_step = now;
         self.r.step_travel()?;

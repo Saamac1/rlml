@@ -3344,3 +3344,176 @@ fn after_death_the_pause_menu_opens_from_its_key_and_its_button() {
     let s = screen(&mut app);
     assert!(s.contains("Lopeta"), "{s}");
 }
+
+/// The minigame at a pace of 100 ms with `STD.WAIT` as the rest, and
+/// `SETTINGS` more rows of `settings` (RLML-tahti step 2).
+fn paced(settings: &str) -> MemFiles {
+    mini_with(|g| {
+        *g = g
+            .replacen("- round 250ms\n", &format!("- round 250ms\n{settings}"), 1)
+            .replacen(
+                "- start CAVE_A\n",
+                "- start CAVE_A\n- rest STD.WAIT\n- pace 100ms\n",
+                1,
+            );
+    })
+}
+
+/// Ticks every 10 ms from `from` to `to`, both included.
+fn ticks(app: &mut App, from: u64, to: u64) {
+    let mut t = from;
+    while t <= to {
+        app.tick(ms(t)).unwrap();
+        t += 10;
+    }
+}
+
+#[test]
+fn at_a_pace_the_rest_runs_at_every_due_turn() {
+    let m = model(&paced(""));
+    let mut app = App::new(&m, 7, (60, 30)).unwrap();
+    let time = app.r.w.s.game.time;
+    // the first turn is due one round after the start, then one every
+    // 100 ms
+    ticks(&mut app, 0, 90);
+    assert_eq!(app.r.w.s.game.time, time, "not before its time");
+    app.tick(ms(100)).unwrap();
+    assert_eq!(app.r.w.s.game.time, time + 120);
+    ticks(&mut app, 110, 1000);
+    assert_eq!(app.r.w.s.game.time, time + 120 * 10);
+    replays_the_same(&m, &app);
+}
+
+#[test]
+fn at_a_pace_the_last_press_wins_and_runs_at_the_due_turn() {
+    let m = model(&paced(""));
+    let mut app = App::new(&m, 7, (60, 30)).unwrap();
+    app.tick(ms(0)).unwrap();
+    let (x, time) = (player_x(&app), app.r.w.s.game.time);
+    for (i, k) in ["h", "h", "h", "h", "l"].iter().enumerate() {
+        app.key(key(k), ms(10 + 10 * i as u64)).unwrap();
+    }
+    assert_eq!(player_x(&app), x, "the presses wait in the buffer");
+    assert_eq!(app.r.w.s.game.time, time);
+    ticks(&mut app, 60, 100);
+    assert_eq!(player_x(&app), x + 1, "only the last press ran");
+    assert_eq!(app.r.w.s.game.time, time + 120);
+    // a step into the wall fails, and the rest runs at the same moment
+    app.key(key("l"), ms(150)).unwrap();
+    ticks(&mut app, 160, 200);
+    assert_eq!(player_x(&app), x + 2);
+    app.key(key("l"), ms(250)).unwrap();
+    ticks(&mut app, 260, 300);
+    assert_eq!(player_x(&app), x + 2, "a wall");
+    assert_eq!(app.r.w.s.game.time, time + 360, "the time went on");
+    replays_the_same(&m, &app);
+}
+
+#[test]
+fn a_flexible_pace_runs_a_late_press_at_once_and_rests_at_the_deadline() {
+    let m = model(&paced(""));
+    let mut app = App::new(&m, 7, (60, 30)).unwrap();
+    // set here rather than by an action, so the log does not replay it
+    app.r.w.s.game.hurry = 400;
+    app.tick(ms(0)).unwrap();
+    let (x, time) = (player_x(&app), app.r.w.s.game.time);
+    // nothing at the due turn: the seat may still think
+    ticks(&mut app, 10, 300);
+    assert_eq!(app.r.w.s.game.time, time, "the hurry is the upper bound");
+    // a press after the due turn runs at once
+    app.key(key("l"), ms(305)).unwrap();
+    assert_eq!(player_x(&app), x + 1);
+    assert_eq!(app.r.w.s.game.time, time + 120);
+    // and the schedule moved: the next turn is not due before 405 ms
+    app.key(key("h"), ms(350)).unwrap();
+    ticks(&mut app, 350, 400);
+    assert_eq!(player_x(&app), x + 1, "the press waits for its turn");
+    ticks(&mut app, 410, 410);
+    assert_eq!(player_x(&app), x);
+    // without a press the rest runs at the deadline, 400 ms after the wait
+    let time = app.r.w.s.game.time;
+    ticks(&mut app, 420, 800);
+    assert_eq!(app.r.w.s.game.time, time);
+    ticks(&mut app, 810, 820);
+    assert_eq!(app.r.w.s.game.time, time + 120);
+}
+
+#[test]
+fn a_hurry_shorter_than_the_pace_changes_nothing() {
+    let m = model(&paced(""));
+    let mut app = App::new(&m, 7, (60, 30)).unwrap();
+    app.r.w.s.game.hurry = 50;
+    let time = app.r.w.s.game.time;
+    ticks(&mut app, 0, 1000);
+    assert_eq!(app.r.w.s.game.time, time + 120 * 10);
+}
+
+#[test]
+fn at_a_pace_a_menu_stops_the_time_and_it_is_not_caught_up() {
+    let m = model(&paced(""));
+    let mut app = App::new(&m, 7, (60, 30)).unwrap();
+    let time = app.r.w.s.game.time;
+    ticks(&mut app, 0, 250);
+    assert_eq!(app.r.w.s.game.time, time + 240);
+    // a press before the menu does not run after it
+    let x = player_x(&app);
+    app.key(key("l"), ms(255)).unwrap();
+    app.key(key("esc"), ms(260)).unwrap();
+    ticks(&mut app, 260, 2000);
+    app.key(key("esc"), ms(2000)).unwrap();
+    assert!(!app.menus.is_open());
+    ticks(&mut app, 2000, 2030);
+    assert_eq!(app.r.w.s.game.time, time + 240, "no catching up");
+    ticks(&mut app, 2040, 2050);
+    assert_eq!(app.r.w.s.game.time, time + 360);
+    assert_eq!(player_x(&app), x, "the buffer emptied");
+    replays_the_same(&m, &app);
+}
+
+#[test]
+fn at_a_pace_a_late_tick_catches_up_to_the_same_game() {
+    let m = model(&paced(""));
+    let mut even = App::new(&m, 7, (60, 30)).unwrap();
+    ticks(&mut even, 0, 1000);
+    let mut late = App::new(&m, 7, (60, 30)).unwrap();
+    late.tick(ms(0)).unwrap();
+    late.tick(ms(500)).unwrap();
+    late.tick(ms(1000)).unwrap();
+    assert_eq!(late.r.w.s.game.time, even.r.w.s.game.time);
+    assert!(late.r.w.s == even.r.w.s);
+}
+
+#[test]
+fn the_players_pace_setting_slows_the_pace() {
+    let m = model(&paced("- pace 2x\n"));
+    let mut app = App::new(&m, 7, (60, 30)).unwrap();
+    let time = app.r.w.s.game.time;
+    ticks(&mut app, 0, 1000);
+    assert_eq!(app.r.w.s.game.time, time + 120 * 5, "200 ms a round");
+}
+
+#[test]
+fn at_a_pace_an_in_between_moment_shows_at_its_place_in_the_schedule() {
+    // the rats move at twice the player's speed: once between its turns
+    let mut f = paced("");
+    let g = f.game.get_mut("game.rlml").unwrap();
+    *g = g.replacen(
+        "- ai behavior HUNTER\n",
+        "- ai behavior HUNTER\n- movement speed 20\n",
+        1,
+    );
+    let m = model(&f);
+    let mut app = App::new(&m, 7, (60, 30)).unwrap();
+    let mut changes = 0;
+    let mut last = app.draw();
+    for t in (0..=1000).step_by(10) {
+        app.tick(ms(t)).unwrap();
+        let now = app.draw();
+        if now != last {
+            changes += 1;
+            last = now;
+        }
+    }
+    // ten turns of the player, and the rats' moves between them
+    assert!(changes > 10, "{changes} changes");
+}

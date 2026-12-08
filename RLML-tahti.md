@@ -151,6 +151,17 @@ Alla on alkuperäinen tehtävälista.
 
 ### 2. Aikataulu ja puskurit sovelluksessa
 
+Tehty 8.12.2026 haarassa `claude/tahti-adventure`:
+- `App::paced_tick` korvaa tahdin aikana kiireen ja `idle`-asetuksen haaran: eräpäivä ankkurista (`due`), määräaika ylärajasta (`upper`, pienempi kiireestä ja `idle`-asetuksesta), puskurin komento eräpäivänä, lepo määräaikana ja erääntyneet vuorot peräkkäin (enintään 64 yhdellä tikillä). Myöhästyminen ja pysähdykset siirtävät ankkuria (`shift_pace`, `pause_pace`, `resume_pace`, myös `resume_clock`), ja pysähdys tyhjentää puskurit.
+- **Uusi tahti ankkuroituu yhden kierroksen päähän odotuksen alusta,** kuin edellinen vuoro olisi ollut silloin. Muuten yläraja myöhästyttäisi ensimmäistä vuoroa, koska sen odotus alkaa eräpäivänä.
+- Painallus menee istuimen puskuriin (`paced_command`); muiden istuinten laitteiden painallukset eivät enää hylkäydy tahdin aikana. Epäonnistunut komento ajaa levon samalla hetkellä (`last_failed`).
+- Välikehykset tallentuvat mikroaskeleensa kanssa (`paced_frames`), ja `draw` näyttää viimeisen erääntyneen niin kauan kuin myöhempiä odottaa. `frame` ei ole käytössä tahdin aikana. `wait` on tahdin aikana 5 ms.
+- Ilman pelaajan vuoroa kierrokset kulkevat tahdissa.
+- Klikkausmatkan askeleet otetaan vuoroina aikataulussa.
+- Testit `crates/rlml-app/tests/app.rs` (`paced`-pelillä): lepo joka eräpäivä, viimeinen painallus voittaa, epäonnistuminen ja lepo, joustava tahti, lyhyt kiire, valikko, kiinniotto, pelaajan `pace 2x` ja välikehykset aikataulussa. Kiireen ja `idle`-asetuksen testit menivät läpi muuttamatta.
+
+Alla on alkuperäinen tehtävälista.
+
 - Ankkuri, eräpäivä ja määräaika `App::tick`-kutsussa. Nykyinen `idle`- ja kiirehaara yhdistyvät määräaikalaskentaan, jossa nykyinen kiire on alaraja nolla.
 - Puskuri istuimittain: ennen eräpäivää painallus kirjoittaa puskuriin eikä aja komentoa heti. Eräpäivänä ajetaan puskuri, joustossa myöhempi painallus heti ja määräaikana `rest`. Epäonnistumisen jälkeen ajetaan `rest` samalla hetkellä.
 - Pysähdykset siirtävät ankkuria ja tyhjentävät puskurit.
