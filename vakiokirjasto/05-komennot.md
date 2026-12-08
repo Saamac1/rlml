@@ -99,7 +99,10 @@ command STEP(to: pos) cost 120:
             return
         return false
     if not PASSABLE(actor, to):
-        return EDGE_LEAVE(actor, to)
+        if EDGE_LEAVE(actor, to):
+            return true
+        emit BUMP_WALL(actor, to)
+        return false
     climb = CLIMB_WAIT(actor, to)
     if climb > 0:
         wait climb

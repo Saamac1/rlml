@@ -2381,6 +2381,43 @@ fn adventure_a_lit_room_is_seen_whole() {
     assert_eq!(seen(&f), (false, false, false, false));
 }
 
+/// A thing on a wall is taken by a step toward it (`STD.BUMP_WALL`): the
+/// step does not go into the wall, and the thing stays there in front.
+#[test]
+fn adventure_a_thing_on_a_wall_is_taken_by_a_step_toward_it() {
+    use rlml_core::rt::play::Session;
+    let cell = |m: &str, x: i32, y: i32| (m.to_string(), x, y);
+    let mut f = adventure();
+    let gold = f.game.get_mut("maps/gold.rlml").unwrap();
+    *gold = gold
+        .replacen(
+            "#...........%%%%%%GGGG%%%%%%...........#",
+            "#...........%%%%w%GGGG%%%%%%...........#",
+            1,
+        )
+        .replacen("#..............s...@", "#..................@", 1)
+        .replacen("- s FLOOR with SWORD\n", "- w WALL.GOLD with SWORD\n", 1);
+    let m = model(&f);
+    let mut s = Session::start_choice(&m, 7, Some("GAME_1")).unwrap();
+    assert_eq!(thing_at(&s.r.w, "SWORD"), cell("ROOM.GOLD_CASTLE", 16, 7));
+    for k in ["y", "h", "h", "k"] {
+        s.press(k).unwrap();
+    }
+    assert_eq!(room_of(&s.r.w), cell("ROOM.GOLD_CASTLE", 16, 8));
+    let p = s.r.w.s.player.unwrap();
+    let sword = (0..s.r.w.s.entities.len())
+        .find(|&e| s.r.w.s.get(e).kind == "SWORD")
+        .unwrap();
+    assert_eq!(
+        s.r.w.s.get(p).get("HOLDING").and_then(|h| h.get("item")),
+        Some(&rlml_core::rt::value::Value::Entity(sword))
+    );
+    assert_eq!(thing_at(&s.r.w, "SWORD"), cell("ROOM.GOLD_CASTLE", 16, 7));
+    // walked away from, it comes along through the wall
+    s.press("j").unwrap();
+    assert_eq!(thing_at(&s.r.w, "SWORD"), cell("ROOM.GOLD_CASTLE", 16, 8));
+}
+
 /// Step 5: each option puts the things where its world wants them.
 #[test]
 fn adventure_options_place_the_things() {

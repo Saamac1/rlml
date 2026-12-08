@@ -32,7 +32,9 @@ messages
 > Vanha esine jää paikalleen, ja `DROP_HELD` pudottaa esineen. Toisen
 > kantama esine vaihtaa kantajaa: lepakko vie sen pelaajan kädestä, ja
 > pelaaja ottaa sen lepakolta. Tapahtumat `TOOK` ja `LET_GO` kertovat
-> otosta ja irrotuksesta. Loki kertoo pelaajan otot ja pudotukset sekä
+> otosta ja irrotuksesta. Seinän päällä oleva esine otetaan astumalla
+> sitä kohti: askel ei pääse seinään, mutta vakiokirjaston `BUMP_WALL`
+> (STD 4) kertoo yrityksestä, ja esine jää seinään pelaajan eteen. Loki kertoo pelaajan otot ja pudotukset sekä
 > sen, kun lepakko vie esineen pelaajan kädestä. Jokaisen
 > askeleen jälkeen esine siirretään kutsulla `move`, joka ei tarkista
 > estoa, joten esine kulkee seinän läpi kuten alkuperäisessä. Jos ruutu
@@ -82,6 +84,11 @@ after enter(who, p, prev) as TAKE_OR_CARRY when who has HOLDING and prev != none
         TAKE(who, found, d)
     else:
         SYNC_HELD(who)
+
+after BUMP_WALL(who, to) as REACH_INTO_WALL when who has HOLDING:
+    found = (entities(in: to) where it != who.HOLDING.item and CAN_TAKE(who, it)).first
+    if found != none:
+        TAKE(who, found, dir_to(who.at, to))
 
 command DROP_HELD() cost 0:
     if actor.HOLDING.item == none:

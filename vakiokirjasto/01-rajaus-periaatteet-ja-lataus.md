@@ -23,7 +23,7 @@ Peli ottaa koko STD:n mukaan rivillä `include lib/std.rlml`. Rivin kannattaa ol
 | --- | --- | --- |
 | `lib/std/core.rlml` | `PLAYER`, `DEFAULT.PLAYER`, `SPAWN_PLAYER`, `SPAWN_MEMBER`, `JOIN_PLAYER`, `OPEN`, `SOLO`, `WITNESSED`, `SWITCH`, `SWITCH.PREV`, `TIMER`, `TIMER_DONE` | – |
 | `lib/std/combat.rlml` | `HP`, `MELEE`, `DROPS`, `HIT`, `DIED`, `HURT`, `STRIKE`, `ATTACK`, vahinko ja kuolema sekä kaukoaseet (`RANGED`, `MARKSMANSHIP`, `EVASION`, `THROWN`, `MISSED`, `SHOOT`, `THROW`) | core |
-| `lib/std/move.rlml` | `CAN_STEP`, `LEASHED`, `BLOCKER`, `PASSABLE`, `DO_STEP`, `MOVE`, `STEP`, suuntakomennot, `WAIT`, `BUMP`, huoneen reunat `EDGE_STEP`, `EDGE_LEAVE`, `EDGE_CROSSES` ja `EDGE_TO` | relations, combat, sound |
+| `lib/std/move.rlml` | `CAN_STEP`, `LEASHED`, `BLOCKER`, `PASSABLE`, `DO_STEP`, `MOVE`, `STEP`, suuntakomennot, `WAIT`, `BUMP`, `BUMP_WALL`, huoneen reunat `EDGE_STEP`, `EDGE_LEAVE`, `EDGE_CROSSES` ja `EDGE_TO` | relations, combat, sound |
 | `lib/std/relations.rlml` | `ALIGNMENT`, `FACTION`, `BONDS`, `STANCE`, `FACTIONS`, `GROUP.PLAYER`, `ATTITUDE`, `BEFRIEND` | – |
 | `lib/std/ai.rlml` | `HUNTER`, `HOSTILES`, `APPROACH`, `FLEE`, `WANDER`, `FOLLOWER`, `FOLLOW`, `LEADER_OF`, `PART_PLAYER` | move, combat, relations |
 | `lib/std/items.rlml` | `PACK`, `ITEM`, `GIVE`, `PICK_UP`, `DROP` | – |

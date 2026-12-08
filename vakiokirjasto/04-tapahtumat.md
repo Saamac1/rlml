@@ -7,6 +7,7 @@ STD:n tapahtumat tulkitsevat moottorin muutoksia pelin säännöillä (RogueScri
 | Tapahtuma | Lähettäjä | Merkitys |
 | --- | --- | --- |
 | `BUMP(who, other)` | `STEP` | `who` yritti astua ruutuun, jossa `other` estää; ei siirrä |
+| `BUMP_WALL(who, to)` | `STEP` | `who` yritti astua ruutuun `to`, jonka maasto estää, eikä askel vienyt huoneen reunan yli; ei siirrä. Peli voi tarttua seinän päällä olevaan esineeseen (Adventure) |
 | `HIT(target, attacker, amount, cause)` | `STRIKE`, `HURT` | `target` ottaa vahinkoa `amount`; `attacker` voi olla `none`. `cause` on syyn nimi tai `none` (alla). `before`-vaihe voi muuttaa määrää tai perua osuman |
 | `DIED(victim, killer, cause)` | `APPLY_DAMAGE` | elinvoima loppui; `killer` ja `cause` voivat olla `none` |
 | `ADJACENT(who, other)`, `APART(who, other)` | vierekkäisyyden käsittelijät | kaksi entiteettiä tuli viereen tai erkani (RogueScript, luku [4.2](../roguescript/04-tapahtumat-ja-kasittelijat.md#42-vakiokirjaston-tapahtumat)) |
@@ -22,6 +23,7 @@ namespace STD
 event HIT(target: entity, attacker: entity, amount: number, cause: name = none)
 event DIED(victim: entity, killer: entity, cause: name = none)
 event BUMP(who: entity, other: entity)
+event BUMP_WALL(who: entity, to: pos)
 event PICKED_UP(who: entity, item: entity)
 event DROPPED(who: entity, item: entity)
 
