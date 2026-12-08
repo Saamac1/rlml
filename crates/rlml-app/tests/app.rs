@@ -3622,3 +3622,35 @@ fn a_stick_lets_its_side_go_in_the_deadzone() {
     };
     assert_eq!(pad.released(&up, 0.5).as_deref(), Some("south"));
 }
+
+/// The Adventure test (esimerkit/adventure) as it is.
+fn adventure() -> MemFiles {
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut f = MemFiles::default();
+    read_tree(&repo, &repo.join("lib"), &mut f.engine);
+    let game = repo.join("esimerkit/adventure");
+    read_tree(&game, &game, &mut f.game);
+    f
+}
+
+#[test]
+fn the_adventure_walks_at_its_pace_on_a_latch() {
+    let m = model(&adventure());
+    let mut app = App::new(&m, 7, (60, 30)).unwrap();
+    // the title menu's first game
+    app.key(key("enter"), ms(0)).unwrap();
+    assert!(app.playing && app.paced());
+    let (x, y) = player_at(&app);
+    let time = app.r.w.s.game.time;
+    // one press of west walks a turn every 100 ms
+    app.key(key("h"), ms(10)).unwrap();
+    ticks(&mut app, 20, 500);
+    assert_eq!(app.r.w.s.game.time, time + 120 * 5);
+    assert_eq!(player_at(&app), (x - 5, y));
+    // space stops it, and the world goes on
+    app.key(key("space"), ms(505)).unwrap();
+    ticks(&mut app, 510, 1000);
+    assert_eq!(app.r.w.s.game.time, time + 120 * 10);
+    assert_eq!(player_at(&app), (x - 5, y));
+    screen(&mut app);
+}

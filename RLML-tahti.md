@@ -219,6 +219,8 @@ Alla on alkuperäinen tehtävälista.
 
 ### 5. Toteutustesti
 
+Adventuren vaihe 6 tehty 8.12.2026: peli kulkee tahdissa jatkuvalla liikkeellä, ja sovellustesti ajaa sen simuloidulla kellolla. Tuntuma käsin on kokeilematta. Löydökset ovat RLML-adventuren vaiheessa 6.
+
 Adventure ([RLML-adventure](RLML-adventure.md)). Löydökset raportoidaan kuten aiemmissa testeissä, ja päätökset viedään speksiin.
 
 ## Ratkaistut kysymykset

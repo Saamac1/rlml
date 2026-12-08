@@ -11,9 +11,9 @@
 > sekä malja, joka keltaisen linnan sisähuoneeseen tuotuna voittaa pelin;
 > kolme lohikäärmettä, jotka jahtaavat ja nielevät, miekka, joka tappaa sen, ja `RESET`;
 > lepakko, joka vaihtaa esineitä, magneetti, joka vetää niitä, ja silta,
-> joka tekee seinästä kuljettavan. Tahti ei ole vielä moottorissa, joten
-> valittu peli pitää kiirettä (`hurry(100ms)`):
-> maailma etenee, vaikka pelaaja ei paina mitään.
+> joka tekee seinästä kuljettavan. Vaihe 6: peli kulkee tahdissa
+> (`pace 100ms`), joten maailma etenee, vaikka pelaaja ei paina mitään,
+> eikä nopea painaja kiihdytä sitä.
 
 game ADVENTURE
 - start ROOM.GOLD_CASTLE
@@ -22,6 +22,7 @@ game ADVENTURE
 - layout MAIN
 - PLAYER HERO
 - rest STD.WAIT
+- pace 100ms
 - neighbors WORLD
 - QUEST
 - LAIR

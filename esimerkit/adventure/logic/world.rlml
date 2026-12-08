@@ -44,7 +44,6 @@ fn SETUP_GAME(n: number):
         for t in game.SETUP.things:
             travel(t, rooms[k], at: ITEM_SPOT)
             k += 1
-    hurry(100ms)
 
 query OPEN_ROOMS() -> list name:
     return [ROOM.GOLD_CASTLE, ROOM.GOLD_HALL, ROOM.CORRIDOR.EAST, ROOM.CORRIDOR.WEST, ROOM.MAZE.A, ROOM.MAZE.B, ROOM.BLUE_CASTLE, ROOM.CATACOMB.NEAR, ROOM.CATACOMB.FAR, ROOM.BLACK_CASTLE]
@@ -66,12 +65,11 @@ query WORLD(m: name) -> list name:
     return small + [ROOM.CORRIDOR.WEST, ROOM.CATACOMB.NEAR, ROOM.CATACOMB.FAR, ROOM.BLACK_CASTLE, ROOM.BLACK_INSIDE]
 ```
 
-## Kiire
+## Tahti
 
-> Tahti (`- pace 100ms`) tulee vaiheessa 6, kun moottori tukee sitä
-> (RLML-tahti, vaiheet 1–3). Siihen asti kiire antaa saman tuntuman sillä
-> erolla, että nopea painaja kiihdyttää maailmaa. Kiire alkaa, kun
-> vaihtoehto on valittu (`SETUP_GAME`).
+> Peli kulkee tahdissa (`- pace 100ms`, `game.rlml`) alusta asti, myös
+> alkuvalikon jälkeen ilman painalluksia: vuoro on 100 ms, ja ilman
+> komentoa pelaaja odottaa (`rest`).
 
 ## Reunat
 

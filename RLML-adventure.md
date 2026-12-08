@@ -41,7 +41,7 @@ Testi ei kata moninpeliä, painovoimaa eikä atlasta. Lode Runner kattaa myöhem
 
 ### Ohjaus ja aika
 
-- **Tahti** `- pace 100ms` ja `- rest STD.WAIT`. Ennen kuin tahti on valmis (RLML-tahti vaiheet 1–3), testi käyttää kiirettä: `begin` kutsuu `hurry(100ms)`. Kiire antaa saman tuntuman yhtä eroa lukuun ottamatta: nopea painaja kiihdyttää maailmaa.
+- **Tahti** `- pace 100ms` ja `- rest STD.WAIT`. Vaiheisiin 1–5 asti testi käytti kiirettä (`begin` kutsui `hurry(100ms)`), jossa nopea painaja kiihdytti maailmaa.
 - **Liike:** `STD.MOVE` kahdeksaan suuntaan, kaikki suunnat `latch`-sidonnalla, `stop` välilyönnillä ja pudotus `DROP_HELD` näppäimellä `d`. Peliohjaimella, webissä ja kitty-protokollaa tukevassa päätteessä `latch` on pito kuten Atarin ohjaimessa, muualla lukitus (RLML-tahti).
 - **Nopeudet:** pelaaja 10, keltainen lohikäärme 8, vihreä 9, punainen 12 ja lepakko 15. Tasapainotus tehdään testissä.
 
@@ -219,6 +219,18 @@ Alla on alkuperäinen tehtävälista.
 - **Valmis, kun** kaikki kolme vaihtoehtoa voi pelata läpi.
 
 ### 6. Tahti
+
+Tehty 8.12.2026 samassa haarassa, kun RLML-tahdin vaiheet 1–4 oli tehty ensin:
+- **Peli:** `- pace 100ms` pelin kentissä, ja `hurry(100ms)` poistui `begin`-käsittelijästä. Liikkeen kahdeksan suuntaa näppäimistöllä ja neljä peliohjaimella saivat `latch`-merkinnän, ja välilyönti on `stop`. Muutos oli kolme riviä ja merkinnät; lataus ei anna varoituksia, koska pelissä ei ole kysyviä komentoja eikä `repeat`-sidontoja.
+- **Testit:** `the_adventure_walks_at_its_pace_on_a_latch` (`crates/rlml-app/tests/app.rs`) valitsee alkuvalikosta pelin 1, painaa kerran länteen ja tikittää simuloitua kelloa: pelaaja kulkee ruudun 100 ms:n välein, välilyönti pysäyttää sen, ja maailma kulkee edelleen tahdissa. Ytimen testit ja golden-läpipeluut eivät muuttuneet, koska ytimen ajo on vuoro kerrallaan; ne tarkistavat nyt `game.pace`-kentän kiireen sijaan, ja vaiheen 4 maailma ei enää kutsu kiirettä.
+- **Pääte** käynnistyi pseudopäätteessä tahdissa ja piirsi pelin. Pseudopääte ei vastaa kitty-protokollan kyselyyn, joten se ajoi lukituksella.
+- **Tuntumaa ei voitu kokeilla käsin** tässä ympäristössä, ei päätteessä eikä webissä. Se jää käyttäjän kokeiltavaksi: `rlml play esimerkit/adventure/game.rlml` kitty-protokollaa tukevassa päätteessä (pito) ja muussa (lukitus), sekä web (`crates/rlml-web/build.sh esimerkit/adventure`).
+- **Löydökset:**
+  - **Lukitus seinää vasten jatkuu.** Jatkuva askel seinään epäonnistuu joka vuoro ja jatkuu, kun tie aukeaa (RLML-tahti vaihe 3). Atarin ohjainta seinään painava pelaaja tekee saman, joten se on tarkoitus, mutta lukituksella pelaaja voi unohtaa liikkeen päälle. Kokeiltava käsin, tarvitaanko lukitukselle pysähdys seinään (pelaajan asetus).
+  - **Välilyönti kahdessa roolissa:** valikoissa se on vahvistus ja pelissä `stop`. Konteksti erottaa ne, eikä tarkistin varoita. Toimi sellaisenaan.
+  - Selaimen ja päätteen omat näppäintoistot ohitetaan tahdin aikana, koska jatkuva komento hoitaa toiston. Ilman `latch`-merkintää pidetty näppäin ei siis toista tahdissa. Tarkoituksellinen (M 8).
+
+Alla on alkuperäinen tehtävälista.
 
 - Kiire vaihdetaan tahtiin (`- pace 100ms`), kun RLML-tahdin vaiheet 1–3 ovat valmiit, ja liike lukitusohjaukseen.
 - Pelataan päätteessä ja webissä, ja tuntuma kirjataan raporttiin.

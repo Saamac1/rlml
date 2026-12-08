@@ -42,8 +42,9 @@ menu PAUSE
 ## Näppäimet
 
 > Liike kahdeksaan suuntaan nuolilla, `hjklyubn`-näppäimillä ja
-> numeronäppäimistöllä. Vaiheessa 6, kun tahti on moottorissa, suunnat
-> saavat `latch`-merkinnän ja välilyönti toiminnon `stop` (RLML-tahti).
+> numeronäppäimistöllä. Suunnat ovat jatkuvia (`latch`): pelaaja kulkee,
+> kunnes näppäin nousee, tai päätteessä ilman vapautuksia, kunnes toinen
+> suunta tai välilyönnin `stop` (RLML-tahti).
 > `d` pudottaa kädessä olevan esineen, ja `r` on alkuperäisen
 > reset-kytkin.
 
@@ -51,15 +52,16 @@ keys ALWAYS
 - open PAUSE esc
 
 keys GAME
-- MOVE.NORTH k up num8
-- MOVE.SOUTH j down num2
-- MOVE.WEST h left num4
-- MOVE.EAST l right num6
-- MOVE.NORTHWEST y num7
-- MOVE.NORTHEAST u num9
-- MOVE.SOUTHWEST b num1
-- MOVE.SOUTHEAST n num3
+- MOVE.NORTH k up num8 latch
+- MOVE.SOUTH j down num2 latch
+- MOVE.WEST h left num4 latch
+- MOVE.EAST l right num6 latch
+- MOVE.NORTHWEST y num7 latch
+- MOVE.NORTHEAST u num9 latch
+- MOVE.SOUTHWEST b num1 latch
+- MOVE.SOUTHEAST n num3 latch
 - WAIT . num5
+- stop space
 - DROP_HELD d
 - RESET r
 
@@ -67,9 +69,9 @@ pad ALWAYS
 - open PAUSE start
 
 pad GAME deadzone 40%
-- MOVE.NORTH dpad.up lstick.up
-- MOVE.SOUTH dpad.down lstick.down
-- MOVE.WEST dpad.left lstick.left
-- MOVE.EAST dpad.right lstick.right
+- MOVE.NORTH dpad.up lstick.up latch
+- MOVE.SOUTH dpad.down lstick.down latch
+- MOVE.WEST dpad.left lstick.left latch
+- MOVE.EAST dpad.right lstick.right latch
 - WAIT south
 - DROP_HELD west

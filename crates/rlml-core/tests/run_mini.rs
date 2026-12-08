@@ -1933,7 +1933,7 @@ fn adventure_step4() -> MemFiles {
     let world = f.game.get_mut("logic/world.rlml").unwrap();
     *world = world.replace(
         "    if game.choice == GAME_1:\n        SETUP_GAME(1)\n    elif game.choice == GAME_3:\n        SETUP_GAME(3)\n    else:\n        SETUP_GAME(2)\n",
-        "    game.SETUP.option = 1\n    hurry(100ms)\n",
+        "    game.SETUP.option = 1\n",
     );
     let gold = f.game.get_mut("maps/gold.rlml").unwrap();
     *gold = gold.replace("- c FLOOR\n", "- c FLOOR with CHALICE\n");
@@ -2061,7 +2061,7 @@ fn adventure_the_chalice_comes_home() {
     press(&mut s, 16, 27);
     assert_eq!(room_of(&s.r.w), at("ROOM.GOLD_CASTLE", 20, 11));
     assert_eq!(thing_at(&s.r.w, "CHALICE"), at("ROOM.GOLD_CASTLE", 20, 10));
-    assert_eq!(s.r.w.s.game.hurry, 100);
+    assert_eq!(s.r.w.s.game.pace, 100);
     // and through the open gate it wins
     press(&mut s, 27, keys.len());
     assert_eq!(room_of(&s.r.w), at("ROOM.GOLD_INSIDE", 20, 11));
@@ -2363,7 +2363,7 @@ fn adventure_options_place_the_things() {
     let s = start("GAME_1");
     assert_eq!(thing_at(&s.r.w, "KEY.BLUE").0, "ROOM.MAZE.A");
     assert_eq!(thing_at(&s.r.w, "CHALICE").0, "ROOM.BLUE_INSIDE");
-    assert_eq!(s.r.w.s.game.hurry, 100);
+    assert_eq!(s.r.w.s.game.pace, 100);
     let s = start("GAME_2");
     assert_eq!(thing_at(&s.r.w, "KEY.BLUE").0, "ROOM.CATACOMB.FAR");
     assert_eq!(
