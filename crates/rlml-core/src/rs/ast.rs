@@ -386,11 +386,13 @@ pub enum ItemKind {
         ret: Option<ReturnType>,
         body: Vec<Stmt>,
     },
-    /// `noverb` hides the command from the verb coin (RS 7.1).
+    /// `noverb` hides the command from the verb coin, and `anytime` takes
+    /// it without the player's turn (RS 7.1).
     Command {
         params: Vec<Param>,
         cost: Option<i64>,
         noverb: bool,
+        anytime: bool,
         body: Vec<Stmt>,
     },
     /// `command NAME = CALL`.

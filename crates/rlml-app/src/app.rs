@@ -2515,6 +2515,21 @@ impl<'m> App<'m> {
 
     /// The player's command; a failed one takes no time (M 6.1.5).
     fn command(&mut self, cmd: CommandValue) -> RtResult<()> {
+        // an `anytime` command runs at once, also without the turn (RS 7.1)
+        if self.r.w.is_anytime(&cmd.name) {
+            let seat = self
+                .r
+                .w
+                .s
+                .player
+                .filter(|&p| self.r.w.s.get(p).alive)
+                .and_then(|p| self.r.w.s.seat_of(p));
+            if let Some(n) = seat {
+                self.r.anytime(n, &cmd)?;
+                return self.advance(0);
+            }
+            return Ok(());
+        }
         if !self.players_turn() {
             return Ok(());
         }

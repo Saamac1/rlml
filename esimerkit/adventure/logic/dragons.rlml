@@ -24,11 +24,10 @@ component BELLY
 component BLADE
 
 > Lohikäärmeet ovat eri kartoilla, eikä `entities()` näe oman karttansa
-> ulkopuolelle, joten peli pitää niistä kirjaa. Listakentän jäsen ei voi
-> olla entiteetti, joten kirjanpito on sanakirja.
+> ulkopuolelle, joten peli pitää niistä kirjaa listassa.
 
 component LAIR
-- dragons dict entity bool
+- dragons list entity
 
 messages
 - MESSAGE.DRAGON.ATE DRAGON
@@ -41,7 +40,7 @@ messages
 
 ```roguescript
 after created(e) as DRAGON_BORN when e has DRAGON:
-    game.LAIR.dragons[e] = true
+    game.LAIR.dragons += e
 
 ai DRAGON.AI:
     if self.DRAGON.biting:
@@ -105,11 +104,7 @@ fn SWALLOW(d: entity, hero: entity):
 
 scene EATEN():
     say(EATEN.TEXT)
-    choice:
-        RESET:
-            DO_RESET()
-        GIVE_UP:
-            open DEFEAT()
+    open DEFEAT()
 ```
 
 ## Miekka
@@ -139,7 +134,8 @@ after enter(who, p, prev) as DRAGON_MEETS_SWORD when who has DRAGON:
 
 > Alkuperäisen reset-kytkin: pelaaja palaa linnaan, ja kuolleet
 > lohikäärmeet heräävät paikoillaan. Nielty pelaaja on kokoelmassa eikä
-> saa vuoroa, joten tappion jälkeen saman tekee kohtauksen valinta.
+> saa vuoroa, joten komento on `anytime` (RS 7.1): se toimii myös
+> vatsassa, näppäimellä `r` tai tappiovalikosta.
 
 ```roguescript
 fn REVIVE(d: entity):
@@ -147,10 +143,7 @@ fn REVIVE(d: entity):
     d.render.tile = d.DRAGON.look
     add(d, ai(behavior: DRAGON.AI))
 
-command RESET() cost 0:
-    DO_RESET()
-
-fn DO_RESET():
+command RESET() cost 0 anytime:
     hero = player
     RELEASE(hero)
     travel(hero, ROOM.GOLD_CASTLE, at: START)

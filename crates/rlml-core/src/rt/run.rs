@@ -16,7 +16,7 @@ use super::checkpoint::Snapshot;
 use super::eval::{BodyKind, Env, Outcome, Scope, Suspended};
 use super::input::InputLog;
 use super::save::Save;
-use super::state::{SeatId, Wake};
+use super::state::{Place, SeatId, Wake};
 use super::store::AutosaveRules;
 use super::travel::{Order, Travel, TravelFields};
 use super::value::{CommandValue, EntityId, MapId, Value};
@@ -571,7 +571,8 @@ impl<'m> Runner<'m> {
     /// kept turn goes back to that wake's place.
     fn finish(&mut self, e: EntityId, outcome: Outcome, taken: Option<Wake>) -> RtResult<bool> {
         let player = taken.is_some();
-        let Some(at) = self.w.s.at(e) else {
+        // an actor that went into a collection has no next wake (M 6.1.2)
+        let Place::Map(at) = self.w.s.get(e).place else {
             return Ok(true);
         };
         if !self.w.s.get(e).alive {
@@ -661,6 +662,37 @@ impl<'m> Runner<'m> {
             return Err("it is not the player's turn".into());
         }
         Ok(())
+    }
+
+    /// An `anytime` command (RS 7.1): the seat's player runs it at once,
+    /// with or without its turn. It takes no time, and a turn the player
+    /// has stays. On the player's turn it is the turn's input as usual.
+    pub fn anytime(&mut self, n: SeatId, cmd: &CommandValue) -> RtResult<bool> {
+        if !self.w.is_anytime(&cmd.name) {
+            return Err(format!("`{}` is not an `anytime` command", cmd.name));
+        }
+        if self.awaiting == Some(n) {
+            return self.input(n, cmd);
+        }
+        let p = self
+            .w
+            .s
+            .player
+            .filter(|&p| self.w.s.get(p).alive && self.w.s.seat_of(p) == Some(n))
+            .ok_or_else(|| format!("seat {n} has no player"))?;
+        self.record_command(n, cmd);
+        self.w.s.acting = Some(p);
+        let outcome = self.w.start_command(p, cmd);
+        self.w.s.acting = None;
+        let ok = match outcome? {
+            Outcome::Done { .. } => true,
+            Outcome::Failed { .. } => false,
+            Outcome::Waiting { .. } | Outcome::Held { .. } => {
+                return Err(format!("`{}` is `anytime` and does not wait", cmd.name));
+            }
+        };
+        self.end_action()?;
+        Ok(ok)
     }
 
     /// `input` without a row in the log: a travel's step, whose row is

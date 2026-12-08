@@ -13,6 +13,7 @@ pub mod height;
 pub mod input;
 pub mod inspect;
 pub mod kernels;
+pub mod menu;
 pub mod path;
 pub mod play;
 pub mod profile;

@@ -49,6 +49,10 @@ tiles
 
 entity MARK
 - MARKED
+- BAG
+
+entity ROCK
+- blocks move
 
 map ROOM_A
 
@@ -82,8 +86,33 @@ legend:
 - W FLOOR as W
 - E FLOOR as E
 
+map ROOM_C
+
+```
+#####
+R...#
+W...#
+W...#
+#####
+```
+
+legend:
+- # WALL
+- . FLOOR
+- W FLOOR as W
+- R FLOOR as W with ROCK
+
+menu MENU_T
+- HOP
+- BACK back
+
 keys GAME
 - MOVE.EAST l
+- STD.WAIT .
+- TO_C c
+- HIDE x
+- HOP p
+- open MENU_T m
 - DIRS d
 - EDGE e
 - TO_B b
@@ -91,6 +120,9 @@ keys GAME
 - FETCH f
 
 component MARKED
+
+component BAG
+- items collection
 
 component OUT
 - a dir default none
@@ -100,6 +132,8 @@ component OUT
 - edge name default none
 - east bool default false
 - mark entity default none
+- hops number default 0
+- seen_at bool default true
 
 ```roguescript
 on begin():
@@ -133,6 +167,17 @@ command ALIGNED() cost 100:
 
 command FETCH() cost 0:
     travel(game.OUT.mark, to: actor.at + east)
+
+command TO_C() cost 100:
+    travel(actor, ROOM_C, at: W, align: E)
+
+command HIDE() cost 100:
+    bag = game.OUT.mark
+    move(actor, to: bag.BAG.items)
+
+command HOP() cost 0 anytime:
+    game.OUT.hops += 1
+    game.OUT.seen_at = actor.at != none
 ```
 "#;
 
@@ -251,4 +296,81 @@ fn a_cell_has_several_labels_and_align_names_the_group() {
     // map's groups; `align: E` takes the index in `E`
     press(&mut s, "l l l a");
     assert_eq!(at(&s), cell("ROOM_B", 0, 1));
+}
+
+#[test]
+fn a_blocking_traveller_lands_on_the_groups_nearest_free_cell() {
+    let m = model();
+    let mut s = Session::start(&m, 7).unwrap();
+    // `align: E` gives the first cell of ROOM_C's `W`, where a rock is
+    press(&mut s, "l l l c");
+    assert_eq!(at(&s), cell("ROOM_C", 0, 2));
+}
+
+#[test]
+fn an_anytime_command_runs_without_the_turn_and_replays() {
+    let m = model();
+    let mut s = Session::start(&m, 7).unwrap();
+    // into the mark's bag: the player has no turn there
+    press(&mut s, "x");
+    assert!(matches!(
+        s.r.w.s.get(s.r.w.s.player.unwrap()).place,
+        Place::In { .. }
+    ));
+    assert_eq!(s.press(".").unwrap(), "(no turn: a round goes by)");
+    let time = s.r.w.s.game.time;
+    assert_eq!(s.press("p").unwrap(), "HOP");
+    assert_eq!(s.r.w.s.game.time, time, "no time");
+    assert_eq!(out(&s, "hops"), Value::Number(1));
+    // a collection's member has no cell (RS 2.6)
+    assert_eq!(out(&s, "seen_at"), Value::Bool(false));
+    // the input log plays the same game again
+    let keys = ["x", ".", "p", ".", "p"];
+    let (_, log) = rlml_core::rt::play::transcript_and_log(&m, 7, &keys).unwrap();
+    let r = rlml_core::rt::input::Replay::start(&m, &log)
+        .unwrap()
+        .finish()
+        .unwrap();
+    let c = r.w.s.game.components.iter().find(|c| c.name == "OUT");
+    assert_eq!(c.and_then(|c| c.get("hops")), Some(&Value::Number(2)));
+}
+
+#[test]
+fn a_session_without_a_screen_chooses_from_a_menu() {
+    let m = model();
+    let mut s = Session::start(&m, 7).unwrap();
+    assert_eq!(
+        s.press("m").unwrap(),
+        "open MENU_T | menu MENU_T: 1 HOP, 2 BACK"
+    );
+    assert_eq!(s.press("1").unwrap(), "menu.choose HOP: HOP");
+    assert_eq!(out(&s, "hops"), Value::Number(1));
+    press(&mut s, "m");
+    assert_eq!(s.press("2").unwrap(), "menu.back");
+    assert_eq!(s.press("9").unwrap(), "(key `9` is not bound)");
+}
+
+#[test]
+fn an_anytime_command_is_free_and_asks_nothing() {
+    for (bad, want) in [
+        (
+            "command HOP() cost 0 anytime:",
+            "command HOP() cost 120 anytime:",
+        ),
+        (
+            "command HOP() cost 0 anytime:",
+            "command HOP(n: number) cost 0 anytime:",
+        ),
+    ] {
+        let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut f = MemFiles::default();
+        read_tree(&repo, &repo.join("lib"), &mut f.engine);
+        f.game.insert("game.rlml".into(), GAME.replace(bad, want));
+        let (_, r) = rlml_core::check_game(&f, "game.rlml");
+        let errors: Vec<String> = r.errors().map(|d| d.to_string()).collect();
+        assert!(
+            errors.iter().any(|e| e.contains("an `anytime` command")),
+            "{want}: {errors:#?}"
+        );
+    }
 }

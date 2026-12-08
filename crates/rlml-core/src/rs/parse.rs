@@ -673,11 +673,22 @@ impl Parser {
                     } else {
                         None
                     };
-                    let noverb = self.eat_word("noverb");
+                    // the modifiers in either order
+                    let (mut noverb, mut anytime) = (false, false);
+                    loop {
+                        if !noverb && self.eat_word("noverb") {
+                            noverb = true;
+                        } else if !anytime && self.eat_word("anytime") {
+                            anytime = true;
+                        } else {
+                            break;
+                        }
+                    }
                     ItemKind::Command {
                         params,
                         cost,
                         noverb,
+                        anytime,
                         body: self.block()?,
                     }
                 }

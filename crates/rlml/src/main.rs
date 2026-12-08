@@ -160,7 +160,8 @@ maps were chosen and the scores. --json prints the map, its figures,
 heights and locals as Kartografi reads them (MAP may be a generator).
 run plays a new game without a screen: each key is one player's turn,
 and the map, HP and log are printed after it. Keys are the key names of
-the game's `keys` contexts, separated by spaces (`l l > j`).
+the game's `keys` contexts, separated by spaces (`l l > j`). An open
+menu takes its rows by number from 1, esc goes back and enter closes it.
 play plays a new game in the terminal: the game's keys, esc for its
 pause menu where it binds one, ctrl+c to leave at once. Without --seed
 (or the game block's `seed`) a new game takes a seed of its own, which

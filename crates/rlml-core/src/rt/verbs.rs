@@ -309,6 +309,13 @@ impl World<'_> {
             .is_some_and(|(item, _, _)| matches!(item.kind, ItemKind::Command { noverb: true, .. }))
     }
 
+    /// Is the command taken without the player's turn (`anytime`, RS 7.1)?
+    pub fn is_anytime(&self, full: &str) -> bool {
+        self.decl_of(full).is_some_and(|(item, _, _)| {
+            matches!(item.kind, ItemKind::Command { anytime: true, .. })
+        })
+    }
+
     /// The verb coin (M 8.1): the candidates, in order, that `t` fits for
     /// one of their free parameters, each with that fill. A command
     /// without clickable parameters fits nothing.

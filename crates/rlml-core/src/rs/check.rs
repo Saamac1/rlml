@@ -223,7 +223,20 @@ fn check_decl(
                 b.body(body);
             });
         }
-        ItemKind::Command { params, body, .. } => run(Ctx::Command, true, &mut |b| {
+        ItemKind::Command {
+            params,
+            body,
+            cost,
+            anytime,
+            ..
+        } => run(Ctx::Command, true, &mut |b| {
+            // without a turn a command takes no time and asks nothing (RS 7.1)
+            if *anytime && *cost != Some(0) {
+                b.error(item.pos, "an `anytime` command is `cost 0` (RS 7.1)");
+            }
+            if *anytime && let Some(p) = params.first() {
+                b.error(p.pos, "an `anytime` command takes no parameters (RS 7.1)");
+            }
             b.params(params);
             let counts = params
                 .iter()

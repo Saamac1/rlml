@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 8.12.2026 (Adventuren vaiheen 3 löydökset):** `travel` vie liikkeen estävän siirtyjän kohderyhmän lähimpään vapaaseen ruutuun, kun valittu on toisen estäjän (luku [6.7](06-ajo.md#67-siirtyminen-kartalta-toiselle)). Pelaaja voi antaa `anytime`-komennon ilman vuoroa, ja syöteloki kirjaa sen tavallisena komentorivinä (luvut [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin) ja [4.4](04-satunnaisuus-ja-toistettavuus.md#44-syöteloki)). Toteutuksen korjaus: toimija, joka siirtää itsensä kokoelmaan omalla komennollaan, ei enää saa seuraavaa herätystä.
+
 **Korjaus 8.12.2026 (kokoelmasta kartalle):** toimija, joka siirtyy kokoelmasta kartalle `travel`-kutsulla, saa herätyksen kuten `move`-kutsulla, ja aktiivinen kartta vaihtuu ylimmän kantajan kartalta kohdekartalle; kokoelmasta lähtö ei lähetä uudelleen `leave`- ja `depart`-tapahtumia (luku [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin)). Toteutus antoi myös kokoelman jäsenen kentäksi `e.at` ylimmän kantajan ruudun, vaikka RogueScriptin luku 2.6 sanoo `none`; nyt `none`. Löydökset Adventure-testin vaiheesta 3.
 
 **Muutokset 8.12.2026 (Adventuren löydökset):** kysely `dir_to(a, b)` antaa askeleen suunnan kohti ruutua, `travel(e, to: p)` vie toisen kartan ruutuun, ja `travel(…, align: NIMIÖ)` nimeää lähtöryhmän, kun ruudulla on useampi nimiö (luku [9.3](09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot)). Löydökset Adventure-testin vaiheesta 2 ([RLML-adventure](../RLML-adventure.md)).

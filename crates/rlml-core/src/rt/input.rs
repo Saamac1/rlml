@@ -674,15 +674,16 @@ impl<'m> Replay<'m> {
                     .map(|(k, a)| Ok((k.clone(), a.value(&self.r.w.s)?)))
                     .collect::<RtResult<Vec<_>>>()
                     .map_err(err)?;
-                self.r
-                    .input(
-                        seat,
-                        &CommandValue {
-                            name: name.clone(),
-                            args,
-                        },
-                    )
-                    .map_err(err)?;
+                let cmd = CommandValue {
+                    name: name.clone(),
+                    args,
+                };
+                // an `anytime` command's row may come without a turn (RS 7.1)
+                if self.r.w.is_anytime(name) {
+                    self.r.anytime(seat, &cmd).map_err(err)?;
+                } else {
+                    self.r.input(seat, &cmd).map_err(err)?;
+                }
                 self.status = self.r.run(0)?;
             }
             Act::TravelTo { map, x, y } => {

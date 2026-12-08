@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 8.12.2026 (`anytime`):** komennon määre `anytime` ottaa maksuttoman, parametrittoman komennon vastaan myös ilman pelaajan vuoroa, esimerkiksi nieltynä tai lamaantuneena (luvut [7.1](07-komennot-ja-tekoaly.md#71-komennot) ja [12](12-kielioppi.md)). Löydös Adventure-testistä: alkuperäisen reset-kytkin.
+
 **Muutokset 8.12.2026 (nimiö arvona ja siirto ruutuun):** paljas nimi on nimiö siellä, missä tyyppi on `label`: `label`-parametrin argumentti, `-> label`-funktion `return` ja vertailu nimiöarvon kanssa (luku [2.6](02-yleinen-syntaksi.md#26-tyypit)). `travel(e, to: p)` vie toisen kartan ruutuun, ja `align: NIMIÖ` nimeää lähtöryhmän (luku [6.4](06-ruudut-ja-paikkahaku.md#64-siirtyminen-kartalta-toiselle)). Löydökset Adventure-testistä ([RLML-adventure](../RLML-adventure.md)).
 
 **Korjaus 7.12.2026 (reunan esimerkki):** luvun [6.4](06-ruudut-ja-paikkahaku.md#64-siirtyminen-kartalta-toiselle) reunaesimerkki siirsi takaisin pelaajan, joka astui saapumissarakkeessa pohjoiseen tai etelään, koska saapumisruutu kuuluu kohdekartan reunaryhmään. Käsittelijät vertaavat nyt askeleen suuntaa, ja luku viittaa vakiokirjaston `EDGE_STEP`-käsittelijään.

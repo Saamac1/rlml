@@ -22,7 +22,8 @@ menu VICTORY final
 - NEW_GAME new_game
 - EXIT
 
-menu DEFEAT final
+menu DEFEAT
+- RESET
 - NEW_GAME new_game
 - EXIT
 

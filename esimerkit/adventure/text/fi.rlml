@@ -16,8 +16,7 @@ MESSAGE.DRAGON.ATE Sinut nielaisi {DRAGON}!
 MESSAGE.DRAGON.SLAIN Surmasit: {DRAGON}.
 EATEN.TEXT Lohikäärmeen vatsassa on pimeää. Tarina päättyy tähän, ellei aloita alusta.
 DEFEAT.TITLE Tappio
-EATEN.RESET Aloita linnasta
-EATEN.GIVE_UP Luovuta
+DEFEAT.RESET Aloita linnasta
 DEFEAT.NEW_GAME Uusi peli
 DEFEAT.EXIT Poistu
 VICTORY.TEXT Malja on kotona keltaisessa linnassa. Valtakunta on pelastettu!

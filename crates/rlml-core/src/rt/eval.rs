@@ -3900,7 +3900,21 @@ impl World<'_> {
             } else {
                 self.rng.below(cells.len() as u64) as usize
             };
-            let to = cells[i];
+            // a blocking traveller does not land on another blocker: the
+            // group's nearest free cell, the group's order on a tie (M 6.7)
+            let to = if t.to.is_none()
+                && self.entity_blocks(t.who, "move")
+                && self.blocks_entities(cells[i], "move", Some(t.who))
+            {
+                cells
+                    .iter()
+                    .copied()
+                    .filter(|c| !self.blocks_entities(*c, "move", Some(t.who)))
+                    .min_by_key(|c| c.distance(cells[i]))
+                    .unwrap_or(cells[i])
+            } else {
+                cells[i]
+            };
             // the wake moves to the target map's clock with its wait kept (M 6.1.8)
             self.s.get_mut(t.who).place = Place::Map(to);
             if let Some(left) = left {

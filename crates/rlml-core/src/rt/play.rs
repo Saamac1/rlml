@@ -3,6 +3,7 @@
 //! player's turns. Same seed and keys, same transcript.
 
 use super::input::{InputLog, Replay};
+use super::menu::{ItemAction, Layer, Menu, Menus};
 use super::run::{Runner, Status};
 use super::value::{CommandValue, Value};
 use super::world::{RtResult, World};
@@ -14,7 +15,7 @@ use crate::names;
 pub enum Action {
     /// A command by full name.
     Command(String),
-    /// `open MENU`; menus are not supported yet.
+    /// `open MENU` (D 11.2).
     Open(String),
     /// An engine action such as `pass` (M 9.1).
     Engine(String),
@@ -25,6 +26,10 @@ pub struct Session<'m> {
     pub lang: String,
     keys: Vec<(String, Action)>,
     log_seen: usize,
+    /// Open menus: a key `open MENU`'s or the one a scene's `open` waits
+    /// for (`scene_menu`). Items are chosen by number from 1.
+    menus: Menus,
+    scene_menu: bool,
 }
 
 /// The game's keys: its base context and `ALWAYS` (D 11.3), a later row
@@ -83,6 +88,8 @@ impl<'m> Session<'m> {
             lang,
             keys: keymap(m),
             log_seen: 0,
+            menus: Menus::default(),
+            scene_menu: false,
         };
         s.r.run(0)?;
         Ok(s)
@@ -141,6 +148,164 @@ impl<'m> Session<'m> {
     /// Presses a key on the player's turn and runs to the next one. Returns
     /// a note for the transcript.
     pub fn press(&mut self, key: &str) -> RtResult<String> {
+        let mut note = if self.menus.is_open() {
+            self.menu_key(key)?
+        } else {
+            self.press_game(key)?
+        };
+        // the menu a scene's `open` waits for shows as a layer (RS 9.7)
+        if !self.menus.is_open()
+            && let Some(super::world::Pause::Open { name, .. }) = self.r.scene_pause().cloned()
+            && let Some(menu) = Menu::read(self.r.w.m, &name)
+        {
+            let layer = Layer::open(&mut self.r.w, menu);
+            self.menus.layers.push(layer);
+            self.scene_menu = true;
+        }
+        if self.menus.is_open() && !note.contains("| menu ") {
+            note.push_str(&format!(" | {}", self.menu_note()));
+        }
+        Ok(note)
+    }
+
+    /// The top menu's rows as a note: `menu NAME: 1 ITEM, 2 ITEM (dim)`.
+    fn menu_note(&mut self) -> String {
+        let Some(l) = self.menus.top() else {
+            return String::new();
+        };
+        let rows: Vec<String> = l
+            .rows
+            .iter()
+            .enumerate()
+            .map(|(i, r)| {
+                let key = &l.menu.items[r.item].key;
+                let dim = if r.enabled { "" } else { " (dim)" };
+                format!("{} {key}{dim}", i + 1)
+            })
+            .collect();
+        format!("menu {}: {}", l.menu.full, rows.join(", "))
+    }
+
+    /// A key while a menu is open: a number chooses a row, `esc` goes
+    /// back and `enter` closes (D 11.2).
+    fn menu_key(&mut self, key: &str) -> RtResult<String> {
+        match key {
+            "esc" => {
+                self.menus.back();
+                return self.menus_left("back");
+            }
+            "enter" => {
+                self.menus.close();
+                return self.menus_left("close");
+            }
+            _ => {}
+        }
+        let Some(layer) = self.menus.top() else {
+            return Ok(String::new());
+        };
+        let Some(row) = key
+            .parse::<usize>()
+            .ok()
+            .and_then(|i| i.checked_sub(1))
+            .and_then(|i| layer.rows.get(i).copied())
+        else {
+            return Ok(format!("(a menu is open: `{key}` does nothing)"));
+        };
+        let item = layer.menu.items[row.item].clone();
+        if !row.enabled {
+            return Ok(format!("({} cannot be chosen)", item.key));
+        }
+        match item.action {
+            ItemAction::Command(c) => {
+                // a command closes the menus first, as on the screen
+                self.menus.close();
+                let left = self.menus_left("close")?;
+                if self.menus.is_open() {
+                    return Ok(left);
+                }
+                let done = self.command(&c)?;
+                Ok(format!("menu.choose {}: {done}", item.key))
+            }
+            ItemAction::Open { menu, stack } => {
+                self.menus.open(&mut self.r.w, &menu, stack);
+                Ok(format!("menu.choose {}", item.key))
+            }
+            ItemAction::Engine(a) if a == "back" => {
+                self.menus.back();
+                self.menus_left("back")
+            }
+            ItemAction::Engine(a) if a == "close" || a == "resume" => {
+                self.menus.close();
+                self.menus_left("close")
+            }
+            ItemAction::Engine(a) => Ok(format!(
+                "({}: `{a}` is not supported without a screen)",
+                item.key
+            )),
+            _ => Ok(format!("({}: not supported without a screen)", item.key)),
+        }
+    }
+
+    /// After `back` or `close`: when the scene's menu closed, the scene
+    /// goes on (`scene.close`).
+    fn menus_left(&mut self, what: &str) -> RtResult<String> {
+        if self.scene_menu && !self.menus.is_open() {
+            self.scene_menu = false;
+            self.r.scene_closed()?;
+            self.r.run(0)?;
+            return Ok("scene.close".into());
+        }
+        if self.menus.is_open() {
+            return Ok(format!("menu.{what} | {}", self.menu_note()));
+        }
+        Ok(format!("menu.{what}"))
+    }
+
+    /// The player's command `c`: on the player's turn, or an `anytime`
+    /// command without it (RS 7.1); without a turn any other command lets
+    /// a round go by (M 6.1.2).
+    fn command(&mut self, c: &str) -> RtResult<String> {
+        let cmd = CommandValue {
+            name: c.to_string(),
+            args: vec![],
+        };
+        let player = self.r.w.s.player.filter(|&p| self.r.w.s.get(p).alive);
+        if self.r.w.is_anytime(c)
+            && let Some(n) = player.and_then(|p| self.r.w.s.seat_of(p))
+        {
+            let ok = self.r.anytime(n, &cmd)?;
+            self.r.run(0)?;
+            return Ok(if ok {
+                c.to_string()
+            } else {
+                format!("{c} failed")
+            });
+        }
+        if player.is_none() || self.r.awaiting().is_none() {
+            // without a player's turn the world goes on, a round a key (M 6.1.2)
+            self.r.run(1)?;
+            return Ok(if player.is_none() {
+                "(no player: a round goes by)".into()
+            } else {
+                "(no turn: a round goes by)".into()
+            });
+        }
+        let ok = self.r.player(&cmd)?;
+        match self.r.run(0)? {
+            Status::Input | Status::Scene => {}
+            // a dead player: the world goes on at the `round` pace for a round
+            Status::NoPlayer { .. } => {
+                self.r.run(1)?;
+            }
+        }
+        Ok(if ok {
+            c.to_string()
+        } else {
+            format!("{c} failed")
+        })
+    }
+
+    fn press_game(&mut self, key: &str) -> RtResult<String> {
         // a scene takes the engine's SCENE keys (M 8): `enter` or `space`
         // confirms, `tab` skips, `r` starts it again and `backspace` rewinds
         if self.r.in_scene() {
@@ -165,6 +330,8 @@ impl<'m> Session<'m> {
                 return Ok("scene.answer none".into());
             }
             if matches!(self.r.scene_pause(), Some(Pause::Open { .. })) && key == "enter" {
+                self.menus.clear();
+                self.scene_menu = false;
                 self.r.scene_closed()?;
                 self.r.run(0)?;
                 return Ok("scene.close".into());
@@ -195,7 +362,10 @@ impl<'m> Session<'m> {
         let note = match self.action(key).cloned() {
             None => return Ok(format!("(key `{key}` is not bound)")),
             Some(Action::Open(menu)) => {
-                return Ok(format!("(menu {menu}: menus are not supported yet)"));
+                if !self.menus.open(&mut self.r.w, &menu, false) {
+                    return Ok(format!("({menu} is not a menu)"));
+                }
+                return Ok(format!("open {menu}"));
             }
             Some(Action::Engine(a)) if a == "pass" => {
                 // without a player's turn, `pass` runs the next round (M 6.1.2)
@@ -205,18 +375,7 @@ impl<'m> Session<'m> {
                 "pass".to_string()
             }
             Some(Action::Engine(a)) => return Ok(format!("({a}: not supported yet)")),
-            Some(Action::Command(c)) => {
-                if !player_alive {
-                    // without a player the world goes on, a round a key (M 6.1.2)
-                    self.r.run(1)?;
-                    return Ok("(no player: a round goes by)".into());
-                }
-                let ok = self.r.player(&CommandValue {
-                    name: c.clone(),
-                    args: vec![],
-                })?;
-                if ok { c } else { format!("{c} failed") }
-            }
+            Some(Action::Command(c)) => return self.command(&c),
         };
         match self.r.run(0)? {
             Status::Input | Status::Scene => {}

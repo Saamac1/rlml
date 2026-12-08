@@ -62,7 +62,7 @@ Syöteloki kirjaa pelikerran syötteet siinä järjestyksessä kuin moottori aja
 
 | Syöte | Rivi |
 | --- | --- |
-| pelaajan komento | komento täytettyine argumentteineen, myös parametrikyselyn vastaukset, `count`-lähteen luku ([RS 7.1](../roguescript/07-komennot-ja-tekoaly.md#71-komennot)) ja verbivalikon klikkaukset (luku [8.1](08-syote.md#81-hiiri)); näppäimiä, klikkauksia ja kyselyn vaiheita ei kirjata |
+| pelaajan komento | komento täytettyine argumentteineen, myös `anytime`-komento ilman vuoroa, jonka toisto ajaa rivin hetkellä, myös parametrikyselyn vastaukset, `count`-lähteen luku ([RS 7.1](../roguescript/07-komennot-ja-tekoaly.md#71-komennot)) ja verbivalikon klikkaukset (luku [8.1](08-syote.md#81-hiiri)); näppäimiä, klikkauksia ja kyselyn vaiheita ei kirjata |
 | `idle`-ajastimen laukeaminen | ajettu komento kuten pelaajan komento; `idle` on pelaajan asetus eikä pelin dataa ([D 3.2](../dataformaatit/03-tiedostot-ja-include.md#32-pelaajan-oma-data)), joten toisto ei laske komentoa uudelleen (luku [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin)) |
 | kiireen (`hurry`) laukeaminen | ajettu `rest`-komento kuten pelaajan komento; kiireen aika on tilaa, mutta seinäkello ei ole, joten toisto ei laske komentoa uudelleen (luku [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin)) |
 | tahdin (`pace`) vuoro | puskurista ajettu komento kuten pelaajan komento, ja tyhjän puskurin tai epäonnistumisen jälkeinen `rest`-komento kuten kiireen lepo; painallushetkeä ei kirjata, koska vain kulutus vaikuttaa pelin kulkuun, joten toisto ei tarvitse kelloa (luku [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin)) |
