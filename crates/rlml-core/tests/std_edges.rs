@@ -1,7 +1,8 @@
 //! The standard library's room edges (STD 5, `EDGE_STEP`): a step outward
 //! into an edge opening comes out at the same place of the neighbour's
 //! opposite edge, an opening without a neighbour is a dead end, and a
-//! jump that is not a step does not cross.
+//! jump that is not a step does not cross. A game's `EDGE_TO` changes the
+//! neighbours.
 
 use std::path::Path;
 
@@ -94,10 +95,15 @@ command JUMP() cost 120:
 "#;
 
 fn model() -> Model {
+    model_with("")
+}
+
+fn model_with(extra: &str) -> Model {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut f = MemFiles::default();
     read_tree(&repo, &repo.join("lib"), &mut f.engine);
-    f.game.insert("game.rlml".into(), GAME.into());
+    f.game
+        .insert("game.rlml".into(), format!("{GAME}\n{extra}"));
     let (m, r) = rlml_core::check_game(&f, "game.rlml");
     let errors: Vec<String> = r.errors().map(|d| d.to_string()).collect();
     assert!(errors.is_empty(), "{errors:#?}");
@@ -155,4 +161,18 @@ fn an_opening_with_its_label_but_no_variable_stays_put() {
     let mut s = Session::start(&m, 7).unwrap();
     // the south opening is labelled `S`, and ROOM_A has no `S` variable
     assert_eq!(press(&mut s, "l j"), cell("ROOM_A", 2, 2));
+}
+
+#[test]
+fn a_games_edge_to_changes_the_neighbour() {
+    // the west opening leads to ROOM_B though ROOM_A has no `W` variable,
+    // and the east one nowhere
+    let m = model_with(
+        "```roguescript\n\
+         override query STD.EDGE_TO(who: entity, side: label) -> name:\n    \
+         if side == W:\n        return ROOM_B\n    return none\n```\n",
+    );
+    let mut s = Session::start(&m, 7).unwrap();
+    assert_eq!(press(&mut s, "l l l"), cell("ROOM_A", 4, 1));
+    assert_eq!(press(&mut s, "h h h h"), cell("ROOM_B", 4, 1));
 }

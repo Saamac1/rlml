@@ -416,7 +416,7 @@ pub fn game_field(name: &str) -> Option<Ty> {
     use Ty::*;
     Some(match name {
         "start" | "keys" | "title" | "layout" | "naming" | "neighbors" | "walk" | "walk_stop"
-        | "leader" | "rest" | "follow_ai" => Name,
+        | "leader" | "rest" | "follow_ai" | "choice" => Name,
         "at" => Area,
         "seed" | "turn" | "time" | "call_depth" | "loop_steps" | "masking" | "follow_distance"
         | "hurry" => Number,

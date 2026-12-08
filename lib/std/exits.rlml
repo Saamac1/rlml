@@ -74,19 +74,31 @@ on arrive(who, map, p) as GROUP_ARRIVAL when seat_of(who) != none or who has FOL
 ## Huoneen reunat
 
 > Huonepelin reunat (STD 5): reunan aukot ovat nimiöryhmiä `N`, `S`, `E`
-> ja `W`, ja naapurit ovat kartan muuttujissa samoilla nimillä.
+> ja `W`, ja naapurit ovat kartan muuttujissa samoilla nimillä. Kysely
+> `EDGE_TO` antaa naapurin; peli voi korvata sen vaihtaakseen naapureita.
 
 ```roguescript
 query EDGE_CROSSES(who: entity) -> bool:
     return true
 
+query EDGE_TO(who: entity, side: label) -> name:
+    if side == N and map.N != 0:
+        return map.N
+    if side == S and map.S != 0:
+        return map.S
+    if side == E and map.E != 0:
+        return map.E
+    if side == W and map.W != 0:
+        return map.W
+    return none
+
 after enter(who, p, prev) as EDGE_STEP when prev != none and distance(p, prev) == 1 and EDGE_CROSSES(who):
-    if p.y < prev.y and p in label(N) and map.N != 0:
-        travel(who, map.N, at: S, align: N)
-    elif p.y > prev.y and p in label(S) and map.S != 0:
-        travel(who, map.S, at: N, align: S)
-    elif p.x > prev.x and p in label(E) and map.E != 0:
-        travel(who, map.E, at: W, align: E)
-    elif p.x < prev.x and p in label(W) and map.W != 0:
-        travel(who, map.W, at: E, align: W)
+    if p.y < prev.y and p in label(N) and EDGE_TO(who, N) != none:
+        travel(who, EDGE_TO(who, N), at: S, align: N)
+    elif p.y > prev.y and p in label(S) and EDGE_TO(who, S) != none:
+        travel(who, EDGE_TO(who, S), at: N, align: S)
+    elif p.x > prev.x and p in label(E) and EDGE_TO(who, E) != none:
+        travel(who, EDGE_TO(who, E), at: W, align: E)
+    elif p.x < prev.x and p in label(W) and EDGE_TO(who, W) != none:
+        travel(who, EDGE_TO(who, W), at: E, align: W)
 ```

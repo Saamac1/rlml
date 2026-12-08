@@ -153,6 +153,8 @@ rlml inspect PELI --set entity#0.HP.now=1 entity#0.HP
 2. `--set` kirjoittaa arvon niiden jälkeen.
 3. Lopuksi polut tulostetaan.
 
+Polun kartan nimi voi sisältää pisteitä (`map.ROOM.MAZE.B.vars`). Pelin, jolla on alkuvalikko, vaihtoehdon antaa `--choice AVAIN` (`game.choice`, [D 3.3](dataformaatit/03-tiedostot-ja-include.md#33-aloitus)); sama valitsin toimii komennoissa `rlml run` ja `rlml bench`.
+
 Ilman polkuja komento listaa juuret.
 
 ## Modin vienti ja yhdistäminen peliin

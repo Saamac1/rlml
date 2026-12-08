@@ -32,6 +32,9 @@ query CAN_STEP(who: entity, to: pos) -> bool:
 query LEASHED(who: entity, to: pos) -> bool:
     return leashed(who, to)
 
+query PASSABLE(who: entity, to: pos) -> bool:
+    return not blocks(to, move, for: who)
+
 query BLOCKER(who: entity, to: pos) -> entity:
     return (entities(in: to) where it != who and blocks(it, move, tiles: false)).first
 
@@ -63,7 +66,7 @@ command STEP(to: pos) cost 120:
             DO_STEP(actor, to)
             return
         return false
-    if blocks(to, move, for: actor):
+    if not PASSABLE(actor, to):
         return false
     climb = CLIMB_WAIT(actor, to)
     if climb > 0:

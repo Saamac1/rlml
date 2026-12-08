@@ -137,12 +137,12 @@ impl Files for DiskFiles {
 }
 
 const USAGE: &str = "usage: rlml check GAME [--lib DIR]
-       rlml run GAME [--seed N] [--keys \"KEY KEY …\"] [--log-out FILE] [--break FILE:LINE …] [--lib DIR]
+       rlml run GAME [--seed N] [--choice KEY] [--keys \"KEY KEY …\"] [--log-out FILE] [--break FILE:LINE …] [--lib DIR]
        rlml play GAME [--seed N] [--log-out FILE] [--data DIR] [--dev [--break FILE:LINE …]] [--lib DIR]
        (every command also takes --mod NAME, again for more mods)
        rlml replay GAME LOG [--lib DIR]
-       rlml inspect GAME [--seed N] [--keys \"KEY …\"] [--set PATH=VALUE …] [PATH …] [--lib DIR]
-       rlml bench GAME [--seed N] [--keys \"KEY …\" | --keys-file FILE] [--repeat N] [--lib DIR]
+       rlml inspect GAME [--seed N] [--choice KEY] [--keys \"KEY …\"] [--set PATH=VALUE …] [PATH …] [--lib DIR]
+       rlml bench GAME [--seed N] [--choice KEY] [--keys \"KEY …\" | --keys-file FILE] [--repeat N] [--lib DIR]
        rlml mod export GAME NAME [--dry-run] [--lib DIR]
        rlml mod merge GAME NAME [--dry-run] [--yes] [--lib DIR]
        rlml gen GAME MAP [--seed N] [--set NAME=VALUE …] [--show NAME] [--samples N] [--json] [--lib DIR]
@@ -244,6 +244,7 @@ fn main() -> ExitCode {
     let mut seed: Option<u64> = None;
     let mut keys = String::new();
     let mut log_out: Option<PathBuf> = None;
+    let mut choice: Option<String> = None;
     let mut log_in: Option<PathBuf> = None;
     let mut data: Option<PathBuf> = None;
     let mut i = 0;
@@ -304,6 +305,13 @@ fn main() -> ExitCode {
             }
             "--log-out" if (command == "run" || command == "play") && i + 1 < args.len() => {
                 log_out = Some(PathBuf::from(&args[i + 1]));
+                i += 1;
+            }
+            "--choice"
+                if ["run", "bench", "inspect"].contains(&command.as_str())
+                    && i + 1 < args.len() =>
+            {
+                choice = Some(args[i + 1].clone());
                 i += 1;
             }
             "--dev" if command == "play" => dev = true,
@@ -675,7 +683,13 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
         let keys: Vec<&str> = keys.split_whitespace().collect();
-        return match rlml_core::rt::play::transcript_with(&model, seed, &keys, &breaks) {
+        return match rlml_core::rt::play::transcript_with(
+            &model,
+            seed,
+            choice.as_deref(),
+            &keys,
+            &breaks,
+        ) {
             Ok((t, log)) => {
                 print!("{t}");
                 if let Some(path) = &log_out
@@ -701,7 +715,8 @@ fn main() -> ExitCode {
         }
         let keys: Vec<&str> = keys.split_whitespace().collect();
         let run = || -> Result<(String, bool), String> {
-            let mut s = rlml_core::rt::play::Session::start(&model, seed)?;
+            let mut s =
+                rlml_core::rt::play::Session::start_choice(&model, seed, choice.as_deref())?;
             for k in &keys {
                 s.press(k)?;
             }
@@ -755,7 +770,7 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
         let keys: Vec<&str> = keys.split_whitespace().collect();
-        return match bench(&model, seed, &keys, repeat, loaded) {
+        return match bench(&model, seed, choice.as_deref(), &keys, repeat, loaded) {
             Ok(text) => {
                 print!("{text}");
                 ExitCode::SUCCESS
@@ -844,13 +859,14 @@ fn write_log(path: &Path, log: &rlml_core::rt::input::InputLog) -> Result<(), St
 fn bench(
     m: &rlml_core::model::Model,
     seed: u64,
+    choice: Option<&str>,
     keys: &[&str],
     repeat: u32,
     loaded: std::time::Duration,
 ) -> Result<String, String> {
     use rlml_core::rt::stats;
     let starting = std::time::Instant::now();
-    let mut s = rlml_core::rt::play::Session::start(m, seed)?;
+    let mut s = rlml_core::rt::play::Session::start_choice(m, seed, choice)?;
     let started = starting.elapsed();
     stats::reset();
     let playing = std::time::Instant::now();

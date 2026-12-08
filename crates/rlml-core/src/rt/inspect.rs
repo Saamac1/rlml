@@ -144,8 +144,20 @@ impl Runner<'_> {
             ("game", None) => self.inspect_game(rest, path),
             ("maps", None) => self.inspect_maps().at(rest, path),
             ("map", None) => {
-                let (name, rest) = rest.split_first().ok_or("inspect: `map.NAME`")?;
-                self.inspect_map(name)?.at(rest, path)
+                if rest.is_empty() {
+                    return Err("inspect: `map.NAME`".into());
+                }
+                // a dotted name (`map.ROOM.MAZE.B`) takes its segments,
+                // the longest that names a loaded map first
+                let take = (1..=rest.len())
+                    .rev()
+                    .find(|&n| {
+                        let name = rest[..n].join(".");
+                        self.w.s.maps.iter().any(|m| m.name == name)
+                    })
+                    .unwrap_or(1);
+                self.inspect_map(&rest[..take].join("."))?
+                    .at(&rest[take..], path)
             }
             ("entities", None) => self.inspect_entities().at(rest, path),
             ("entity", Some(n)) => {

@@ -990,9 +990,15 @@ fn ryhma() -> MemFiles {
 }
 
 fn golden_of(f: MemFiles, name: &str, keys: &str) {
+    golden_choice_of(f, name, None, keys)
+}
+
+/// `golden_of` for a game started by its `title` menu's item `choice`
+/// (`game.choice`, D 3.3).
+fn golden_choice_of(f: MemFiles, name: &str, choice: Option<&str>, keys: &str) {
     let m = model(&f);
     let keys: Vec<&str> = keys.split_whitespace().collect();
-    let got = rlml_core::rt::play::transcript(&m, 7, &keys).unwrap();
+    let got = rlml_core::rt::play::transcript_choice(&m, 7, choice, &keys).unwrap();
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/golden")
         .join(format!("{name}.txt"));
@@ -1015,23 +1021,23 @@ fn golden_of(f: MemFiles, name: &str, keys: &str) {
             want.lines().nth(line)
         );
     }
-    replays_the_same(&m, &keys);
-    saves_at_every_turn(&m, &keys);
+    replays_the_same(&m, choice, &keys);
+    saves_at_every_turn(&m, choice, &keys);
 }
 
 /// At every input wait the game is saved as text, read back and loaded,
 /// and the rest of the keys give the same game as without the save
 /// (M 5.2). A foreground scene cannot be saved, so a cut inside one is
 /// skipped.
-fn saves_at_every_turn(m: &Model, keys: &[&str]) {
+fn saves_at_every_turn(m: &Model, choice: Option<&str>, keys: &[&str]) {
     use rlml_core::rt::play::Session;
     use rlml_core::rt::save::Save;
-    let mut whole = Session::start(m, 7).unwrap();
+    let mut whole = Session::start_choice(m, 7, choice).unwrap();
     for k in keys {
         whole.press(k).unwrap();
     }
     for cut in 0..=keys.len() {
-        let mut s = Session::start(m, 7).unwrap();
+        let mut s = Session::start_choice(m, 7, choice).unwrap();
         for k in &keys[..cut] {
             s.press(k).unwrap();
         }
@@ -1059,9 +1065,9 @@ fn saves_at_every_turn(m: &Model, keys: &[&str]) {
 
 /// The keys' input log, written and read back, replays to the same game:
 /// state, stream, messages and the log itself (M 4.4).
-fn replays_the_same(m: &Model, keys: &[&str]) {
+fn replays_the_same(m: &Model, choice: Option<&str>, keys: &[&str]) {
     use rlml_core::rt::input::{Act, InputLog, Replay};
-    let mut s = rlml_core::rt::play::Session::start(m, 7).unwrap();
+    let mut s = rlml_core::rt::play::Session::start_choice(m, 7, choice).unwrap();
     for k in keys {
         s.press(k).unwrap();
     }
@@ -1926,7 +1932,7 @@ fn adventure_step4() -> MemFiles {
     let mut f = adventure();
     let world = f.game.get_mut("logic/world.rlml").unwrap();
     *world = world.replace(
-        "    start(GAME_SELECT())\n",
+        "    if game.choice == GAME_1:\n        SETUP_GAME(1)\n    elif game.choice == GAME_3:\n        SETUP_GAME(3)\n    else:\n        SETUP_GAME(2)\n",
         "    game.SETUP.option = 1\n    hurry(100ms)\n",
     );
     let gold = f.game.get_mut("maps/gold.rlml").unwrap();
@@ -2277,7 +2283,7 @@ fn adventure_the_bat_carries_things_where_the_player_is_not() {
 /// dark catacombs.
 fn adventure_world_keys() -> String {
     format!(
-        "enter 2 j j b b b b {}b b {}j j j j j j j j",
+        "j j b b b b {}b b {}j j j j j j j j",
         "h ".repeat(15),
         "h ".repeat(16)
     )
@@ -2285,7 +2291,12 @@ fn adventure_world_keys() -> String {
 
 #[test]
 fn golden_adventure_world() {
-    golden_of(adventure(), "adventure_world", &adventure_world_keys());
+    golden_choice_of(
+        adventure(),
+        "adventure_world",
+        Some("GAME_2"),
+        &adventure_world_keys(),
+    );
 }
 
 /// Step 4: a slain dragon does not block, and the bat carries it; `r`
@@ -2348,24 +2359,19 @@ fn adventure_the_bat_carries_a_dead_dragon() {
 fn adventure_options_place_the_things() {
     use rlml_core::rt::play::Session;
     let m = model(&adventure());
-    let start = |option: &str| {
-        let mut s = Session::start(&m, 7).unwrap();
-        s.press("enter").unwrap();
-        s.press(option).unwrap();
-        s
-    };
-    let s = start("1");
+    let start = |option: &str| Session::start_choice(&m, 7, Some(option)).unwrap();
+    let s = start("GAME_1");
     assert_eq!(thing_at(&s.r.w, "KEY.BLUE").0, "ROOM.MAZE.A");
     assert_eq!(thing_at(&s.r.w, "CHALICE").0, "ROOM.BLUE_INSIDE");
     assert_eq!(s.r.w.s.game.hurry, 100);
-    let s = start("2");
+    let s = start("GAME_2");
     assert_eq!(thing_at(&s.r.w, "KEY.BLUE").0, "ROOM.CATACOMB.FAR");
     assert_eq!(
         thing_at(&s.r.w, "CHALICE"),
         ("ROOM.BLACK_INSIDE".into(), 20, 2)
     );
     // option 3: each thing in another open room, the same for the same seed
-    let s = start("3");
+    let s = start("GAME_3");
     let kinds = [
         "KEY.GOLD",
         "KEY.BLUE",
@@ -2381,7 +2387,7 @@ fn adventure_options_place_the_things() {
     for r in &rooms {
         assert!(!r.ends_with("_INSIDE"), "{rooms:?}");
     }
-    let again = start("3");
+    let again = start("GAME_3");
     let rooms2: Vec<String> = kinds.iter().map(|k| thing_at(&again.r.w, k).0).collect();
     assert_eq!(rooms, rooms2);
 }
@@ -2663,7 +2669,7 @@ fn other_game_saves_and_replays() {
     for t in tests {
         let text = std::fs::read_to_string(&t).unwrap();
         let keys: Vec<&str> = text.split_whitespace().collect();
-        replays_the_same(&m, &keys);
+        replays_the_same(&m, None, &keys);
         let mut whole = rlml_core::rt::play::Session::start(&m, 7).unwrap();
         for k in &keys {
             whole.press(k).unwrap();
@@ -2940,9 +2946,8 @@ mod adventure_bot {
 
     impl<'m> Bot<'m> {
         pub fn start(m: &'m Model, seed: u64, option: i32) -> Self {
-            let mut s = Session::start(m, seed).unwrap();
-            s.press("enter").unwrap();
-            s.press(&option.to_string()).unwrap();
+            let choice = format!("GAME_{option}");
+            let s = Session::start_choice(m, seed, Some(&choice)).unwrap();
             Bot { s, option }
         }
 

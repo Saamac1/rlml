@@ -82,13 +82,15 @@ while rooms.count < want:
   | --- | --- | --- |
   | `==` `!=` | mitkä tahansa | `bool` |
   | `<` `<=` `>` `>=` | kaksi lukua tai kaksi prosenttia | `bool` |
-  | `+` | kaksi lukua, kaksi prosenttia, kaksi tekstiä tai ruutu ja suunta | luku, prosentti, teksti tai ruutu |
+  | `+` | kaksi lukua, kaksi prosenttia, kaksi tekstiä, kaksi saman jäsentyypin listaa tai ruutu ja suunta | luku, prosentti, teksti, lista tai ruutu |
   | `-` | kaksi lukua, kaksi prosenttia, alue tai ruutu ja alueeksi kelpaava, reitti ja ruutu, alue tai lista | luku, prosentti tai alue |
   | `*` | kaksi lukua tai luku ja prosentti | luku |
   | `/` `%` | kaksi lukua | luku |
   | `and` `or` | kaksi totuusarvoa tai kaksi alueeksi kelpaavaa | `bool` tai alue |
   | `-x` | luku, noppa, prosentti tai suunta | sama (noppa heitetään) |
   | `not x` | totuusarvo | `bool` |
+
+  Listojen `a + b` on uusi lista, jossa on ensin `a`:n ja sitten `b`:n jäsenet (`small + [ROOM.CORRIDOR.WEST]`). Kumpikaan lista ei muutu. Listojen jäsentyypin on oltava sama. Sijoitus `l += x` lisää yhä yhden jäsenen, myös kun `x` on lista.
 
   `and` ja `or` jättävät oikean puolen laskematta, kun vasen ratkaisee (`true or x`), mutta tarkistin vaatii silti totuusarvon kummallekin puolelle. Lista, jossa on muuta kuin ruutuja tai entiteettejä, on alueena käyttöhetken virhe.
 - **Suunnat.** `-d` on suunnan vastasuunta (`-north` on `south`, `-front` on `back`), ja `-none` on `none`.

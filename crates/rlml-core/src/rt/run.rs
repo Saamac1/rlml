@@ -114,6 +114,7 @@ impl<'m> Runner<'m> {
         let inputs = InputLog {
             seed: w.s.game.seed,
             seats: w.s.seats.len() as SeatId,
+            choice: w.s.game.choice.clone(),
             profile: w.profile_start.clone(),
             mods: w.m.mods.iter().map(|(n, _)| n.clone()).collect(),
             ..InputLog::default()

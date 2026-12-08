@@ -41,43 +41,12 @@ impl Runner<'_> {
         maps
     }
 
-    /// A map's neighbourhood beyond itself: the maps the game's `neighbors`
-    /// query gives for it, loaded when they are not yet (M 6.1.10). One
-    /// step only: a neighbour's neighbours do not come along.
+    /// A map's neighbourhood beyond itself (`World::neighbourhood`).
     fn neighbourhood(&mut self, map: MapId) -> RtResult<Vec<MapId>> {
-        let Some(q) = self.neighbors.clone() else {
-            return Ok(vec![]);
-        };
-        let mut env = Env::new(BodyKind::Handler, "neighbors", None, "<engine>");
-        env.map = Some(map);
-        let name = self.w.s.maps[map].name.clone();
-        let v = self
-            .w
-            .call_function(&q, vec![(None, Value::Name(name))], &mut env)?;
-        let names: Vec<String> = match v {
-            Value::List(l) => l
-                .into_iter()
-                .filter_map(|v| match v {
-                    Value::Name(n) => Some(n),
-                    _ => None,
-                })
-                .collect(),
-            Value::None => vec![],
-            other => return Err(format!("`neighbors` gave {other:?}, not a list of names")),
-        };
-        let mut out = Vec::new();
-        for n in names {
-            // a map not loaded yet loads as `travel` loads it (M 6.7)
-            let id = self
-                .w
-                .load_map(&n)
-                .map_err(|e| format!("`neighbors`: `{n}` is no map: {e}"))?;
-            self.w.flush_created(&env)?;
-            if id != map {
-                out.push(id);
-            }
+        match self.neighbors.clone() {
+            Some(q) => self.w.neighbourhood(&q, map),
+            None => Ok(vec![]),
         }
-        Ok(out)
     }
 
     /// The microstep's end (M 6.1.8): the neighbourhoods are computed
@@ -128,6 +97,39 @@ impl Runner<'_> {
 }
 
 impl super::world::World<'_> {
+    /// A map's neighbourhood beyond itself: the maps the game's `neighbors`
+    /// query `q` gives for it, loaded when they are not yet (M 6.1.10). One
+    /// step only: a neighbour's neighbours do not come along.
+    pub(crate) fn neighbourhood(&mut self, q: &str, map: MapId) -> RtResult<Vec<MapId>> {
+        let mut env = Env::new(BodyKind::Handler, "neighbors", None, "<engine>");
+        env.map = Some(map);
+        let name = self.s.maps[map].name.clone();
+        let v = self.call_function(q, vec![(None, Value::Name(name))], &mut env)?;
+        let names: Vec<String> = match v {
+            Value::List(l) => l
+                .into_iter()
+                .filter_map(|v| match v {
+                    Value::Name(n) => Some(n),
+                    _ => None,
+                })
+                .collect(),
+            Value::None => vec![],
+            other => return Err(format!("`neighbors` gave {other:?}, not a list of names")),
+        };
+        let mut out = Vec::new();
+        for n in names {
+            // a map not loaded yet loads as `travel` loads it (M 6.7)
+            let id = self
+                .load_map(&n)
+                .map_err(|e| format!("`neighbors`: `{n}` is no map: {e}"))?;
+            self.flush_created(&env)?;
+            if id != map {
+                out.push(id);
+            }
+        }
+        Ok(out)
+    }
+
     /// Discards the `transient` map `id` (M 6.7): its entities go without
     /// events, those in collections too, and their handles die. `keep`, a
     /// traveller to the same map, stays with its collections. The next

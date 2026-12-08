@@ -76,7 +76,14 @@ pub fn keymap(m: &Model) -> Vec<(String, Action)> {
 impl<'m> Session<'m> {
     /// A new game with `seed`, run to the player's first turn.
     pub fn start(m: &'m Model, seed: u64) -> RtResult<Session<'m>> {
+        Self::start_choice(m, seed, None)
+    }
+
+    /// `start` as from the `title` menu's item `choice` (`game.choice`,
+    /// D 3.3): a session has no screen for the menu.
+    pub fn start_choice(m: &'m Model, seed: u64, choice: Option<&str>) -> RtResult<Session<'m>> {
         let mut w = World::new_game(m, seed)?;
+        w.s.game.choice = choice.map(str::to_string);
         w.begin()?;
         let lang = m
             .settings()
@@ -393,9 +400,19 @@ pub fn transcript(m: &Model, seed: u64, keys: &[&str]) -> RtResult<String> {
     Ok(transcript_and_log(m, seed, keys)?.0)
 }
 
+/// `transcript` of a game started by the `title` menu's item `choice`.
+pub fn transcript_choice(
+    m: &Model,
+    seed: u64,
+    choice: Option<&str>,
+    keys: &[&str],
+) -> RtResult<String> {
+    Ok(transcript_with(m, seed, choice, keys, &[])?.0)
+}
+
 /// `transcript` and the session's input log (M 4.4).
 pub fn transcript_and_log(m: &Model, seed: u64, keys: &[&str]) -> RtResult<(String, InputLog)> {
-    transcript_with(m, seed, keys, &[])
+    transcript_with(m, seed, None, keys, &[])
 }
 
 /// `transcript_and_log` with breakpoints (M 5.7): each stop from the first
@@ -403,10 +420,11 @@ pub fn transcript_and_log(m: &Model, seed: u64, keys: &[&str]) -> RtResult<(Stri
 pub fn transcript_with(
     m: &Model,
     seed: u64,
+    choice: Option<&str>,
     keys: &[&str],
     breaks: &[String],
 ) -> RtResult<(String, InputLog)> {
-    let mut s = Session::start(m, seed)?;
+    let mut s = Session::start_choice(m, seed, choice)?;
     let mut stops = None;
     if !breaks.is_empty() {
         let (hook, lines) = super::debug::printer();

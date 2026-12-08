@@ -351,9 +351,13 @@ impl Put for Game {
         self.call_depth.put(w);
         self.loop_steps.put(w);
         self.components.put(w);
-        // only a game in a hurry says so: older saves read the same
-        if self.hurry != 0 {
+        // only a game in a hurry or with a choice says so: older saves
+        // read the same
+        if self.hurry != 0 || self.choice.is_some() {
             self.hurry.put(w);
+        }
+        if let Some(c) = &self.choice {
+            c.put(w);
         }
         w.close();
     }
@@ -370,6 +374,11 @@ impl Get for Game {
         let loop_steps = Get::get(r)?;
         let components = Get::get(r)?;
         let hurry = if r.at_close() { 0 } else { Get::get(r)? };
+        let choice = if r.at_close() {
+            None
+        } else {
+            Some(Get::get(r)?)
+        };
         r.close()?;
         Ok(Game {
             start,
@@ -380,6 +389,7 @@ impl Get for Game {
             loop_steps,
             components,
             hurry,
+            choice,
         })
     }
 }
@@ -1084,6 +1094,7 @@ impl<'m> Runner<'m> {
         r.inputs = InputLog {
             seed: r.w.s.game.seed,
             seats: r.w.s.seats.len() as u8,
+            choice: r.w.s.game.choice.clone(),
             mods: m.mods.iter().map(|(n, _)| n.clone()).collect(),
             ..InputLog::default()
         };

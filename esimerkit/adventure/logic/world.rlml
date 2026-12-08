@@ -6,9 +6,8 @@ component SETUP
 
 ## Pelivaihtoehdot
 
-> Alkuvalikko (`title`) avautuu ennen pelin luontia, joten sen valinta ei
-> voi kirjoittaa `game`-komponenttiin. Vaihtoehto valitaan siksi pelin
-> alussa kohtauksessa `GAME_SELECT`:
+> Pelin alkuvalikko `TITLE` (`ui/main.rlml`) valitsee vaihtoehdon, ja
+> `begin` lukee valinnan kentästä `game.choice`:
 > - **1:** pieni maailma: keltainen ja sininen linna, labyrintit ja
 >   itäinen käytävä. Sininen avain on alemmassa labyrintissä ja malja
 >   sinisessä linnassa.
@@ -27,17 +26,12 @@ query THING(kind: name) -> entity:
     return (game.SETUP.things where it.kind == kind).first
 
 on begin() as CHOOSE_GAME:
-    start(GAME_SELECT())
-
-scene GAME_SELECT():
-    say(GAME_SELECT.TEXT)
-    choice:
-        GAME_1:
-            SETUP_GAME(1)
-        GAME_2:
-            SETUP_GAME(2)
-        GAME_3:
-            SETUP_GAME(3)
+    if game.choice == GAME_1:
+        SETUP_GAME(1)
+    elif game.choice == GAME_3:
+        SETUP_GAME(3)
+    else:
+        SETUP_GAME(2)
 
 fn SETUP_GAME(n: number):
     game.SETUP.option = n
@@ -66,9 +60,10 @@ query OPEN_ROOMS() -> list name:
 
 ```roguescript
 query WORLD(m: name) -> list name:
+    small = [ROOM.GOLD_CASTLE, ROOM.GOLD_INSIDE, ROOM.GOLD_HALL, ROOM.CORRIDOR.EAST, ROOM.MAZE.A, ROOM.MAZE.B, ROOM.BLUE_CASTLE, ROOM.BLUE_INSIDE]
     if game.SETUP.option == 1:
-        return [ROOM.GOLD_CASTLE, ROOM.GOLD_INSIDE, ROOM.GOLD_HALL, ROOM.CORRIDOR.EAST, ROOM.MAZE.A, ROOM.MAZE.B, ROOM.BLUE_CASTLE, ROOM.BLUE_INSIDE]
-    return [ROOM.GOLD_CASTLE, ROOM.GOLD_INSIDE, ROOM.GOLD_HALL, ROOM.CORRIDOR.EAST, ROOM.MAZE.A, ROOM.MAZE.B, ROOM.BLUE_CASTLE, ROOM.BLUE_INSIDE, ROOM.CORRIDOR.WEST, ROOM.CATACOMB.NEAR, ROOM.CATACOMB.FAR, ROOM.BLACK_CASTLE, ROOM.BLACK_INSIDE]
+        return small
+    return small + [ROOM.CORRIDOR.WEST, ROOM.CATACOMB.NEAR, ROOM.CATACOMB.FAR, ROOM.BLACK_CASTLE, ROOM.BLACK_INSIDE]
 ```
 
 ## Kiire
@@ -83,34 +78,29 @@ query WORLD(m: name) -> list name:
 > Huoneen reunan aukot ovat nimiöryhmiä `N`, `S`, `E` ja `W`, ja naapurit
 > ovat kartan muuttujissa samoilla nimillä. Vakiokirjaston `EDGE_STEP`
 > (STD 5) siirtää kenet tahansa, joka astuu reunaruutuun ulospäin,
-> naapurin vastakkaiseen reunaan samaan kohtaan. Pieni maailma vaihtaa
-> kaksi naapuria: jos kartalla on muuttuja `N1`, `S1`, `E1` tai `W1`,
-> vaihtoehto 1 käyttää sitä. Siksi peli korvaa vakiokirjaston
-> käsittelijän.
+> naapurin vastakkaiseen reunaan samaan kohtaan, ja kysyy naapurin
+> kyselyltä `EDGE_TO`. Pieni maailma vaihtaa kaksi naapuria: jos kartalla
+> on muuttuja `N1`, `S1`, `E1` tai `W1`, vaihtoehto 1 käyttää sitä. Peli
+> korvaa siksi vain kyselyn.
 
 ```roguescript
-query SMALL() -> bool:
-    return game.SETUP.option == 1
-
-override after enter(who, p, prev) as STD.EDGE_STEP when prev != none and distance(p, prev) == 1 and STD.EDGE_CROSSES(who):
-    if p.y < prev.y and p in label(N) and map.N != 0:
-        to = map.N
-        if SMALL() and map.N1 != 0:
-            to = map.N1
-        travel(who, to, at: S, align: N)
-    elif p.y > prev.y and p in label(S) and map.S != 0:
-        to = map.S
-        if SMALL() and map.S1 != 0:
-            to = map.S1
-        travel(who, to, at: N, align: S)
-    elif p.x > prev.x and p in label(E) and map.E != 0:
-        to = map.E
-        if SMALL() and map.E1 != 0:
-            to = map.E1
-        travel(who, to, at: W, align: E)
-    elif p.x < prev.x and p in label(W) and map.W != 0:
-        to = map.W
-        if SMALL() and map.W1 != 0:
-            to = map.W1
-        travel(who, to, at: E, align: W)
+override query STD.EDGE_TO(who: entity, side: label) -> name:
+    if game.SETUP.option == 1:
+        if side == N and map.N1 != 0:
+            return map.N1
+        if side == S and map.S1 != 0:
+            return map.S1
+        if side == E and map.E1 != 0:
+            return map.E1
+        if side == W and map.W1 != 0:
+            return map.W1
+    if side == N and map.N != 0:
+        return map.N
+    if side == S and map.S != 0:
+        return map.S
+    if side == E and map.E != 0:
+        return map.E
+    if side == W and map.W != 0:
+        return map.W
+    return none
 ```

@@ -127,6 +127,11 @@ pub fn action(m: &Model, ns: Option<&str>, key: &str, rest: &RawItem) -> Option<
                 .map_or(log.to_string(), |d| d.full.clone()),
         ));
     }
+    // `new_game` carries its item's key: a `title` menu's choice is the
+    // new game's `game.choice` (D 3.3, D 11.2)
+    if w == "new_game" {
+        return Some(ItemAction::Engine(format!("new_game:{key}")));
+    }
     if names::is_vocabulary(w) {
         return Some(ItemAction::Engine(w.to_string()));
     }

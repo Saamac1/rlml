@@ -18,6 +18,7 @@
 game ADVENTURE
 - start ROOM.GOLD_CASTLE
 - keys GAME
+- title TITLE
 - layout MAIN
 - PLAYER HERO
 - rest STD.WAIT

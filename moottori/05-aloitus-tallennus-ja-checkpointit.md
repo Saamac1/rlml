@@ -13,7 +13,8 @@ Uuden pelin tila on laskettu oletustallennus, checkpoint 0 ([D 3.3](../dataforma
 5. aloituskartan valinta (`start` kartta, pakka tai taulu) kenttään `game.start`,
 6. aloituskartan lataus: legend tai generaattori, `with`-entiteetit, kokoelmien täyttö ja kerrosten `fill`,
 7. aloituskohdan haku (`at` tai nimiö `START`) ruutujoukoksi kenttään `game.at`,
-8. tapahtuma `begin`, jonka käsittelijät luovat pelaajan ja kutsuvat `control` ([RS 10.1](../roguescript/10-aloitus-ja-checkpointit.md#101-aloitus)). Moninpelissä liitetyt istuimet ovat tiedossa ennen tätä vaihetta, ja liitettyjen istuinten määrä kuuluu aloituksen syötteisiin kuten profiili (luku [8.2](08-syote.md#82-istuimet-ja-laitteet)).
+8. aloituskartan lähialue: `neighbors`-kyselyn kartat ladataan ([D 3.3](../dataformaatit/03-tiedostot-ja-include.md#33-aloitus), luku [6.1.10](06-ajo.md#6110-istuimet-ja-ryhmä)), joten `begin` näkee niiden entiteetit,
+9. tapahtuma `begin`, jonka käsittelijät luovat pelaajan ja kutsuvat `control` ([RS 10.1](../roguescript/10-aloitus-ja-checkpointit.md#101-aloitus)). `begin` päättyy kuten toiminto: sen `travel`-kutsut tehdään ennen ensimmäistä vuoroa (luku [6.1.7](06-ajo.md#617-toiminto)). Moninpelissä liitetyt istuimet ovat tiedossa ennen tätä vaihetta, ja liitettyjen istuinten määrä kuuluu aloituksen syötteisiin kuten profiili (luku [8.2](08-syote.md#82-istuimet-ja-laitteet)). Samoin pelin alkuvalikon kohta, josta peli aloitettiin, on kentässä `game.choice` ([D 3.3](../dataformaatit/03-tiedostot-ja-include.md#33-aloitus)), ja tallennus säilyttää sen.
 
 Aloituksessa `game.time` on 0. Kartan latauksessa syntyneet toimijat saavat ensimmäisen herätyksensä hetkeen 0 + viive(oletushinta), ja `control` antaa pelaajalle herätyksen hetkeen 0 (luku [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin)).
 

@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 8.12.2026 (Adventuren vaiheen 5 löydökset):** `game`-kenttä `choice`, alkuvalikon kohta, josta peli aloitettiin (luvut [3.3](03-tiedostot-ja-include.md#33-aloitus) ja [11.2](11-kayttoliittyman-data.md#112-valikot)). Pimeän alueen seinätkin tarvitsevat rivin `lit false`, kun peli on oletuksena valaistu (luku [7.5](07-tilet-maastokerrokset-tilejoukot-ja-ominaisuudet.md#75-tilen-ominaisuudet-tiles)). Löydös Adventure-testistä ([RLML-adventure](../RLML-adventure.md)).
+
 **Muutokset 8.12.2026 (entiteettilista ja valikon komento):** listakentän jäsen voi olla entiteettikahva (`list entity`), kuten RogueScriptin luku 2.6 jo salli (luku [5.1](05-komponentit-ja-entiteetit.md#51-komponentit)). Valikon komentokohta vaatii pelaajan vuoron, ellei komento ole `anytime` (luku [11.2](11-kayttoliittyman-data.md#112-valikot)).
 
 **Muutokset 8.12.2026 (useampi nimiö ruudulla):** legendin ja `at:`-rivin `as` voi toistua, joten ruutu voi kuulua useaan nimiöryhmään (`- G GATE as N as DOOR`). Ryhmien järjestys on ensiesiintymän järjestys, ja `travel(…, align: NIMIÖ)` nimeää lähtöryhmän. Entiteetillä on edelleen yksi nimiö (luku [8.5](08-kartat-ja-prefabit.md#85-nimiöt-ryhmät-ja-johtimet)). Löydös Adventure-testistä ([RLML-adventure](../RLML-adventure.md)).

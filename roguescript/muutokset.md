@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 8.12.2026 (Adventuren vaiheen 5 löydökset):** `a + b` yhdistää kaksi saman jäsentyypin listaa (luku [5.3](05-funktiot-ja-lausekkeet.md#53-lausekkeet)). Löydös Adventure-testistä ([RLML-adventure](../RLML-adventure.md)).
+
 **Muutokset 8.12.2026 (moottorin komponentti `add`- ja `remove`-kutsussa):** komponenttiargumentissa moottorin komponentin nimi tarkoittaa komponenttia, vaikka samanniminen moottorin funktio on olemassa: `remove(d, blocks)` ja `add(d, blocks(move))` (luku [3.1](03-komponentit.md#31-määrittely)). Löydös Adventure-testistä: kuollut lohikäärme ei saa estää lepakkoa.
 
 **Muutokset 8.12.2026 (`anytime`):** komennon määre `anytime` ottaa maksuttoman, parametrittoman komennon vastaan myös ilman pelaajan vuoroa, esimerkiksi nieltynä tai lamaantuneena (luvut [7.1](07-komennot-ja-tekoaly.md#71-komennot) ja [12](12-kielioppi.md)). Löydös Adventure-testistä: alkuperäisen reset-kytkin.

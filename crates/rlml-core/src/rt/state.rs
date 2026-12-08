@@ -78,6 +78,9 @@ pub struct Game {
     /// The game's hurry in milliseconds, 0 without one (M 6.1.2): a seat
     /// that does not act in time gets the `rest` command.
     pub hurry: i64,
+    /// The `title` menu's item that started the game (`game.choice`, D 3.3),
+    /// `None` without one.
+    pub choice: Option<String>,
 }
 
 impl Game {

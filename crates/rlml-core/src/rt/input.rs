@@ -101,6 +101,8 @@ pub struct InputLog {
     pub seed: u64,
     /// Seats joined at the start (M 5.1).
     pub seats: u8,
+    /// The `title` menu's choice (`game.choice`, D 3.3), set before `begin`.
+    pub choice: Option<String>,
     /// The profile's snapshot at the start (M 5.1 step 2), so a replay
     /// does not depend on this computer's profile.
     pub profile: Vec<ComponentValue>,
@@ -430,6 +432,9 @@ impl InputLog {
             return Err(e.clone());
         }
         let mut out = format!("rlml-input 1\nseed {}\nseats {}\n", self.seed, self.seats);
+        if let Some(c) = &self.choice {
+            out.push_str(&format!("choice {c}\n"));
+        }
         if !self.profile.is_empty() {
             out.push_str(&format!(
                 "profile {}\n",
@@ -480,6 +485,12 @@ impl InputLog {
             .parse()
             .map_err(|_| "a bad seat count".to_string())?;
         let mut lines = lines.peekable();
+        if let Some((_, l)) = lines.peek().copied()
+            && let Some(c) = l.trim().strip_prefix("choice ")
+        {
+            log.choice = Some(c.trim().to_string());
+            lines.next();
+        }
         if let Some((i, l)) = lines.peek().copied()
             && let Some(p) = l.trim().strip_prefix("profile ")
         {
@@ -609,6 +620,7 @@ impl<'m> Replay<'m> {
             });
         }
         let mut w = World::new_game_with(m, log.seed, Some(log.seats), Some(&log.profile))?;
+        w.s.game.choice = log.choice.clone();
         w.begin()?;
         let mut r = Runner::new(w);
         let status = r.run(0)?;

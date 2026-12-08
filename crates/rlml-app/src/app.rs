@@ -161,6 +161,9 @@ pub struct App<'m> {
     pub seed: u64,
     /// Games started.
     pub games: u32,
+    /// The `title` menu's item that started the game (`game.choice`,
+    /// D 3.3); a `new_game` without an item keeps it.
+    pub choice: Option<String>,
     pub lang: String,
     pub size: (usize, usize),
     pub status: Status,
@@ -460,6 +463,7 @@ impl<'m> App<'m> {
             playing: false,
             seed,
             games: 0,
+            choice: None,
             lang: setting("language").unwrap_or_default(),
             size,
             status: Status::NoPlayer { rounds: 0 },
@@ -689,6 +693,7 @@ impl<'m> App<'m> {
             None => None,
         };
         let mut w = World::new_game_with(self.m, seed, seats, file.as_deref())?;
+        w.s.game.choice = self.choice.clone();
         w.begin()?;
         if let Some(saves) = self.saves.as_mut() {
             saves.new_session(self.m);
@@ -2320,7 +2325,14 @@ impl<'m> App<'m> {
             "back" => self.menus.back(),
             "close" => self.menus.close(),
             "resume" => self.menus.close(),
-            "new_game" => {
+            a if a == "new_game" || a.starts_with("new_game:") => {
+                // the `title` menu's item is the game's choice (D 3.3)
+                let from_title = self.menus.top().map(|l| l.menu.full.clone()) == self.title();
+                if let Some(key) = a.strip_prefix("new_game:")
+                    && from_title
+                {
+                    self.choice = Some(key.to_string());
+                }
                 // a game under way ends as by `quit` (M 8)
                 self.save_on_leaving();
                 // the first game takes the seed given, later ones new seeds

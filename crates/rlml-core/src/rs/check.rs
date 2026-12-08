@@ -1076,6 +1076,29 @@ impl Body<'_> {
                 }
             }
             Binary(op, a, b) => {
+                // `game.choice` compares with an item of the `title` menu
+                // written bare (D 3.3)
+                if matches!(op, BinOp::Eq | BinOp::Ne) {
+                    for (x, y) in [(a, b), (b, a)] {
+                        if is_game_choice(x)
+                            && let Some(name) = self.bare_label(y)
+                        {
+                            let keys = self.title_keys();
+                            if !keys.iter().any(|k| k == name) {
+                                let msg = format!(
+                                    "`{name}` is not an item of the game's `title` menu (`game.choice`, D 3.3){}",
+                                    if keys.is_empty() {
+                                        ": the game has no `title`".to_string()
+                                    } else {
+                                        format!(": {}", keys.join(", "))
+                                    }
+                                );
+                                self.error(y.pos, msg);
+                            }
+                            return Ty::Bool;
+                        }
+                    }
+                }
                 // a label compares with a label value (RS 2.6)
                 let (ta, tb) = if matches!(op, BinOp::Eq | BinOp::Ne) {
                     if self.bare_label(a).is_some() {
@@ -1442,6 +1465,25 @@ impl Body<'_> {
     }
 
     /// A bare name no lookup finds: a label where the type is `label`.
+    /// The keys of the game's `title` menu's items (D 3.3).
+    fn title_keys(&self) -> Vec<String> {
+        let Some(g) = self.m.named_game() else {
+            return vec![];
+        };
+        let Some(title) = g.items.iter().find(|i| i.key() == "title") else {
+            return vec![];
+        };
+        let Some(word) = title.word(1) else {
+            return vec![];
+        };
+        let Ok(d) = self.m.resolve(g.namespace.as_deref(), word) else {
+            return vec![];
+        };
+        d.block()
+            .map(|b| b.items.iter().map(|i| i.key().to_string()).collect())
+            .unwrap_or_default()
+    }
+
     fn bare_label<'e>(&self, e: &'e Expr) -> Option<&'e str> {
         match &e.kind {
             ExprKind::Name { name, root: false } if self.m.resolve(self.ns(), name).is_err() => {
@@ -2238,6 +2280,15 @@ fn binary_ty(op: BinOp, a: &Ty, b: &Ty) -> Result<Ty, String> {
         And | Or if areaish(a) && areaish(b) => Some(Ty::Area),
         Add if *a == Ty::Pos && *b == Ty::Dir => Some(Ty::Pos),
         Add if *a == Ty::Text && *b == Ty::Text => Some(Ty::Text),
+        // two lists of the same members, one after the other
+        Add if matches!((a, b), (Ty::List(x), Ty::List(y))
+            if x == y || !known(x) || !known(y)) =>
+        {
+            match (a, b) {
+                (Ty::List(x), _) if known(x) => Some(a.clone()),
+                _ => Some(b.clone()),
+            }
+        }
         Add | Sub if pct(a) && pct(b) => Some(Ty::Percent),
         Sub if matches!(a, Ty::Area | Ty::Pos) && areaish(b) => Some(Ty::Area),
         Sub if matches!(a, Ty::List(m) if matches!(**m, Ty::Pos | Ty::Unknown))
@@ -2256,7 +2307,10 @@ fn binary_ty(op: BinOp, a: &Ty, b: &Ty) -> Result<Ty, String> {
             And | Or => "takes two truth values or two areas",
             Mul => "takes numbers, or a number and a percent",
             Div | Rem => "takes numbers",
-            Add => "takes numbers, two percents, two texts, or a position and a direction",
+            Add => {
+                "takes numbers, two percents, two texts, two lists of the same members, \
+                 or a position and a direction"
+            }
             Sub => "takes numbers, two percents, or areas",
             Eq | Ne => unreachable!(),
         };
@@ -2351,4 +2405,10 @@ fn literal_ms(e: &Expr) -> Option<i64> {
         ExprKind::Time(ms, _) => Some(*ms as i64),
         _ => None,
     }
+}
+
+/// `game.choice` as written (D 3.3).
+fn is_game_choice(e: &Expr) -> bool {
+    matches!(&e.kind, ExprKind::Field(base, f)
+        if f == "choice" && matches!(&base.kind, ExprKind::Word(w) if w == "game"))
 }

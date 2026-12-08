@@ -31,7 +31,7 @@ fn read_tree(root: &Path, dir: &Path, out: &mut std::collections::BTreeMap<Strin
 }
 
 const GAME: &str = r#"game T
-- start HALL
+- start ROOM.HALL
 - TALLY
 
 include lib/std.rlml
@@ -44,7 +44,7 @@ component TALLY
 - count number
 - seen list name
 
-map HALL
+map ROOM.HALL
 
 ```
 #####
@@ -102,7 +102,7 @@ fn paths_read_the_state() {
         "{roots:#?}"
     );
     assert!(
-        roots.iter().any(|l| l.starts_with("map: HALL")),
+        roots.iter().any(|l| l.starts_with("map: ROOM.HALL")),
         "{roots:#?}"
     );
     assert_eq!(leaf(r.inspect("game.turn").unwrap()), "0");
@@ -121,7 +121,12 @@ fn paths_read_the_state() {
             .any(|l| l.starts_with("defined: <engine>/lib/std/core.rlml:")),
         "where it is defined:\n{me:#?}"
     );
+    // a map by its dotted name or its last part
     assert!(r.inspect("map.HALL.labels.START").is_ok());
+    assert_eq!(
+        r.inspect("map.ROOM.HALL.labels.START").unwrap(),
+        r.inspect("map.HALL.labels.START").unwrap()
+    );
     for (bad, says) in [
         ("entity#99", "no entity #99"),
         ("game.NOPE", "no `NOPE` in game"),

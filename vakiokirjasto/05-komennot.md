@@ -24,12 +24,14 @@
 | `CAN_STEP(who: entity, to: pos) -> bool` | `query` | `to` on askeleen päässä (`adjacent`, suunnat ja kulmasääntö), eikä talutushihna estä sitä |
 | `LEASHED(who: entity, to: pos) -> bool` | `query` | moottorin talutushihna `leashed` estää ohjattavan askeleen (moottoridokumentti, luku [6.1.10](../moottori/06-ajo.md#6110-istuimet-ja-ryhmä)); nimetty kohta, jonka peli voi korvata |
 | `BLOCKER(who: entity, to: pos) -> entity` | `query` | ensimmäinen entiteetti, jonka oma `blocks` estää liikkeen ruudussa `to`, tai `none` |
+| `PASSABLE(who: entity, to: pos) -> bool` | `query` | `to`:n tilet ja estävät entiteetit päästävät `who`:n (`blocks(to, move, for: who)`, M 9.3); `STEP` kysyy sen törmäyksen jälkeen, nimetty kohta, jonka peli voi korvata |
 | `DO_STEP(who: entity, to: pos)` | `fn` | siirtää `who`:n ja pitää askeleen äänen; ei tarkista estoa |
 | `CLIMB_WAIT(who: entity, to: pos) -> number` | `query` | askeleen lisäodotus noususta: `CLIMB` kertaa nousseet tasot (`height`), laskeutuminen ja tasainen 0 |
 | `STRIKE(attacker: entity, target: entity) -> bool` | `fn` | lyö viereistä kohdetta ja pitää taistelun äänen; `false`, jos lyönti ei ole mahdollinen |
 | `USE_EXIT(who: entity, exit: entity) -> bool` | `fn` | käyttää uloskäyntiä: siirtää `who`:n tai sen ryhmän tai kysyy muiden jättämisestä; `false`, jos siirto jää kysymyksen varaan |
 | `EXIT_CELL(who: entity, p: pos) -> bool` | `query` | ruudussa `p` on askeleella käytettävä uloskäynti (`step`); pelin `walk_avoid` |
 | `EDGE_CROSSES(who: entity) -> bool` | `query` | `who` siirtyy huoneen reunan yli (`EDGE_STEP`, alla); oletus tosi, nimetty kohta, jonka peli voi korvata |
+| `EDGE_TO(who: entity, side: label) -> name` | `query` | reunan `side` (`N`, `S`, `E` tai `W`) naapurikartta tai `none`; oletus lukee kartan samannimisen muuttujan, nimetty kohta, jonka peli voi korvata |
 
 Peli, joka muuttaa iskua, korvaa ytimen `STD.STRIKE` eikä komentoa, jolloin muutos koskee myös törmäystä ja pelin omia silmukoita.
 
@@ -53,6 +55,9 @@ query CAN_STEP(who: entity, to: pos) -> bool:
 
 query LEASHED(who: entity, to: pos) -> bool:
     return leashed(who, to)
+
+query PASSABLE(who: entity, to: pos) -> bool:
+    return not blocks(to, move, for: who)
 
 query BLOCKER(who: entity, to: pos) -> entity:
     return (entities(in: to) where it != who and blocks(it, move, tiles: false)).first
@@ -92,7 +97,7 @@ command STEP(to: pos) cost 120:
             DO_STEP(actor, to)
             return
         return false
-    if blocks(to, move, for: actor):
+    if not PASSABLE(actor, to):
         return false
     climb = CLIMB_WAIT(actor, to)
     if climb > 0:
@@ -196,15 +201,26 @@ on arrive(who, map, p) as GROUP_ARRIVAL when seat_of(who) != none or who has FOL
 query EDGE_CROSSES(who: entity) -> bool:
     return true
 
+query EDGE_TO(who: entity, side: label) -> name:
+    if side == N and map.N != 0:
+        return map.N
+    if side == S and map.S != 0:
+        return map.S
+    if side == E and map.E != 0:
+        return map.E
+    if side == W and map.W != 0:
+        return map.W
+    return none
+
 after enter(who, p, prev) as EDGE_STEP when prev != none and distance(p, prev) == 1 and EDGE_CROSSES(who):
-    if p.y < prev.y and p in label(N) and map.N != 0:
-        travel(who, map.N, at: S, align: N)
-    elif p.y > prev.y and p in label(S) and map.S != 0:
-        travel(who, map.S, at: N, align: S)
-    elif p.x > prev.x and p in label(E) and map.E != 0:
-        travel(who, map.E, at: W, align: E)
-    elif p.x < prev.x and p in label(W) and map.W != 0:
-        travel(who, map.W, at: E, align: W)
+    if p.y < prev.y and p in label(N) and EDGE_TO(who, N) != none:
+        travel(who, EDGE_TO(who, N), at: S, align: N)
+    elif p.y > prev.y and p in label(S) and EDGE_TO(who, S) != none:
+        travel(who, EDGE_TO(who, S), at: N, align: S)
+    elif p.x > prev.x and p in label(E) and EDGE_TO(who, E) != none:
+        travel(who, EDGE_TO(who, E), at: W, align: E)
+    elif p.x < prev.x and p in label(W) and EDGE_TO(who, W) != none:
+        travel(who, EDGE_TO(who, W), at: E, align: W)
 
 fn SWITCH_BY(step: number) -> bool:
     n = seat_of(actor)
@@ -250,6 +266,7 @@ command DROP(item: entity from actor.PACK.items) cost 120:
 - **Oletussuhde ja paikanvaihto.** Kahden entiteetin suhde ilman yksilö-, ryhmä- ja alignment-eroja on `TOLERANCE` = 50, ja `FRIENDLY` on myös 50, joten ne ovat ystäviä (luku [7.1](07-suhteet-ja-vihamielisyys.md#71-viholliset-ja-ystävät)). Paikanvaihdon rajaa siksi ehto, että toisella on tekoäly tai se on istuimen jäsen, eivätkä molemmat ole ihmisen ohjaamia: estävä esine tai muu tekoälytön entiteetti ei vaihda paikkaa, vaan törmäys lähettää `BUMP`-tapahtuman ja palauttaa `false`. Peli, joka käyttää törmäystä kosketuksena (robotfindskitten), nojaa tähän ehtoon (avoin kysymys, luku [14](14-avoimet-kysymykset.md)).
 - **Seinä.** Tilen tai entiteetin esto ruudussa (`blocks(to, move, for: actor)`) estää liikkeen ilman tapahtumaa, ja `through`-joukon tilet eivät estä. Pelaajalta se ei vie vuoroa.
 - **Ääni.** Askel pitää ääntä `SOUND.STEP` ja lyönti `SOUND.FIGHT`, joten paikallaan oleva ei kuulu (luku [9](09-aanet-viestit-ja-tekstit.md)). Äänet ovat ytimissä, joten pelin oma juoksu kuuluu samoin kuin askel.
+- **Kuljettavuus.** Törmäyksen jälkeen `STEP` kysyy kyselyltä `PASSABLE`, päästävätkö kohderuudun tilet ja entiteetit toimijan (`blocks(to, move, for: actor)`). Peli, jonka sääntö tekee seinästä kuljettavan (silta, haamu), korvaa kyselyn; `CAN_STEP`-korvaus ei riitä, koska tilen esto katsotaan sen jälkeen erikseen. Reitinhaku katsoo yhä moottorin estoa, joten tekoälylle kuljettava seinä on tilen vaihto.
 - **Suunnat.** `CAN_STEP` hyväksyy vain ruudut, jotka moottorin `adjacent(who)` antaa. Oletus on kahdeksan suuntaa ilman seinän kulman ohitusta: vinoaskel on kielletty, jos jompikumpi sen sivuruuduista estää liikkeen, jotta vinot seinät eivät vuoda. Neljä suuntaa saa rivillä `- movement dirs 4` ja kulman ohituksen rivillä `- movement corners true` (moottoridokumentti, luku [3.4](../moottori/03-pelin-tila.md#34-moottorin-komponentit)). Reitinhaku noudattaa samoja kenttiä, joten tekoäly ei suunnittele askelta, jota `STEP` ei hyväksy.
 - **Hiipiminen** maksaa lisäodotuksen `STEP`-komennossa eikä ytimessä. Pelin oma silmukka, joka kutsuu `DO_STEP`-funktiota, päättää hiipijän tahdin itse.
 - **Talutushihna.** Kun `game`-lohkon `leash` on päällä (oletus, kun istuimia voi olla useampi, dataformaatit luku [3.3](../dataformaatit/03-tiedostot-ja-include.md#33-aloitus)), `CAN_STEP` epää ohjattavan askeleen, joka hajottaisi ryhmän kartta-alueen ulkopuolelle. Rajan laskee moottorin kysely `leashed` samasta suorakulmiosta, jota kamera seuraa, myös kiertävällä kartalla (moottoridokumentti, luku [6.1.10](../moottori/06-ajo.md#6110-istuimet-ja-ryhmä)), ja `LEASHED` on vain korvattava kohta sen ympärillä. Kartta-alueen koko on asettelussa kirjoitettu solukoko (`- m map size 40x15`, moottoridokumentti luku [7.1](../moottori/07-esitys.md#71-asettelu)), joten peli, joka haluaa hihnan, antaa kartta-alueelle koon. Hihna epää vain askeleen, joka levittää suorakulmion rajan yli, joten jo hajonnut ryhmä voi aina palata yhteen. Epäonnistunut askel ei vie aikaa. Hihna koskee vain istuimen ohjattavaa: tekoälyn ohjaamat jäsenet, seuraajat ja hirviöt kulkevat vapaasti, joten tekoäly ei suunnittele askelta, jota `STEP` ei hyväksy.
@@ -263,6 +280,7 @@ command DROP(item: entity from actor.PACK.items) cost 120:
   - **Ulospäin.** Askeleen suunta luetaan ruuduista `prev` ja `p`, joten vinoaskel ja sivuaskel kelpaavat, kunhan askel kulkee reunan suuntaan. Saapumisruutu kuuluu naapurin reunaryhmään, mutta reunaa pitkin tai siitä sisään kulkeva askel ei ole ulospäin, joten kukaan ei pomppaa takaisin.
   - **Vain askel.** Siirto vaatii, että `p` on ruudun `prev` vieressä. Hyppy (`move` kauemmas) ja tulo kokoelmasta (`prev` on `none`) eivät ylitä reunaa.
   - **Umpikuja.** Aukko, jonka kartalla ei ole samannimistä muuttujaa, ei vie minnekään.
+  - **Naapuri.** `EDGE_STEP` kysyy naapurin kyselyltä `EDGE_TO(who, side)`, joka lukee oletuksena kartan muuttujan. Peli, jonka naapurit riippuvat tilasta (Adventuren pieni maailma ohittaa osan huoneista), korvaa vain kyselyn eikä koko käsittelijää; `none` tekee aukosta umpikujan.
   - Epäloogiset yhteydet, kuten kiertävät reunat ja labyrintit, ovat vain eri nimiä muuttujissa. Peli, jonka jokin entiteetti ei saa ylittää reunaa itse (kädessä kannettu esine, joka seuraa kantajaansa), korvaa kyselyn `EDGE_CROSSES`.
 - **`TAKE_EXIT`** käyttää ruudun ensimmäistä uloskäyntiä, myös `step`-uloskäyntiä. Siirto tehdään toiminnon lopussa, ja saapumisruudussa ei lähetetä `enter`-tapahtumaa (moottoridokumentti, luku [6.7](../moottori/06-ajo.md#67-siirtyminen-kartalta-toiselle)).
 - **`PICK_UP`** siirtää esineen kokoelmaan kutsulla `move(item, to: kokoelma)` (moottoridokumentti, luku [9.3](../moottori/09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot)).
@@ -274,7 +292,7 @@ command RUN(dir: dir) cost 0:
     steps = 0
     while true:
         to = actor.at + dir
-        if not STD.CAN_STEP(actor, to) or STD.BLOCKER(actor, to) != none or blocks(to, move, for: actor):
+        if not STD.CAN_STEP(actor, to) or STD.BLOCKER(actor, to) != none or not STD.PASSABLE(actor, to):
             break
         STD.DO_STEP(actor, to)
         steps += 1

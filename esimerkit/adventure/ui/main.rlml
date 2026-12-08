@@ -18,6 +18,13 @@ log LOG history 50
 - STD.MESSAGE.COMBAT
 - MESSAGE.DRAGON
 
+menu TITLE final
+- GAME_1 new_game
+- GAME_2 new_game
+- GAME_3 new_game
+- LOAD_GAME load_game
+- EXIT
+
 menu VICTORY final
 - NEW_GAME new_game
 - EXIT

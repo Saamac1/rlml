@@ -935,6 +935,19 @@ impl World<'_> {
         Ok(match (op, &a, &b) {
             (Add, Value::Pos(p), Value::Dir(d)) => Value::Pos(p.step(*d)),
             (Add, Value::Text(x), Value::Text(y)) => Value::Text(format!("{x}{y}")),
+            // two lists of the same members (RS 5.3)
+            (Add, Value::List(x), Value::List(y)) => {
+                if let (Some(u), Some(v)) = (x.first(), y.first())
+                    && std::mem::discriminant(u) != std::mem::discriminant(v)
+                {
+                    return Err(self.rt_err(
+                        env,
+                        pos,
+                        "`+` joins two lists of the same members (RS 5.3)",
+                    ));
+                }
+                Value::List(x.iter().chain(y.iter()).cloned().collect())
+            }
             (Add | Sub, Value::Percent(x), Value::Percent(y)) => {
                 Value::Percent(if op == Add { x + y } else { x - y })
             }
@@ -1045,6 +1058,7 @@ impl World<'_> {
                             "turn" => Value::Number(g.turn()),
                             "call_depth" => Value::Number(g.call_depth as i64),
                             "hurry" => Value::Number(g.hurry),
+                            "choice" => g.choice.clone().map(Value::Name).unwrap_or(Value::None),
                             "loop_steps" => Value::Number(g.loop_steps as i64),
                             "party" => Value::Name(
                                 if self.s.party_each { "each" } else { "switch" }.into(),
@@ -2359,7 +2373,17 @@ impl World<'_> {
     pub fn begin(&mut self) -> RtResult<()> {
         let env = Env::new(BodyKind::Handler, "begin", None, "<engine>");
         self.flush_created(&env)?;
+        // the members' neighbourhoods are loaded, so `begin` sees their
+        // entities (M 5.1, M 6.1.10)
+        if let Some(q) = super::active::neighbors_query(self.m) {
+            for map in self.s.member_maps() {
+                self.neighbourhood(&q, map)?;
+            }
+        }
         self.emit("begin", vec![], &env)?;
+        self.flush_created(&env)?;
+        // `begin` ends as an action does: its travels are done (M 5.1)
+        self.end_action()?;
         self.flush_created(&env)?;
         // the members made by `begin` act at 0 (M 5.1), also when they are
         // actors that got their spawn wake first (an open question, M 11)

@@ -23,10 +23,12 @@ BRIDGE.NAME silta
 BRIDGE.DECK.NAME sillan kansi
 DRAGON.GREEN.NAME vihreä lohikäärme
 DRAGON.RED.NAME punainen lohikäärme
-GAME_SELECT.TEXT Valitse peli.
-GAME_SELECT.GAME_1 Pieni valtakunta
-GAME_SELECT.GAME_2 Koko valtakunta
-GAME_SELECT.GAME_3 Koko valtakunta, esineet hajallaan
+TITLE.TITLE Adventure
+TITLE.GAME_1 Pieni valtakunta
+TITLE.GAME_2 Koko valtakunta
+TITLE.GAME_3 Koko valtakunta, esineet hajallaan
+TITLE.LOAD_GAME Jatka tallennusta
+TITLE.EXIT Poistu
 KEY.GOLD.NAME keltainen avain
 CHALICE.NAME malja
 SWORD.NAME miekka

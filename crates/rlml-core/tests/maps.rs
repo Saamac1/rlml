@@ -472,7 +472,7 @@ fn the_inspector_shows_the_active_maps() {
     wait(&mut r, 2);
     let roots = r.inspect("").unwrap().lines("");
     assert!(
-        roots.contains(&"active maps: HALL, YARD, SHED".to_string()),
+        roots.contains(&"active maps: HALL, SHED, YARD".to_string()),
         "{roots:#?}"
     );
     let maps = r.inspect("maps").unwrap().lines("maps");
