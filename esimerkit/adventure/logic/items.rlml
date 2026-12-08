@@ -28,7 +28,10 @@ messages
 ## Kädessä pito
 
 > `HOLDING` muistaa esineen ja sen suunnan pelaajasta. Esine otetaan
-> astumalla sen ruutuun, ja se jää askeleen suuntaan pelaajan eteen.
+> astumalla sen ruutuun, ja se on askeleen suuntaan pelaajan edessä.
+> Alkuperäisestä poiketen esine kääntyy joka askeleella kulkusuuntaan,
+> joten se on aina edellä: avain osuu porttiin ja miekka lohikäärmeeseen
+> ensin.
 > Vanha esine jää paikalleen, ja `DROP_HELD` pudottaa esineen. Toisen
 > kantama esine vaihtaa kantajaa: lepakko vie sen pelaajan kädestä, ja
 > pelaaja ottaa sen lepakolta. Tapahtumat `TOOK` ja `LET_GO` kertovat
@@ -83,6 +86,8 @@ after enter(who, p, prev) as TAKE_OR_CARRY when who has HOLDING and prev != none
     if found != none:
         TAKE(who, found, d)
     else:
+        if who.HOLDING.item != none:
+            who.HOLDING.off = d
         SYNC_HELD(who)
 
 after BUMP_WALL(who, to) as REACH_INTO_WALL when who has HOLDING:

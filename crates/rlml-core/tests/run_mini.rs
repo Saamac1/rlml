@@ -2028,7 +2028,7 @@ fn thing_at(w: &World, kind: &str) -> (String, i32, i32) {
 }
 
 /// Step 2: an item is taken by stepping onto it and kept in front, in the
-/// step's direction, through walls and from room to room; the key opens
+/// direction of the last step, through walls and from room to room; the key opens
 /// the gate, and the chalice in the castle wins and ends the hurry.
 #[test]
 fn adventure_the_chalice_comes_home() {
@@ -2054,9 +2054,9 @@ fn adventure_the_chalice_comes_home() {
     press(&mut s, 10, 13);
     let castle = &s.r.w.s.maps[0];
     assert_eq!(castle.tile(0, 18, 7), Some("GATE.3"));
-    // dropped, the key stays
+    // the key turns ahead as the player walks, and dropped, it stays
     press(&mut s, 13, 16);
-    assert_eq!(thing_at(&s.r.w, "KEY.GOLD"), at("ROOM.GOLD_CASTLE", 21, 8));
+    assert_eq!(thing_at(&s.r.w, "KEY.GOLD"), at("ROOM.GOLD_CASTLE", 22, 9));
     // the chalice travels with the player from the hall into the castle
     press(&mut s, 16, 27);
     assert_eq!(room_of(&s.r.w), at("ROOM.GOLD_CASTLE", 20, 11));
@@ -2105,11 +2105,11 @@ fn adventure_eaten_keys() -> String {
 
 /// Step 3, a dragon slain: the sword taken eastward in the castle and
 /// carried into the corridor; the dragon comes round it and opens its
-/// mouth, and a step north puts the sword into it. `r` starts again and
-/// wakes it.
+/// mouth, and a step south-west and back north-east turns the sword ahead
+/// into it. `r` starts again and wakes it.
 fn adventure_slay_keys() -> String {
     format!(
-        "y h h h b l l n l j n n n n {}l n {}l . . k . . . r",
+        "y h h h b l l n l j n n n n {}l n {}l . . b u . . . r",
         "l ".repeat(16),
         "l ".repeat(8)
     )
@@ -2184,21 +2184,25 @@ fn adventure_the_sword_slays_a_dragon_and_reset_wakes_it() {
     let keys: Vec<&str> = keys.split_whitespace().collect();
     let at = |room: &str, x: i32, y: i32| (room.to_string(), x, y);
     let n = keys.len();
-    for k in &keys[..n - 5] {
+    for k in &keys[..n - 6] {
         s.press(k).unwrap();
     }
     // the sword east of the player, the dragon north-east with its mouth open
     assert_eq!(room_of(&s.r.w), at("ROOM.CORRIDOR.EAST", 10, 5));
     assert_eq!(thing_at(&s.r.w, "SWORD"), at("ROOM.CORRIDOR.EAST", 11, 5));
     assert_eq!(dragon_field(&s.r.w, "biting"), Value::Bool(true));
-    s.press("k").unwrap();
+    // a step away turns the sword south-west, and one back north-east
+    // turns it into the dragon
+    s.press("b").unwrap();
+    assert_eq!(thing_at(&s.r.w, "SWORD"), at("ROOM.CORRIDOR.EAST", 8, 7));
+    s.press("u").unwrap();
     assert_eq!(thing_at(&s.r.w, "SWORD"), at("ROOM.CORRIDOR.EAST", 11, 4));
     assert_eq!(dragon_field(&s.r.w, "dead"), Value::Bool(true));
     // the snap after death does nothing
     for k in &keys[n - 4..n - 1] {
         s.press(k).unwrap();
     }
-    assert_eq!(room_of(&s.r.w), at("ROOM.CORRIDOR.EAST", 10, 4));
+    assert_eq!(room_of(&s.r.w), at("ROOM.CORRIDOR.EAST", 10, 5));
     s.press("r").unwrap();
     assert_eq!(room_of(&s.r.w), at("ROOM.GOLD_CASTLE", 19, 9));
     assert_eq!(dragon_field(&s.r.w, "dead"), Value::Bool(false));
@@ -2335,7 +2339,7 @@ fn adventure_the_bat_carries_a_dead_dragon() {
             .is_some_and(|v| *v == Value::Entity(bat))
     };
     let mut held = false;
-    for _ in 0..150 {
+    for _ in 0..400 {
         s.press(".").unwrap();
         if carried_by_bat(&s.r.w) {
             held = true;
@@ -2413,9 +2417,9 @@ fn adventure_a_thing_on_a_wall_is_taken_by_a_step_toward_it() {
         Some(&rlml_core::rt::value::Value::Entity(sword))
     );
     assert_eq!(thing_at(&s.r.w, "SWORD"), cell("ROOM.GOLD_CASTLE", 16, 7));
-    // walked away from, it comes along through the wall
+    // out of the wall it comes, turned ahead of the player
     s.press("j").unwrap();
-    assert_eq!(thing_at(&s.r.w, "SWORD"), cell("ROOM.GOLD_CASTLE", 16, 8));
+    assert_eq!(thing_at(&s.r.w, "SWORD"), cell("ROOM.GOLD_CASTLE", 16, 10));
 }
 
 /// Step 5: each option puts the things where its world wants them.
@@ -3109,18 +3113,6 @@ mod adventure_bot {
             }
         }
 
-        fn off(&self) -> Option<Cell> {
-            let hero = self.w().s.player.unwrap();
-            match self.component(hero, "HOLDING", "off") {
-                Some(Value::Dir(_)) => {
-                    let (_, p) = self.here();
-                    let (_, i) = self.place_of(self.held()?);
-                    Some((i.0 - p.0, i.1 - p.1))
-                }
-                _ => None,
-            }
-        }
-
         /// Cells with things the player would take by stepping on them.
         fn things_on(&self, m: usize) -> HashSet<Cell> {
             let w = self.w();
@@ -3309,35 +3301,22 @@ mod adventure_bot {
             }
         }
 
-        /// Opens the gate of the castle `castle` with its key: the key held
-        /// north (or north-east, north-west) is stepped into the gate.
+        /// Opens the gate of the castle `castle` with its key: from two
+        /// cells below the gate a step north turns the held key ahead of the
+        /// player into the gate.
         pub fn open(&mut self, key_kind: &str, castle: &str) {
-            let north = [(0, -1), (1, -1), (-1, -1)];
-            if !self.take(key_kind, &north) {
-                // held some other way: put it down in the castle's yard and
-                // take it again from the south
-                assert!(self.take(key_kind, &DIRS), "{key_kind} out of reach");
-                self.go(castle);
-                let (m, _) = self.here();
-                let off = self.off().unwrap();
-                let free = |b: &Self, c: Cell| !b.blocked(m, c) && !b.edges(m).contains(&c);
-                let spot = (1..39)
-                    .flat_map(|x| (8..11).map(move |y| (x, y)))
-                    .find(|&c| {
-                        let k = (c.0 + off.0, c.1 + off.1);
-                        free(self, c) && free(self, k) && free(self, (k.0, k.1 + 1)) && k.1 < 10
-                    })
-                    .unwrap();
-                self.walk(&|c| c == spot);
-                self.drop();
-                assert!(self.take(key_kind, &north));
-            }
+            assert!(self.take(key_kind, &DIRS), "{key_kind} out of reach");
             self.go(castle);
             let (m, _) = self.here();
-            let off = self.off().unwrap();
             let door = self.label(m, "DOOR");
             let edges = self.edges(m);
-            self.walk(&|c| door.contains(&(c.0 + off.0, c.1 + off.1)) && !edges.contains(&c));
+            let below: Vec<Cell> = door
+                .iter()
+                .map(|c| (c.0, c.1 + 2))
+                .filter(|c| !edges.contains(c) && !self.blocked(m, *c))
+                .collect();
+            self.walk(&|c| below.contains(&c));
+            self.press(key((0, -1)));
             self.wait(3);
             assert!(!self.blocked(m, door[0]), "the gate of {castle} is open");
             self.drop();
