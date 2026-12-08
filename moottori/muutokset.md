@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Korjaus 8.12.2026 (kokoelmasta kartalle):** toimija, joka siirtyy kokoelmasta kartalle `travel`-kutsulla, saa herätyksen kuten `move`-kutsulla, ja aktiivinen kartta vaihtuu ylimmän kantajan kartalta kohdekartalle; kokoelmasta lähtö ei lähetä uudelleen `leave`- ja `depart`-tapahtumia (luku [6.1.2](06-ajo.md#612-toimijat-ja-ajoitin)). Toteutus antoi myös kokoelman jäsenen kentäksi `e.at` ylimmän kantajan ruudun, vaikka RogueScriptin luku 2.6 sanoo `none`; nyt `none`. Löydökset Adventure-testin vaiheesta 3.
+
 **Muutokset 8.12.2026 (Adventuren löydökset):** kysely `dir_to(a, b)` antaa askeleen suunnan kohti ruutua, `travel(e, to: p)` vie toisen kartan ruutuun, ja `travel(…, align: NIMIÖ)` nimeää lähtöryhmän, kun ruudulla on useampi nimiö (luku [9.3](09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot)). Löydökset Adventure-testin vaiheesta 2 ([RLML-adventure](../RLML-adventure.md)).
 
 **Muutokset 7.12.2026 (tahti):** uutena tahtitila, jossa pelin aika kulkee seinäkellon mukaan kiinteällä tahdilla ([RLML-tahti](../RLML-tahti.md)).

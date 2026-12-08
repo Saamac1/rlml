@@ -146,6 +146,24 @@ Alla on alkuperäinen tehtävälista.
 
 ### 3. Lohikäärmeet
 
+Tehty 8.12.2026 samassa haarassa:
+- **Lohikäärme** (`logic/dragons.rlml`): keltainen lohikäärme käytävässä, nopeus 8. Tekoäly `DRAGON.AI` vain valitsee komennon, ja komennot `DRAGON.HUNT`, `DRAGON.TRACK` ja `DRAGON.GAPE` muuttavat tilaa (RS 7.2). Vihreä ja punainen sekä vaikeuskytkin `FEAR_SWORD` tulevat vaiheissa 5 ja 7.
+- **Jahti reunan yli:** kun pelaaja lähtee huoneesta (`depart`), jahtaava lohikäärme muistaa lähtöruudun ja kulkee sinne, ja vakiokirjaston `EDGE_STEP` vie sen perään. Jos se pääsee ruutuun ylittämättä reunaa, se luovuttaa.
+- **Purema:** viereen päässyt lohikäärme avaa suunsa, ja taustakohtaus `DRAGON.BITE` katsoo kahden kierroksen päästä, onko pelaaja yhä vieressä. Nielty pelaaja on lohikäärmeen kokoelmassa `BELLY.items`, ja kamera näyttää lohikäärmeen huoneen (M 6.1.8).
+- **Miekka** tappaa lohikäärmeen kumpaan suuntaan tahansa (`enter` kummaltakin). Kuollut lohikäärme on sama entiteetti kuolleessa tilassa, eikä uutta `DRAGON.DEAD`-entiteettiä synny, joten herätys säilyttää sen. Lepakko voi kantaa sitä vaiheessa 4.
+- **Uusi yritys:** `r` (`RESET`) palauttaa pelaajan linnaan ja herättää kuolleet lohikäärmeet. Nielty pelaaja ei saa vuoroa, joten tappion jälkeen saman tekee kohtauksen `EATEN` valinta. Luovutus avaa `final`-valikon `DEFEAT`.
+- **Testit:** `adventure_a_dragon_hunts_over_the_edge_and_swallows` ja `adventure_the_sword_slays_a_dragon_and_reset_wakes_it`, ja golden-läpipeluut `adventure_eaten` ja `adventure_slay`. Huoneiden testit (`adventure`, kehätesti) käyttävät maailmaa ilman lohikäärmettä, koska ne kulkevat käytävän kautta.
+- **Löydökset:**
+  - **Korjattu:** `e.at` antoi kokoelman jäsenelle ylimmän kantajan ruudun, vaikka RS 2.6 sanoo `none`. Lohikäärme yritti siksi purra vatsassaan olevaa pelaajaa.
+  - **Korjattu:** `travel` kokoelmasta kartalle ei antanut toimijalle herätystä, toisin kuin `move` (M 6.1.2). Lisäksi se lähetti `leave`- ja `depart`-tapahtumat kantajan ruudusta. Vapautettu pelaaja jäi ilman vuoroja.
+  - **Saapuminen ei katso estoa.** Pelaajan perään reunan yli tullut lohikäärme saapui samaan ruutuun pelaajan kanssa (molemmilla `blocks move`), koska `travel` valitsee ruudun nimiöryhmästä estoa katsomatta. Ehdotus: saapuminen valitsee ryhmästä vapaan ruudun, tai sen puuttuessa lähimmän vapaan.
+  - **Toimijat kaikilla kartoilla.** `entities()` näkee vain kontekstin kartan, ja listakentän jäsen ei voi olla entiteetti (D 5.1), joten peli pitää lohikäärmeistä kirjaa sanakirjassa `dict entity bool`, jonka `created` täyttää. Ehdotus: `list entity` kenttätyypiksi tai haku kaikilta aktiivisilta kartoilta.
+  - **Vuoroton pelaaja ei voi painaa mitään.** Nielty pelaaja on kokoelmassa eikä saa vuoroa, joten alkuperäisen reset-kytkin ei toimi näppäimenä, vaan tarvitaan kohtaus. Ilman näyttöä ajettava istunto ei myöskään vielä tue valikoita, joten tappion valinta on dialogi eikä valikko. Ehdotus: komento, joka toimii ilman vuoroa (kuten moottorin `pass`), esimerkiksi määreellä `anytime`.
+  - **Ruudun piirto.** Samassa ruudussa olevista lohikäärme peittää pelaajan, ja vatsassa ollessa kehys näyttää lohikäärmeen huoneen. Ei muutosta.
+  - Taustakohtauksen kello kierroksina sopii puremaan. Kohtaus jatkuu lohikäärmeen kuoltua, koska `bind` päättää sen vain tuhoon, joten pureman loppu tarkistaa kuoleman itse.
+
+Alla on alkuperäinen tehtävälista.
+
 - Tekoäly, purema, nielaisu, miekka ja `RESET`.
 - Lohikäärme jahtaa reunan yli.
 - **Valmis, kun** transkripti näyttää sekä tappion että lohikäärmeen surman.

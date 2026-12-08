@@ -1920,6 +1920,15 @@ fn adventure() -> MemFiles {
     f
 }
 
+/// The Adventure without its dragons: the rooms' tests walk the corridor,
+/// where the yellow dragon would hunt them.
+fn adventure_calm() -> MemFiles {
+    let mut f = adventure();
+    let map = f.game.get_mut("maps/gold.rlml").unwrap();
+    *map = map.replace("- D FLOOR with DRAGON.YELLOW\n", "- D FLOOR\n");
+    f
+}
+
 /// The player's room and cell.
 fn room_of(w: &World) -> (String, i32, i32) {
     match w.s.get(player(w)).place {
@@ -1935,7 +1944,7 @@ fn room_of(w: &World) -> (String, i32, i32) {
 #[test]
 fn adventure_rooms_join_at_the_same_place_both_ways() {
     use rlml_core::rt::play::Session;
-    let f = adventure();
+    let f = adventure_calm();
     let m = model(&f);
     let mut s = Session::start(&m, 7).unwrap();
     let mut go = |keys: &str| {
@@ -2045,7 +2054,130 @@ fn golden_adventure() {
         "l ".repeat(14),
         "u ".repeat(5)
     );
-    golden_of(adventure(), "adventure", &keys);
+    golden_of(adventure_calm(), "adventure", &keys);
+}
+
+/// Step 3, a defeat: into the corridor, where the yellow dragon comes; back
+/// west over the edge into the hall, where it follows and swallows the
+/// player; the scene's choice starts again from the castle.
+fn adventure_eaten_keys() -> String {
+    format!(
+        "j j n n n n {}l {}h {}enter 1",
+        "l ".repeat(16),
+        ". ".repeat(9),
+        ". ".repeat(16)
+    )
+}
+
+/// Step 3, a dragon slain: the sword taken eastward in the castle and
+/// carried into the corridor; the dragon comes round it and opens its
+/// mouth, and a step north puts the sword into it. `r` starts again and
+/// wakes it.
+fn adventure_slay_keys() -> String {
+    format!(
+        "y h h h b l l n l j n n n n {}l n {}l . . k . . . r",
+        "l ".repeat(16),
+        "l ".repeat(8)
+    )
+}
+
+fn thing(w: &World, kind: &str) -> usize {
+    (0..w.s.entities.len())
+        .find(|&e| w.s.get(e).alive && w.s.get(e).kind == kind)
+        .unwrap()
+}
+
+fn dragon_field(w: &World, field: &str) -> Value {
+    let d = thing(w, "DRAGON.YELLOW");
+    w.s.get(d)
+        .components
+        .iter()
+        .find(|c| c.name == "DRAGON")
+        .and_then(|c| c.get(field))
+        .cloned()
+        .unwrap()
+}
+
+#[test]
+fn adventure_a_dragon_hunts_over_the_edge_and_swallows() {
+    use rlml_core::rt::play::Session;
+    let f = adventure();
+    let m = model(&f);
+    let mut s = Session::start(&m, 7).unwrap();
+    let keys = adventure_eaten_keys();
+    let keys: Vec<&str> = keys.split_whitespace().collect();
+    let at = |room: &str, x: i32, y: i32| (room.to_string(), x, y);
+    let mut i = 0;
+    let mut press = |s: &mut Session, n: usize| {
+        for k in &keys[i..i + n] {
+            s.press(k).unwrap();
+        }
+        i += n;
+    };
+    // into the corridor: the dragon hunts
+    press(&mut s, 23);
+    assert_eq!(room_of(&s.r.w), at("ROOM.CORRIDOR.EAST", 1, 4));
+    press(&mut s, 9);
+    assert_eq!(dragon_field(&s.r.w, "chasing"), Value::Bool(true));
+    // out west: the dragon keeps the cell the player left by
+    press(&mut s, 1);
+    assert_eq!(room_of(&s.r.w), at("ROOM.GOLD_HALL", 39, 4));
+    assert_eq!(dragon_field(&s.r.w, "has_trail"), Value::Bool(true));
+    // it follows over the edge and swallows the player
+    press(&mut s, 16);
+    let d = thing(&s.r.w, "DRAGON.YELLOW");
+    let hero = player(&s.r.w);
+    assert_eq!(thing_at(&s.r.w, "DRAGON.YELLOW").0, "ROOM.GOLD_HALL");
+    assert!(
+        matches!(s.r.w.s.get(hero).place, Place::In { holder, .. } if holder == d),
+        "in the dragon's belly"
+    );
+    assert!(s.r.in_scene());
+    // the scene's choice: start again from the castle, with turns again
+    press(&mut s, 2);
+    assert_eq!(room_of(&s.r.w), at("ROOM.GOLD_CASTLE", 19, 9));
+    s.press("j").unwrap();
+    assert_eq!(room_of(&s.r.w), at("ROOM.GOLD_CASTLE", 19, 10));
+}
+
+#[test]
+fn adventure_the_sword_slays_a_dragon_and_reset_wakes_it() {
+    use rlml_core::rt::play::Session;
+    let f = adventure();
+    let m = model(&f);
+    let mut s = Session::start(&m, 7).unwrap();
+    let keys = adventure_slay_keys();
+    let keys: Vec<&str> = keys.split_whitespace().collect();
+    let at = |room: &str, x: i32, y: i32| (room.to_string(), x, y);
+    let n = keys.len();
+    for k in &keys[..n - 5] {
+        s.press(k).unwrap();
+    }
+    // the sword east of the player, the dragon north-east with its mouth open
+    assert_eq!(room_of(&s.r.w), at("ROOM.CORRIDOR.EAST", 10, 5));
+    assert_eq!(thing_at(&s.r.w, "SWORD"), at("ROOM.CORRIDOR.EAST", 11, 5));
+    assert_eq!(dragon_field(&s.r.w, "biting"), Value::Bool(true));
+    s.press("k").unwrap();
+    assert_eq!(thing_at(&s.r.w, "SWORD"), at("ROOM.CORRIDOR.EAST", 11, 4));
+    assert_eq!(dragon_field(&s.r.w, "dead"), Value::Bool(true));
+    // the snap after death does nothing
+    for k in &keys[n - 4..n - 1] {
+        s.press(k).unwrap();
+    }
+    assert_eq!(room_of(&s.r.w), at("ROOM.CORRIDOR.EAST", 10, 4));
+    s.press("r").unwrap();
+    assert_eq!(room_of(&s.r.w), at("ROOM.GOLD_CASTLE", 19, 9));
+    assert_eq!(dragon_field(&s.r.w, "dead"), Value::Bool(false));
+}
+
+#[test]
+fn golden_adventure_eaten() {
+    golden_of(adventure(), "adventure_eaten", &adventure_eaten_keys());
+}
+
+#[test]
+fn golden_adventure_slay() {
+    golden_of(adventure(), "adventure_slay", &adventure_slay_keys());
 }
 
 #[test]

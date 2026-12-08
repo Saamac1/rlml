@@ -16,8 +16,13 @@ legend:
 
 log LOG history 50
 - STD.MESSAGE.COMBAT
+- MESSAGE.DRAGON
 
 menu VICTORY final
+- NEW_GAME new_game
+- EXIT
+
+menu DEFEAT final
 - NEW_GAME new_game
 - EXIT
 
@@ -31,7 +36,8 @@ menu PAUSE
 > Liike kahdeksaan suuntaan nuolilla, `hjklyubn`-näppäimillä ja
 > numeronäppäimistöllä. Vaiheessa 6, kun tahti on moottorissa, suunnat
 > saavat `latch`-merkinnän ja välilyönti toiminnon `stop` (RLML-tahti).
-> `d` pudottaa kädessä olevan esineen.
+> `d` pudottaa kädessä olevan esineen, ja `r` on alkuperäisen
+> reset-kytkin.
 
 keys ALWAYS
 - open PAUSE esc
@@ -47,6 +53,7 @@ keys GAME
 - MOVE.SOUTHEAST n num3
 - WAIT . num5
 - DROP_HELD d
+- RESET r
 
 pad ALWAYS
 - open PAUSE start

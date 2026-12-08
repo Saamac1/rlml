@@ -10,6 +10,16 @@ ROOM.CORRIDOR.EAST.NAME Itäinen käytävä
 ROOM.GOLD_INSIDE.NAME Keltaisen linnan sali
 KEY.GOLD.NAME keltainen avain
 CHALICE.NAME malja
+SWORD.NAME miekka
+DRAGON.YELLOW.NAME keltainen lohikäärme
+MESSAGE.DRAGON.ATE Sinut nielaisi {DRAGON}!
+MESSAGE.DRAGON.SLAIN Surmasit: {DRAGON}.
+EATEN.TEXT Lohikäärmeen vatsassa on pimeää. Tarina päättyy tähän, ellei aloita alusta.
+DEFEAT.TITLE Tappio
+EATEN.RESET Aloita linnasta
+EATEN.GIVE_UP Luovuta
+DEFEAT.NEW_GAME Uusi peli
+DEFEAT.EXIT Poistu
 VICTORY.TEXT Malja on kotona keltaisessa linnassa. Valtakunta on pelastettu!
 VICTORY.TITLE Voitto
 VICTORY.NEW_GAME Uusi peli

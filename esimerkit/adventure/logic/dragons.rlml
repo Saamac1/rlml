@@ -1,0 +1,160 @@
+# Lohikäärmeet
+
+> Lohikäärme jahtaa pelaajaa, kun tämä on samassa huoneessa. Kun pelaaja
+> pakenee reunan yli, jahtaava lohikäärme muistaa lähtöruudun ja seuraa
+> sinne, ja vakiokirjaston reunasiirto vie sen perään. Viereen päässyt
+> lohikäärme avaa suunsa, ja jos pelaaja on kahden kierroksen päästä yhä
+> vieressä, se nielee hänet. Miekka tappaa lohikäärmeen, kun ne kohtaavat
+> samassa ruudussa kumpaan suuntaan tahansa. `RESET` palauttaa pelaajan
+> linnaan ja herättää kuolleet lohikäärmeet.
+
+component DRAGON
+- look name
+- gape name
+- corpse name
+- chasing bool default false
+- trail pos
+- has_trail bool default false
+- biting bool default false
+- dead bool default false
+
+component BELLY
+- items collection
+
+component BLADE
+
+> Lohikäärmeet ovat eri kartoilla, eikä `entities()` näe oman karttansa
+> ulkopuolelle, joten peli pitää niistä kirjaa. Listakentän jäsen ei voi
+> olla entiteetti, joten kirjanpito on sanakirja.
+
+component LAIR
+- dragons dict entity bool
+
+messages
+- MESSAGE.DRAGON.ATE DRAGON
+- MESSAGE.DRAGON.SLAIN DRAGON
+
+## Tekoäly
+
+> Tekoäly vain valitsee komennon, ja komennot muuttavat lohikäärmeen
+> tilaa (RS 7.2).
+
+```roguescript
+after created(e) as DRAGON_BORN when e has DRAGON:
+    game.LAIR.dragons[e] = true
+
+ai DRAGON.AI:
+    if self.DRAGON.biting:
+        return STD.WAIT()
+    hero = player
+    if hero != none and hero.at != none and hero.map == self.map:
+        if distance(self, hero) <= 1:
+            return DRAGON.GAPE()
+        return DRAGON.HUNT(hero)
+    if self.DRAGON.has_trail:
+        return DRAGON.TRACK()
+    return STD.WAIT()
+
+command DRAGON.HUNT(hero: entity) cost 120:
+    actor.DRAGON.chasing = true
+    actor.DRAGON.has_trail = false
+    return STD.APPROACH(hero)
+
+command DRAGON.TRACK() cost 120:
+    if actor.at == actor.DRAGON.trail:
+        actor.DRAGON.has_trail = false
+        actor.DRAGON.chasing = false
+        return false
+    return STD.APPROACH(actor.DRAGON.trail)
+
+after depart(who, m, p) as DRAGON_TRAIL when who == player and who.at != none:
+    for d in game.LAIR.dragons:
+        if d.DRAGON.chasing and not d.DRAGON.dead and d.map == m:
+            d.DRAGON.trail = p
+            d.DRAGON.has_trail = true
+
+after arrive(who, m, p) as DRAGON_ARRIVES when who has DRAGON:
+    who.DRAGON.has_trail = false
+```
+
+## Purema
+
+```roguescript
+command DRAGON.GAPE() cost 120:
+    actor.DRAGON.biting = true
+    actor.render.tile = actor.DRAGON.gape
+    start(DRAGON.BITE(actor), bind: actor)
+
+scene DRAGON.BITE(d: entity) timeline background:
+    2 DRAGON.SNAP(d)
+
+fn DRAGON.SNAP(d: entity):
+    d.DRAGON.biting = false
+    if d.DRAGON.dead:
+        return
+    d.render.tile = d.DRAGON.look
+    hero = player
+    if hero != none and hero.at != none and hero.map == d.map and distance(d, hero) <= 1:
+        SWALLOW(d, hero)
+
+fn SWALLOW(d: entity, hero: entity):
+    RELEASE(hero)
+    move(hero, to: d.BELLY.items)
+    log(MESSAGE.DRAGON.ATE, DRAGON: d)
+    start(EATEN())
+
+scene EATEN():
+    say(EATEN.TEXT)
+    choice:
+        RESET:
+            DO_RESET()
+        GIVE_UP:
+            open DEFEAT()
+```
+
+## Miekka
+
+```roguescript
+fn SLAY(d: entity):
+    if d.DRAGON.dead:
+        return
+    d.DRAGON.dead = true
+    d.DRAGON.biting = false
+    d.DRAGON.chasing = false
+    d.DRAGON.has_trail = false
+    d.render.tile = d.DRAGON.corpse
+    remove(d, ai)
+    log(MESSAGE.DRAGON.SLAIN, DRAGON: d)
+
+after enter(who, p, prev) as SWORD_STRIKES when who has BLADE:
+    for d in entities(in: p) where it has DRAGON:
+        SLAY(d)
+
+after enter(who, p, prev) as DRAGON_MEETS_SWORD when who has DRAGON:
+    if (entities(in: p) where it has BLADE).count > 0:
+        SLAY(who)
+```
+
+## Uusi yritys
+
+> Alkuperäisen reset-kytkin: pelaaja palaa linnaan, ja kuolleet
+> lohikäärmeet heräävät paikoillaan. Nielty pelaaja on kokoelmassa eikä
+> saa vuoroa, joten tappion jälkeen saman tekee kohtauksen valinta.
+
+```roguescript
+fn REVIVE(d: entity):
+    d.DRAGON.dead = false
+    d.render.tile = d.DRAGON.look
+    add(d, ai(behavior: DRAGON.AI))
+
+command RESET() cost 0:
+    DO_RESET()
+
+fn DO_RESET():
+    hero = player
+    RELEASE(hero)
+    travel(hero, ROOM.GOLD_CASTLE, at: START)
+    for d in game.LAIR.dragons:
+        if d.DRAGON.dead:
+            REVIVE(d)
+```

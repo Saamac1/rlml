@@ -5,9 +5,10 @@
 > 40 × 12 solun karttansa, ja huoneen reunan aukosta astutaan naapurihuoneen
 > vastaavaan kohtaan. Huoneet, nimet ja tekstit ovat omia.
 
-> Vaiheet 1–2: keltainen linna ja sen sisähuone, linnan edusta ja käytävä,
+> Vaiheet 1–3: keltainen linna ja sen sisähuone, linnan edusta ja käytävä,
 > reunat, lähialue ja valo; kädessä pidettävät esineet, avain ja portti
-> sekä malja, joka linnan sisähuoneeseen tuotuna voittaa pelin. Tahti ei
+> sekä malja, joka linnan sisähuoneeseen tuotuna voittaa pelin; keltainen
+> lohikäärme, joka jahtaa ja nielee, miekka, joka tappaa sen, ja `RESET`. Tahti ei
 > ole vielä moottorissa, joten aloitus pitää kiirettä (`hurry(100ms)`):
 > maailma etenee, vaikka pelaaja ei paina mitään.
 
@@ -19,6 +20,7 @@ game ADVENTURE
 - rest STD.WAIT
 - neighbors WORLD
 - QUEST
+- LAIR
 
 include lib/std.rlml
 include logic/*
@@ -51,3 +53,16 @@ entity CHALICE
 - PORTABLE
 - TREASURE
 - render GLYPH.CHALICE
+
+entity SWORD
+- PORTABLE
+- BLADE
+- render GLYPH.SWORD
+
+entity DRAGON.YELLOW
+- DRAGON look GLYPH.DRAGON.YELLOW gape GLYPH.DRAGON.YELLOW.GAPE corpse GLYPH.DRAGON.YELLOW.DEAD
+- BELLY
+- render GLYPH.DRAGON.YELLOW
+- movement speed 8
+- blocks move
+- ai behavior DRAGON.AI

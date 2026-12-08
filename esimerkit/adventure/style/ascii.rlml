@@ -20,6 +20,10 @@ tiles.glyphs ascii
 - GATE.3 . fg GOLD
 - GLYPH.KEY.GOLD ⚷ fg GOLD
 - GLYPH.CHALICE Y fg f080f0
+- GLYPH.SWORD † fg d0d0ff
+- GLYPH.DRAGON.YELLOW D fg GOLD
+- GLYPH.DRAGON.YELLOW.GAPE Ð fg ff6040
+- GLYPH.DRAGON.YELLOW.DEAD d fg 8a7a30
 - GLYPH.HERO @ fg ffffff
 
 layers

@@ -44,7 +44,7 @@ Herätys on pari (hetki, järjestysnumero). Hetki on mikroaskel, jolloin toimija
 | `control(e)`, kun `e`:llä ei ole herätystä | nyt |
 | `control(e)`, kun `e` on jo jonossa | herätys säilyy |
 | ilmentymä saa `ai`-komponentin (`add`, luku [9.5](09-moottorin-funktiot-ja-tapahtumat.md#95-ilmentymän-elinkaari-ja-komponentit)) | nyt + viive(oletushinta) |
-| `ai`-ilmentymä siirtyy kokoelmasta kartalle (`move`, luku [9.6](09-moottorin-funktiot-ja-tapahtumat.md#96-tapahtumat)) | nyt + viive(oletushinta) |
+| toimija siirtyy kokoelmasta kartalle (`move` tai `travel`, luvut [9.6](09-moottorin-funktiot-ja-tapahtumat.md#96-tapahtumat) ja [6.7](#67-siirtyminen-kartalta-toiselle)), esimerkiksi nielty pelaaja vapautuu | nyt + viive(oletushinta) |
 
 Aloituksessa `begin`-käsittelijän luoma pelaaja toimii siis hetkellä 0, ja kartan hirviöt toimivat ensimmäisen kerran hetkellä 120 normaalinopeudella.
 

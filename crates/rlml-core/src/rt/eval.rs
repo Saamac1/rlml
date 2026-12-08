@@ -1144,7 +1144,11 @@ impl World<'_> {
                         });
                     }
                     match p.as_str() {
-                        "at" => self.s.at(e).map(Value::Pos).unwrap_or(Value::None),
+                        // a collection's member is not on a map (RS 2.6)
+                        "at" => match inst.place {
+                            Place::Map(q) => Value::Pos(q),
+                            _ => Value::None,
+                        },
                         "map" => self
                             .s
                             .at(e)
@@ -3833,7 +3837,15 @@ impl World<'_> {
             let Some(id) = self.s.map_id(&t.map) else {
                 continue;
             };
-            let from = self.s.at(t.who);
+            // the active map before: a collection's member is on its top
+            // holder's map, but it leaves no cell (M 6.1.8)
+            let shown = self.s.at(t.who).map(|p| p.map);
+            let from_collection = matches!(self.s.get(t.who).place, Place::In { .. });
+            let from = if from_collection {
+                None
+            } else {
+                self.s.at(t.who)
+            };
             // the wait left, on the clock the traveller leaves (M 6.1.8)
             let wake = self.s.wake_of(t.who);
             let left = match (wake, from) {
@@ -3897,13 +3909,16 @@ impl World<'_> {
                     at,
                     ..wake.unwrap()
                 });
+            } else if from_collection && self.s.is_actor(t.who) {
+                // out of a collection onto a map, as with `move` (M 6.1.2)
+                self.wake_new(t.who, id);
             }
             if self.s.player == Some(t.who) {
                 // the active map changes at the microstep's end (M 6.7)
-                if let Some(p) = from
-                    && p.map != id
+                if let Some(m) = shown
+                    && m != id
                 {
-                    self.switch = Some((p.map, id));
+                    self.switch = Some((m, id));
                 }
                 self.s.last_player_map = Some(id);
             }
