@@ -16,12 +16,12 @@ Kaikki moottorin nimet ovat pieniä.
 | hiiren nimet | `click`, `rclick`, `mclick`, `wheel.up`, `wheel.down` (luku [8.1](08-syote.md#81-hiiri)) |
 | asettelun lähteet | `map`, `hover`, `sentence`, `menu` (luku [7.1](07-esitys.md#71-asettelu)) |
 | kontekstinimet | `self`, `holder`, `actor`, `it`, `player`, `players`, `game`, `profile`, `map`, `camera` |
-| `game`-kentät | `start`, `at`, `seed`, `turn`, `time`, `hurry`, `pace`, `call_depth`, `loop_steps`, `keys`, `title`, `layout`, `naming`, `masking`, `walk`, `walk_stop`, `walk_avoid`, `leader`, `rest`, `follow_distance`, `follow_ai`, `seats`, `party`, `leash` |
+| `game`-kentät | `start`, `at`, `seed`, `turn`, `time`, `hurry`, `pace`, `choice`, `call_depth`, `loop_steps`, `keys`, `title`, `layout`, `naming`, `masking`, `walk`, `walk_stop`, `walk_avoid`, `leader`, `rest`, `follow_distance`, `follow_ai`, `seats`, `party`, `leash` |
 | entiteetin kentät | `at`, `map`, `kind`, `slot`, `stack` |
 | tilen ominaisuudet | `blocks`, `only`, `lit`, `forget`, `height` ([D 7.5](../dataformaatit/07-tilet-maastokerrokset-tilejoukot-ja-ominaisuudet.md#75-tilen-ominaisuudet-tiles)) |
 | valikon määreet | `list`, `final`, `verbs` ([D 11.2](../dataformaatit/11-kayttoliittyman-data.md#112-valikot)) |
 | tyylin määreet | `series` ([D 9.2](../dataformaatit/09-ulkoasu.md#92-tilejen-ulkoasu-tilesglyphs)) |
-| tila ja ilmentymät | `spawn`, `destroy`, `add`, `remove`, `move`, `tile`, `tag`, `entities`, `control`, `hurry`, `calm`, `travel`, `follow`, `noise` (luku [6.8](06-ajo.md#68-äänet-ja-kuuleminen)), `set_height` |
+| tila ja ilmentymät | `spawn`, `destroy`, `add`, `remove`, `move`, `tile`, `tag`, `entities`, `control`, `hurry`, `calm`, `pace`, `travel`, `follow`, `noise` (luku [6.8](06-ajo.md#68-äänet-ja-kuuleminen)), `set_height` |
 | ruutujoukot | `tiles`, `changed`, `at`, `near`, `from`, `rect`, `line`, `path`, `label`, `edge`, `pos`, `region` |
 | listat | `insert`, `remove_at`, `index_of` ([RS 2.6](../roguescript/02-yleinen-syntaksi.md#26-tyypit)) |
 | satunnaisuus | `choose`, `shuffled`, `pick`, `chance` |

@@ -78,6 +78,9 @@ pub struct Game {
     /// The game's hurry in milliseconds, 0 without one (M 6.1.2): a seat
     /// that does not act in time gets the `rest` command.
     pub hurry: i64,
+    /// The game's pace in milliseconds a round, 0 without one (M 6.1.2):
+    /// the world never runs faster.
+    pub pace: i64,
     /// The `title` menu's item that started the game (`game.choice`, D 3.3),
     /// `None` without one.
     pub choice: Option<String>,
@@ -529,6 +532,36 @@ impl State {
                     .then(|| (*w, now + (w.at - self.maps[map].clock(now))))
             })
             .min_by_key(|(w, at)| (*at, w.seq))
+            .map(|(w, at)| (self.rotated(w, at, maps), at))
+    }
+
+    /// The seat member that fills a seat member's place in the moment's
+    /// order at a pace (M 6.1.10): at round k the joined seats take turns
+    /// from place k mod N. Other actors and a game without a pace keep the
+    /// sequence order.
+    fn rotated(&self, first: Wake, at: i64, maps: &[MapId]) -> Wake {
+        if self.game.pace <= 0 || self.seat_of(first.entity).is_none() || self.seats.len() < 2 {
+            return first;
+        }
+        let now = self.game.time;
+        let n = self.seats.len();
+        let k = self.game.turn().rem_euclid(n as i64) as usize;
+        let rank = |e: EntityId| {
+            let seat = self.seat_of(e)?;
+            let i = self.seats.iter().position(|s| s.n == seat)?;
+            Some((i + n - k) % n)
+        };
+        self.wakes
+            .iter()
+            .filter_map(|w| {
+                let map = self.at(w.entity)?.map;
+                let when = now + (w.at - self.maps[map].clock(now));
+                (maps.contains(&map) && when == at)
+                    .then(|| Some((rank(w.entity)?, w.seq, *w)))
+                    .flatten()
+            })
+            .min_by_key(|(r, seq, _)| (*r, *seq))
+            .map_or(first, |(_, _, w)| w)
     }
 
     /// The maps of the living members, in load order; without members the

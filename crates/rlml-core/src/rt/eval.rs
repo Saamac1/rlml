@@ -1058,6 +1058,7 @@ impl World<'_> {
                             "turn" => Value::Number(g.turn()),
                             "call_depth" => Value::Number(g.call_depth as i64),
                             "hurry" => Value::Number(g.hurry),
+                            "pace" => Value::Number(g.pace),
                             "choice" => g.choice.clone().map(Value::Name).unwrap_or(Value::None),
                             "loop_steps" => Value::Number(g.loop_steps as i64),
                             "party" => Value::Name(
@@ -3248,6 +3249,36 @@ impl World<'_> {
                 self.s.game.hurry = 0;
                 Value::None
             }
+            // the game's pace, from the action's end (M 6.1.2)
+            "pace" => {
+                let ms = match a0 {
+                    Value::Time(ms) => ms as i64,
+                    Value::Number(n) => n,
+                    Value::None => 0,
+                    v => {
+                        return Err(self.rt_err(
+                            env,
+                            pos,
+                            format!(
+                                "`pace` takes a time (`100ms`) or `none`, not a {}",
+                                v.type_name()
+                            ),
+                        ));
+                    }
+                };
+                if ms > 0 && super::travel::TravelFields::read(self.m).rest.is_none() {
+                    return Err(self.rt_err(
+                        env,
+                        pos,
+                        "`pace` runs the `game` block's `rest` command, and the game has none (M 6.1.2)",
+                    ));
+                }
+                if ms < 0 {
+                    return Err(self.rt_err(env, pos, "`pace` takes a time above 0, or `none`"));
+                }
+                self.pace_at_end = Some(ms);
+                Value::None
+            }
             "delete_save" => {
                 match &a0 {
                     Value::Name(n) if n == "checkpoint" => self.saves.delete_checkpoint = true,
@@ -3904,6 +3935,10 @@ impl World<'_> {
     /// Does the action's end work: travels in call order (M 6.1.7, M 6.7).
     pub fn end_action(&mut self) -> RtResult<()> {
         let env = Env::new(BodyKind::Handler, "<action end>", None, "<engine>");
+        // a new pace (M 6.1.2)
+        if let Some(ms) = self.pace_at_end.take() {
+            self.s.game.pace = ms;
+        }
         // `transient` maps made again in this action: once each (M 6.7)
         let mut recreated: Vec<MapId> = Vec::new();
         // a travel called by an `arrive` or `depart` handler is done in the

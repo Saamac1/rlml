@@ -80,6 +80,7 @@ const GAME_FIELDS: &[&str] = &[
     "seats",
     "party",
     "leash",
+    "pace",
 ];
 
 const SETTINGS: &[&str] = &[
@@ -88,6 +89,8 @@ const SETTINGS: &[&str] = &[
     "round",
     "idle",
     "hurry",
+    "pace",
+    "latch",
     "external",
     "external_timeout",
     "mouse",
@@ -737,6 +740,21 @@ impl Checker<'_> {
             ("rest", &[Kind::Command]),
             ("follow_ai", &[Kind::Ai]),
         ];
+        // `pace 100ms`: a time above 0, and the `rest` command it runs
+        if let Some(item) = fields.get("pace") {
+            match one(item).as_deref().and_then(crate::rt::world::time_ms) {
+                Some(ms) if ms > 0 => {
+                    if !fields.contains_key("rest") {
+                        self.r.push(item.err(
+                            "`pace` runs the `game` block's `rest` command, and the game has none (M 6.1.2)",
+                        ));
+                    }
+                }
+                _ => self
+                    .r
+                    .push(item.err("`pace` takes a time above 0 such as `100ms` (D 3.3)")),
+            }
+        }
         if let Some(item) = fields.get("follow_distance")
             && one(item)
                 .and_then(|w| w.parse::<i64>().ok())
@@ -993,6 +1011,17 @@ impl Checker<'_> {
                 "targeting" if !["cursor", "list", "auto"].contains(&v) => {
                     Some("`targeting` is cursor, list or auto".into())
                 }
+                // `pace 1.5x` slows the pace (D 3.2)
+                "pace"
+                    if !item.word(1).is_some_and(|w| {
+                        w.strip_suffix('x')
+                            .and_then(|n| n.parse::<f64>().ok())
+                            .is_some_and(|f| f > 0.0)
+                    }) =>
+                {
+                    Some("`pace` takes a factor such as `1.5x` (D 3.2)".into())
+                }
+                "latch" if !["on", "off"].contains(&v) => Some("`latch` is on or off".into()),
                 // `hurry 1.5x` or `hurry off` (D 3.2)
                 "hurry"
                     if !item.word(1).is_some_and(|w| {

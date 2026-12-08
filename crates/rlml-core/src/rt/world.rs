@@ -43,6 +43,9 @@ pub struct World<'m> {
     pub sounds: Vec<Noise>,
     /// Travels waiting for the action's end (M 6.1.7).
     pub travels: Vec<Travel>,
+    /// A `pace(t)` call's new pace, set at the action's end (M 6.1.2);
+    /// 0 ends the pace.
+    pub pace_at_end: Option<i64>,
     /// What the running scene waits for, set by `say` and `wait confirm`.
     pub pause: Option<Pause>,
     /// A scene is skipped: `say` goes to the log without a window, `wait
@@ -265,6 +268,7 @@ impl<'m> World<'m> {
             log: vec![],
             sounds: vec![],
             travels: vec![],
+            pace_at_end: None,
             pause: None,
             scene_skipping: false,
             tweening: None,
@@ -1230,6 +1234,8 @@ impl<'m> World<'m> {
                 .find(|i| i.key() == name)
                 .map(|i| i.rest(1).to_string())
         };
+        // the game's start pace (M 6.1.2): `- pace 100ms`
+        w.s.game.pace = field("pace").as_deref().and_then(time_ms).unwrap_or(0);
         // 5. the start map
         let ns = g.namespace.as_deref();
         let start = field("start").ok_or("the game has no `start`")?;
@@ -1547,4 +1553,15 @@ impl CloneUntil for RawItem {
         RawItem::new(&self.file, self.line, self.namespace.clone(), &text)
             .unwrap_or_else(|_| self.clone())
     }
+}
+
+/// `500ms` or `2s` as milliseconds.
+pub(crate) fn time_ms(s: &str) -> Option<i64> {
+    let s = s.trim();
+    if let Some(n) = s.strip_suffix("ms") {
+        return n.parse().ok();
+    }
+    s.strip_suffix('s')
+        .and_then(|n| n.parse::<i64>().ok())
+        .map(|n| n * 1000)
 }

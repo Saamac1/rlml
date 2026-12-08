@@ -1643,13 +1643,15 @@ impl Body<'_> {
         if w == "external" && self.ctx != Ctx::Generator {
             self.error(pos, "`external` is allowed only in a generator (M 9.3)");
         }
-        // the hurry runs the game's `rest` command (M 6.1.2)
-        if w == "hurry" && crate::rt::travel::TravelFields::read(self.m).rest.is_none() {
+        // the hurry and the pace run the game's `rest` command (M 6.1.2)
+        if (w == "hurry" || w == "pace")
+            && crate::rt::travel::TravelFields::read(self.m).rest.is_none()
+        {
             self.errors.push(Diagnostic::warning(
                 &self.decl.file,
                 pos.line,
                 format!(
-                    "column {}: `hurry` runs the `game` block's `rest` command, and the game has none (M 6.1.2)",
+                    "column {}: `{w}` runs the `game` block's `rest` command, and the game has none (M 6.1.2)",
                     pos.col
                 ),
             ));

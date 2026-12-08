@@ -351,10 +351,11 @@ impl Put for Game {
         self.call_depth.put(w);
         self.loop_steps.put(w);
         self.components.put(w);
-        // only a game in a hurry or with a choice says so: older saves
-        // read the same
-        if self.hurry != 0 || self.choice.is_some() {
+        // only a game in a hurry, at a pace or with a choice says so:
+        // older saves read the same
+        if self.hurry != 0 || self.pace != 0 || self.choice.is_some() {
             self.hurry.put(w);
+            self.pace.put(w);
         }
         if let Some(c) = &self.choice {
             c.put(w);
@@ -374,6 +375,7 @@ impl Get for Game {
         let loop_steps = Get::get(r)?;
         let components = Get::get(r)?;
         let hurry = if r.at_close() { 0 } else { Get::get(r)? };
+        let pace = if r.at_close() { 0 } else { Get::get(r)? };
         let choice = if r.at_close() {
             None
         } else {
@@ -389,6 +391,7 @@ impl Get for Game {
             loop_steps,
             components,
             hurry,
+            pace,
             choice,
         })
     }

@@ -97,6 +97,7 @@ query entities([in: area]) -> collection
 changes control(e: entity, [seat: number]) -> entity
 changes hurry(t: time) -> none
 changes calm() -> none
+changes pace(t: time|none) -> none
 changes travel(e: entity, map: name, [at: label], [align: bool|label]) -> entity
 changes travel(e: entity, to: pos) -> entity
 changes follow(c: camera, [e: entity]) -> none
@@ -419,7 +420,7 @@ pub fn game_field(name: &str) -> Option<Ty> {
         | "leader" | "rest" | "follow_ai" | "choice" => Name,
         "at" => Area,
         "seed" | "turn" | "time" | "call_depth" | "loop_steps" | "masking" | "follow_distance"
-        | "hurry" => Number,
+        | "hurry" | "pace" => Number,
         "party" => Name,
         "leash" => Bool,
         "seats" => Range,

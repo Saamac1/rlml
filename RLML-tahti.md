@@ -130,6 +130,15 @@ Alla on alkuperäinen tehtävälista.
 
 ### 1. Tahti ytimessä
 
+Tehty 8.12.2026 haarassa `claude/tahti-adventure`:
+- `game.pace` on pelin tilaa: alkuarvo `game`-lohkon rivistä `- pace 100ms`, tallennuksessa kiireen jälkeen (vanhat tallennukset latautuvat ilman tahtia), ja `pace(aika | none)` vaihtaa sen toiminnon lopussa (`World::pace_at_end`, `end_action`). Allekirjoitus `changes pace(t: time|none) -> none` ja `pace` M 9.1:n sanastoon.
+- Kiertävä tasajärjestys: `next_wake_in` antaa istuinjäsenen paikalle sen saman hetken istuinjäsenen, jonka istuin on kierroksella k ensimmäisenä (`State::rotated`). Ilman tahtia ja yhdellä istuimella järjestys on ennallaan.
+- Ytimen rajapintaa ei tarvinnut laajentaa: odotuksen pelin aika on `game.time`, kun `Runner::awaiting` antaa istuimen. Välikehykset syntyvät sovelluksen `advance`-kutsussa `run_with`-takaisinkutsusta, joka näkee maailman ja siten `game.time`; aika lisätään kehykseen vaiheessa 2.
+- Tarkistukset: `pace` ilman positiivista aikaa ja ilman `rest`-kenttää ovat latausvirheitä, `pace()`-kutsu ilman `rest`-kenttää varoitus, ja pelaajan asetukset `pace KERROIN` ja `latch on|off` tarkistetaan. `latch`-sidonnan tarkistukset tulevat vaiheessa 3 jäsennyksen kanssa.
+- Testit `crates/rlml-core/tests/pace.rs`.
+
+Alla on alkuperäinen tehtävälista.
+
 - `game.pace` pelin tilaan ja tallennukseen kiireen tapaan, kutsu `pace(aika | none)` toiminnon lopun töihin. Allekirjoitus (`rs/sigs.rs`) ja `pace` M 9.1:n sanastoon.
 - Kiertävä tasajärjestys istuinten kesken ajoittimeen, vain kun `game.pace` on yli 0.
 - Ytimen rajapinta: `Runner` kertoo odottavan istuimen lisäksi odotuksen pelin ajan, jotta sovellus voi laskea eräpäivän. Ydin ei lue kelloa.
