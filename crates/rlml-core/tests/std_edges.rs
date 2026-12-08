@@ -143,9 +143,12 @@ fn a_step_out_of_an_edge_comes_in_at_the_neighbours_opposite_edge() {
     // the arrival cell is in the edge group itself, and a step along or
     // back from it does not bounce
     assert_eq!(press(&mut s, "l h"), cell("ROOM_A", 0, 1));
-    // and west: out of ROOM_B's west edge into ROOM_A's east edge
-    assert_eq!(press(&mut s, "l l l l h"), cell("ROOM_B", 0, 1));
-    assert_eq!(press(&mut s, "l h"), cell("ROOM_A", 4, 1));
+    // and west: a step back out of the arrival cell, past the map's
+    // edge, goes back through the same opening (`EDGE_LEAVE`)
+    assert_eq!(press(&mut s, "l l l l"), cell("ROOM_B", 0, 1));
+    assert_eq!(press(&mut s, "h"), cell("ROOM_A", 4, 1));
+    // out of ROOM_B's west edge by a step into it, too
+    assert_eq!(press(&mut s, "l l h"), cell("ROOM_A", 4, 1));
 }
 
 #[test]

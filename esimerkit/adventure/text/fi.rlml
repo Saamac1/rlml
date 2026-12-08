@@ -24,6 +24,7 @@ BRIDGE.DECK.NAME sillan kansi
 DRAGON.GREEN.NAME vihreä lohikäärme
 DRAGON.RED.NAME punainen lohikäärme
 TITLE.TITLE Adventure
+TITLE.HELP Ohje
 TITLE.GAME_1 Pieni valtakunta
 TITLE.GAME_2 Koko valtakunta
 TITLE.GAME_3 Koko valtakunta, esineet hajallaan
@@ -36,7 +37,23 @@ DRAGON.YELLOW.NAME keltainen lohikäärme
 BAT.NAME lepakko
 MAGNET.NAME magneetti
 MESSAGE.DRAGON.ATE Sinut nielaisi {DRAGON}!
-MESSAGE.DRAGON.SLAIN Surmasit: {DRAGON}.
+MESSAGE.DRAGON.SLAIN {DRAGON:CAP} on voitettu!
+MESSAGE.ITEM.TOOK Otit {ITEM:ACC}.
+MESSAGE.ITEM.DROPPED Pudotit {ITEM:ACC}.
+MESSAGE.ITEM.STOLEN Lepakko vei {ITEM:ACC}!
+KEY.GOLD.ACC keltaisen avaimen
+KEY.BLUE.ACC sinisen avaimen
+KEY.BLACK.ACC mustan avaimen
+BRIDGE.ACC sillan
+CHALICE.ACC maljan
+SWORD.ACC miekan
+MAGNET.ACC magneetin
+DRAGON.YELLOW.ACC keltaisen lohikäärmeen
+DRAGON.GREEN.ACC vihreän lohikäärmeen
+DRAGON.RED.ACC punaisen lohikäärmeen
+DRAGON.YELLOW.CAP Keltainen lohikäärme
+DRAGON.GREEN.CAP Vihreä lohikäärme
+DRAGON.RED.CAP Punainen lohikäärme
 EATEN.TEXT Lohikäärmeen vatsassa on pimeää. Tarina päättyy tähän, ellei aloita alusta.
 DEFEAT.TITLE Tappio
 DEFEAT.RESET Aloita linnasta
@@ -48,5 +65,40 @@ VICTORY.NEW_GAME Uusi peli
 VICTORY.EXIT Poistu
 PAUSE.TITLE Tauko
 PAUSE.RESUME Jatka
+PAUSE.HELP Ohje
 PAUSE.SAVE Tallenna
 PAUSE.QUIT Lopeta
+DIFFICULTY.TITLE Vaikeus
+DIFFICULTY.EASY Helppo
+DIFFICULTY.NORMAL Normaali
+DIFFICULTY.HARD Vaikea (alkuperäisen nopeus)
+DIFFICULTY.BACK Takaisin
+HELP.TITLE OHJE
+HELP.READ Sulje: {^confirm}
+HELP.GOAL Tuo malja keltaisen linnan saliin.
+HELP.HERO {#GLYPH.HERO}  sinä
+HELP.KEY {#GLYPH.KEY.GOLD} {#GLYPH.KEY.BLUE} {#GLYPH.KEY.BLACK}  avain avaa saman värisen linnan portin
+HELP.GATE {#GATE}  portti, {#WALL.GOLD} {#WALL.BLUE} {#WALL.BLACK} linnan muuri
+HELP.CHALICE {#GLYPH.CHALICE}  malja
+HELP.SWORD {#GLYPH.SWORD}  miekka voittaa lohikäärmeen
+HELP.DRAGON {#GLYPH.DRAGON.YELLOW} {#GLYPH.DRAGON.GREEN} {#GLYPH.DRAGON.RED}  lohikäärme; {#GLYPH.DRAGON.YELLOW.GAPE} avaa suunsa: väistä!
+HELP.BAT {#GLYPH.BAT}  lepakko vaihtaa esineitä
+HELP.BRIDGE {#GLYPH.BRIDGE}  silta vie muurin läpi
+HELP.MAGNET {#GLYPH.MAGNET}  magneetti vetää esineitä
+HELP.MOVE Astu esineen päälle, niin otat sen.
+HELP.KEYS.MOVE nuolet, hjklyubn tai numerot  liiku
+HELP.KEYS.DROP d  pudota esine
+HELP.KEYS.WAIT . tai 5  odota
+HELP.KEYS.RESET r  aloita linnasta
+HELP.KEYS.MENU esc  valikko,  ?  ohje
+PAD.NORTH ↑
+PAD.SOUTH ↓
+PAD.WEST ←
+PAD.EAST →
+PAD.NORTHWEST ↖
+PAD.NORTHEAST ↗
+PAD.SOUTHWEST ↙
+PAD.SOUTHEAST ↘
+PAD.DROP pudota
+PAD.MENU valikko
+PAD.HELP ?

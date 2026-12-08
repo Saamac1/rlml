@@ -3,6 +3,7 @@
 component SETUP
 - option number default 0
 - things list entity
+- bat entity default none
 
 ## Pelivaihtoehdot
 
@@ -10,7 +11,8 @@ component SETUP
 > `begin` lukee valinnan kentästä `game.choice`:
 > - **1:** pieni maailma: keltainen ja sininen linna, labyrintit ja
 >   itäinen käytävä. Sininen avain on alemmassa labyrintissä ja malja
->   sinisessä linnassa.
+>   sinisessä linnassa. Lepakkoa ei ole, kuten alkuperäisen ensimmäisessä
+>   pelissä.
 > - **2:** koko maailma: lisäksi läntinen käytävä, katakombit ja musta
 >   linna, jonka taskusta malja haetaan sillalla.
 > - **3:** koko maailma, ja esineet ovat satunnaisissa paikoissa
@@ -22,10 +24,17 @@ component SETUP
 after created(e) as THING_BORN when e has PORTABLE:
     game.SETUP.things += e
 
+after created(e) as BAT_BORN when e has WINGS:
+    game.SETUP.bat = e
+
 query THING(kind: name) -> entity:
     return (game.SETUP.things where it.kind == kind).first
 
 on begin() as CHOOSE_GAME:
+    if EASY in game.choices:
+        pace(300ms)
+    elif HARD in game.choices:
+        pace(100ms)
     if game.choice == GAME_1:
         SETUP_GAME(1)
     elif game.choice == GAME_3:
@@ -36,6 +45,8 @@ on begin() as CHOOSE_GAME:
 fn SETUP_GAME(n: number):
     game.SETUP.option = n
     if n == 1:
+        if game.SETUP.bat != none:
+            destroy(game.SETUP.bat)
         travel(THING(KEY.BLUE), ROOM.MAZE.A, at: SPOT1)
         travel(THING(CHALICE), ROOM.BLUE_INSIDE, at: SPOT1)
     if n == 3:
@@ -65,11 +76,13 @@ query WORLD(m: name) -> list name:
     return small + [ROOM.CORRIDOR.WEST, ROOM.CATACOMB.NEAR, ROOM.CATACOMB.FAR, ROOM.BLACK_CASTLE, ROOM.BLACK_INSIDE]
 ```
 
-## Tahti
+## Tahti ja vaikeus
 
-> Peli kulkee tahdissa (`- pace 100ms`, `game.rlml`) alusta asti, myös
-> alkuvalikon jälkeen ilman painalluksia: vuoro on 100 ms, ja ilman
-> komentoa pelaaja odottaa (`rest`).
+> Peli kulkee tahdissa alusta asti: ilman komentoa pelaaja odottaa
+> (`rest`). Alkuvalikon pelin jälkeen valitaan vaikeus (`DIFFICULTY`,
+> `ui/main.rlml`), joka on polussa `game.choices`: normaali on pelin oma
+> tahti 200 ms (`game.rlml`), helppo 300 ms ja vaikea 100 ms, alkuperäisen
+> nopeus.
 
 ## Reunat
 

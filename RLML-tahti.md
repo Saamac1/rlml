@@ -233,7 +233,7 @@ Ratkaistu 7.12.2026 ehdotusten mukaan:
 4. **`party each`:** yksi puskuri istuinta kohti.
 5. **Verkkopeli:** viive kuuluu verkkokerrokselle, ja ytimelle riittää, että `input` hyväksyy komennon hetkellä merkittynä.
 6. **Talutushihna tahdissa:** oletus `off`.
-7. **Pito ja lukitus:** pelaajan asetus `latch on` pakottaa lukituksen.
+7. **Pito ja lukitus:** pelaajan asetus `latch on` pakottaa lukituksen. Adventure-kokeilun jälkeen 8.12.2026: ilman vapautuksia `latch` on näpytys (kerran painallusta kohti), ja lukitus tulee vain asetuksesta.
 8. **Kiire ja tahti yhtä aikaa:** yksi kellomalli, jossa tahti on alaraja ja kiire ja `idle` ylärajoja (luku [Päätökset](#päätökset)). Yhdistelmä on joustava tahti.
 
 Avoimia kysymyksiä ei ole.

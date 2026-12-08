@@ -81,8 +81,9 @@ pub struct Game {
     /// The game's pace in milliseconds a round, 0 without one (M 6.1.2):
     /// the world never runs faster.
     pub pace: i64,
-    /// The `title` menu's item that started the game (`game.choice`, D 3.3),
-    /// `None` without one.
+    /// The items chosen on the way from the `title` menu to `new_game`,
+    /// separated by spaces (`game.choices`, D 3.3): the first is the
+    /// `title` menu's own (`game.choice`). `None` without one.
     pub choice: Option<String>,
 }
 

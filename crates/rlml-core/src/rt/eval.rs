@@ -1059,7 +1059,20 @@ impl World<'_> {
                             "call_depth" => Value::Number(g.call_depth as i64),
                             "hurry" => Value::Number(g.hurry),
                             "pace" => Value::Number(g.pace),
-                            "choice" => g.choice.clone().map(Value::Name).unwrap_or(Value::None),
+                            "choice" => g
+                                .choice
+                                .as_deref()
+                                .and_then(|c| c.split_whitespace().next())
+                                .map(|c| Value::Name(c.into()))
+                                .unwrap_or(Value::None),
+                            "choices" => Value::List(
+                                g.choice
+                                    .as_deref()
+                                    .unwrap_or("")
+                                    .split_whitespace()
+                                    .map(|c| Value::Name(c.into()))
+                                    .collect(),
+                            ),
                             "loop_steps" => Value::Number(g.loop_steps as i64),
                             "party" => Value::Name(
                                 if self.s.party_each { "each" } else { "switch" }.into(),

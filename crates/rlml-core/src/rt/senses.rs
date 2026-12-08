@@ -5,7 +5,10 @@
 //!   centre is, a blocking cell when any part of it is (M 7.2).
 //! * A visible cell is in sight and either lit and within `radius` or
 //!   within `dark`; a cell is lit by a `lit` tile in it or next to it, or by
-//!   a `light` source.
+//!   a `light` source. With `room true`, a viewer on a lit cell also sees
+//!   its lit room, with any building in it whole: the
+//!   lit cells that do not block sight joined to its own, and the cells
+//!   around them, within `radius`.
 //! * A sound spreads in eight directions, one level less a step, and stops
 //!   at `sound` blocking. A listener hears its wake interval's sounds; the
 //!   loudest masks those `masking` levels below it (M 6.8).
@@ -228,17 +231,88 @@ impl World<'_> {
         });
         let m = &self.s.maps[at.map];
         let reach = self.light_reach_with(at.map, &blockers);
-        Some(
-            in_sight
-                .into_iter()
-                .filter(|&(x, y)| m.inside(x, y))
-                .filter(|&(x, y)| {
-                    let p = Pos { map: at.map, x, y };
-                    let d = at.distance(p);
-                    d == 0 || d <= dark || (d <= radius && self.lit_in(p, &reach))
-                })
-                .collect(),
-        )
+        let mut seen: BTreeSet<(i32, i32)> = in_sight
+            .into_iter()
+            .filter(|&(x, y)| m.inside(x, y))
+            .filter(|&(x, y)| {
+                let p = Pos { map: at.map, x, y };
+                let d = at.distance(p);
+                d == 0 || d <= dark || (d <= radius && self.lit_in(p, &reach))
+            })
+            .collect();
+        // with `room`, a lit room is seen whole from inside it (M 7.2)
+        let room_seen = sight
+            .get("room")
+            .is_some_and(|v| matches!(v, Value::Bool(true)));
+        if room_seen && radius > 0 && self.lit_in(at, &reach) {
+            let mut room = HashSet::from([(at.x, at.y)]);
+            let mut walls = vec![];
+            let mut todo = VecDeque::from([(at.x, at.y)]);
+            while let Some((x, y)) = todo.pop_front() {
+                for dx in -1..=1 {
+                    for dy in -1..=1 {
+                        let (nx, ny) = (x + dx, y + dy);
+                        let p = Pos {
+                            map: at.map,
+                            x: nx,
+                            y: ny,
+                        };
+                        if !m.inside(nx, ny) || at.distance(p) > radius {
+                            continue;
+                        }
+                        seen.insert((nx, ny));
+                        if room.contains(&(nx, ny)) {
+                            continue;
+                        }
+                        if !self.blocks_sight(at.map, nx, ny, &blockers) {
+                            if self.lit_in(p, &reach) {
+                                room.insert((nx, ny));
+                                todo.push_back((nx, ny));
+                            }
+                        } else {
+                            walls.push((nx, ny));
+                        }
+                    }
+                }
+            }
+            // a building in the room, whose blocking cells do not reach the
+            // map's edge, is seen whole
+            let mut done = HashSet::new();
+            for start in walls {
+                if done.contains(&start) {
+                    continue;
+                }
+                let mut part = vec![start];
+                let mut todo = VecDeque::from([start]);
+                done.insert(start);
+                let mut edge = false;
+                while let Some((x, y)) = todo.pop_front() {
+                    if x == 0 || y == 0 || x == m.width - 1 || y == m.height - 1 {
+                        edge = true;
+                    }
+                    for dx in -1..=1 {
+                        for dy in -1..=1 {
+                            let (nx, ny) = (x + dx, y + dy);
+                            if m.inside(nx, ny)
+                                && !done.contains(&(nx, ny))
+                                && self.blocks_sight(at.map, nx, ny, &blockers)
+                            {
+                                done.insert((nx, ny));
+                                part.push((nx, ny));
+                                todo.push_back((nx, ny));
+                            }
+                        }
+                    }
+                }
+                if !edge {
+                    seen.extend(
+                        part.into_iter()
+                            .filter(|&(x, y)| at.distance(Pos { map: at.map, x, y }) <= radius),
+                    );
+                }
+            }
+        }
+        Some(seen)
     }
 
     /// The shared view on `map` (M 7.2): the union of the living members'

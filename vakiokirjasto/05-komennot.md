@@ -32,6 +32,7 @@
 | `EXIT_CELL(who: entity, p: pos) -> bool` | `query` | ruudussa `p` on askeleella käytettävä uloskäynti (`step`); pelin `walk_avoid` |
 | `EDGE_CROSSES(who: entity) -> bool` | `query` | `who` siirtyy huoneen reunan yli (`EDGE_STEP`, alla); oletus tosi, nimetty kohta, jonka peli voi korvata |
 | `EDGE_TO(who: entity, side: label) -> name` | `query` | reunan `side` (`N`, `S`, `E` tai `W`) naapurikartta tai `none`; oletus lukee kartan samannimisen muuttujan, nimetty kohta, jonka peli voi korvata |
+| `EDGE_LEAVE(who: entity, to: pos) -> bool` | `fn` | `STEP`, joka ei pääse ruutuun `to`: jos `who` on reunaruudussa ja askel vie ulospäin, siirtää naapuriin kuten `EDGE_STEP`; muuten `false` |
 
 Peli, joka muuttaa iskua, korvaa ytimen `STD.STRIKE` eikä komentoa, jolloin muutos koskee myös törmäystä ja pelin omia silmukoita.
 
@@ -83,7 +84,7 @@ command STEP(to: pos) cost 120:
     if actor has SNEAKING:
         wait 120
     if not CAN_STEP(actor, to):
-        return false
+        return EDGE_LEAVE(actor, to)
     other = BLOCKER(actor, to)
     if other != none:
         emit BUMP(actor, other)
@@ -98,7 +99,7 @@ command STEP(to: pos) cost 120:
             return
         return false
     if not PASSABLE(actor, to):
-        return false
+        return EDGE_LEAVE(actor, to)
     climb = CLIMB_WAIT(actor, to)
     if climb > 0:
         wait climb
@@ -212,6 +213,22 @@ query EDGE_TO(who: entity, side: label) -> name:
         return map.W
     return none
 
+fn EDGE_LEAVE(who: entity, to: pos) -> bool:
+    if not EDGE_CROSSES(who):
+        return false
+    p = who.at
+    if to.y < p.y and p in label(N) and EDGE_TO(who, N) != none:
+        travel(who, EDGE_TO(who, N), at: S, align: N)
+    elif to.y > p.y and p in label(S) and EDGE_TO(who, S) != none:
+        travel(who, EDGE_TO(who, S), at: N, align: S)
+    elif to.x > p.x and p in label(E) and EDGE_TO(who, E) != none:
+        travel(who, EDGE_TO(who, E), at: W, align: E)
+    elif to.x < p.x and p in label(W) and EDGE_TO(who, W) != none:
+        travel(who, EDGE_TO(who, W), at: E, align: W)
+    else:
+        return false
+    return true
+
 after enter(who, p, prev) as EDGE_STEP when prev != none and distance(p, prev) == 1 and EDGE_CROSSES(who):
     if p.y < prev.y and p in label(N) and EDGE_TO(who, N) != none:
         travel(who, EDGE_TO(who, N), at: S, align: N)
@@ -276,7 +293,7 @@ command DROP(item: entity from actor.PACK.items) cost 120:
 - **Ryhmä uloskäynnillä.** Kun saman kartan jäsenet ovat uloskäynnin ruudussa tai sen vieressä, `TAKE_EXIT` siirtää koko ryhmän ja jäsenten seuraajat, jotka ovat uloskäynnin vieressä. Muuten komento epäonnistuu ilman ajan kulumista ja käynnistää dialogin `EXIT.LEAVE_OTHERS`. Sen `YES` siirtää koko ryhmän, `ALONE` (`TRAVEL_ALONE`) vain lähtijän ja sen vieressä olevat seuraajat, ja `NO` jättää ryhmän paikalleen. Yksin lähtenyt jäsen on eri kartalla kuin muut, ja molemmat kartat ovat aktiivisia (moottoridokumentti, luku [6.1.10](../moottori/06-ajo.md#6110-istuimet-ja-ryhmä)). Vahvistettu siirto ei maksa komennon hintaa, koska dialogi alkaa vasta toiminnon lopussa (luku [14](14-avoimet-kysymykset.md)). `GROUP_ARRIVAL` siirtää kohdekartalla saapujan vapaaseen ruutuun, jos saapumisruudussa on jo estävä entiteetti.
 - **Ryhmän vaihto.** `SWITCH` ja `SWITCH.PREV` (hinta 0) tekevät istuimen seuraavasta tai edellisestä elävästä jäsenestä ohjattavan, ja ne epäonnistuvat, jos muita jäseniä ei ole. Vaihto ei anna ylimääräisiä vuoroja (moottoridokumentti, luku [6.1.10](../moottori/06-ajo.md#6110-istuimet-ja-ryhmä)). STD ei sido näppäimiä, joten peli sitoo komennot omaan peruskontekstiinsa (esimerkiksi `- SWITCH tab` ja `- SWITCH.PREV shift+tab`).
 - **Uloskäynti askeleella.** Uloskäynti, jonka kenttä `step` on tosi (`- EXIT to CAVE_B step true`), vie istuimen jäsenen perille, kun se astuu ruutuun: käsittelijä `EXIT_STEP` (`after enter`) kutsuu `USE_EXIT`-ydintä kuten `TAKE_EXIT`. Siirto tehdään askeleen toiminnon lopussa, joten askel maksaa tavalliseen tapaan. Saapumisruudussa `enter` ei laukea (moottoridokumentti, luku [6.7](../moottori/06-ajo.md#67-siirtyminen-kartalta-toiselle)), joten portaille saapuva ei palaa heti takaisin, vaan vasta astuttuaan ruudusta pois ja takaisin. Vain istuimen jäsen käyttää uloskäyntiä astumalla, ja siirto kokoelmasta maahan (`prev` on `none`) ei käytä sitä. Pelin `- walk_avoid STD.EXIT_CELL` pitää klikkausmatkan reitin pois tällaisista ruuduista, mutta matka kohderuutuna olevaan uloskäyntiin kulkee sen kautta (moottoridokumentti, luku [8.1](../moottori/08-syote.md#81-hiiri)).
-- **Huoneen reunat.** Huonepelissä (Adventure, Zelda) jokainen huone on oma karttansa, ja reunan aukosta astutaan naapurihuoneeseen. Aukot ovat nimiöryhmiä `N`, `S`, `E` ja `W` ([D 8.5](../dataformaatit/08-kartat-ja-prefabit.md#85-nimiöt-ryhmät-ja-johtimet)), ja naapurit ovat kartan muuttujissa samoilla nimillä (`- E ROOM.CORRIDOR`, [D 8.4](../dataformaatit/08-kartat-ja-prefabit.md#84-kartan-muuttujat-vars)). Käsittelijä `EDGE_STEP` (`after enter`) siirtää kenet tahansa, joka astuu reunaruutuun ulospäin, naapurin vastakkaiseen ryhmään samaan indeksiin (`travel … align: N`, eli lähtöryhmän järjestysnumeroon, vaikka reunaruudulla olisi muitakin nimiöitä; moottoridokumentti luku [6.7](../moottori/06-ajo.md#67-siirtyminen-kartalta-toiselle)): pelaajan, hirviön ja esineen.
+- **Huoneen reunat.** Huonepelissä (Adventure, Zelda) jokainen huone on oma karttansa, ja reunan aukosta astutaan naapurihuoneeseen. Aukot ovat nimiöryhmiä `N`, `S`, `E` ja `W` ([D 8.5](../dataformaatit/08-kartat-ja-prefabit.md#85-nimiöt-ryhmät-ja-johtimet)), ja naapurit ovat kartan muuttujissa samoilla nimillä (`- E ROOM.CORRIDOR`, [D 8.4](../dataformaatit/08-kartat-ja-prefabit.md#84-kartan-muuttujat-vars)). Käsittelijä `EDGE_STEP` (`after enter`) siirtää kenet tahansa, joka astuu reunaruutuun ulospäin, naapurin vastakkaiseen ryhmään samaan indeksiin (`travel … align: N`, eli lähtöryhmän järjestysnumeroon, vaikka reunaruudulla olisi muitakin nimiöitä; moottoridokumentti luku [6.7](../moottori/06-ajo.md#67-siirtyminen-kartalta-toiselle)): pelaajan, hirviön ja esineen. Saapumisruutu on naapurin reunalla, ja sen takana on kartan reuna tai muuri, joten `STEP` siirtää myös, kun askel reunaruudusta ulospäin ei pääse perille (`EDGE_LEAVE`): saapunut pääsee takaisin samasta kohdasta. Korjattu Adventure-testin palautteesta 8.12.2026, jossa pelaaja ei päässyt saapumisruudusta takaisin.
   - **Ulospäin.** Askeleen suunta luetaan ruuduista `prev` ja `p`, joten vinoaskel ja sivuaskel kelpaavat, kunhan askel kulkee reunan suuntaan. Saapumisruutu kuuluu naapurin reunaryhmään, mutta reunaa pitkin tai siitä sisään kulkeva askel ei ole ulospäin, joten kukaan ei pomppaa takaisin.
   - **Vain askel.** Siirto vaatii, että `p` on ruudun `prev` vieressä. Hyppy (`move` kauemmas) ja tulo kokoelmasta (`prev` on `none`) eivät ylitä reunaa.
   - **Umpikuja.** Aukko, jonka kartalla ei ole samannimistä muuttujaa, ei vie minnekään.

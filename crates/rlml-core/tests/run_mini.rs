@@ -2061,7 +2061,7 @@ fn adventure_the_chalice_comes_home() {
     press(&mut s, 16, 27);
     assert_eq!(room_of(&s.r.w), at("ROOM.GOLD_CASTLE", 20, 11));
     assert_eq!(thing_at(&s.r.w, "CHALICE"), at("ROOM.GOLD_CASTLE", 20, 10));
-    assert_eq!(s.r.w.s.game.pace, 100);
+    assert_eq!(s.r.w.s.game.pace, 200);
     // and through the open gate it wins
     press(&mut s, 27, keys.len());
     assert_eq!(room_of(&s.r.w), at("ROOM.GOLD_INSIDE", 20, 11));
@@ -2354,6 +2354,33 @@ fn adventure_the_bat_carries_a_dead_dragon() {
     assert!(s.r.w.s.get(d).components.iter().any(|c| c.name == "blocks"));
 }
 
+/// A lit room is seen whole with `sight … room true`: the yard behind the
+/// gold castle shows from in front of it, out of the line of sight, and
+/// without `room` it does not.
+#[test]
+fn adventure_a_lit_room_is_seen_whole() {
+    use rlml_core::rt::play::Session;
+    let seen = |f: &MemFiles| {
+        let m = model(f);
+        let s = Session::start_choice(&m, 7, Some("GAME_1")).unwrap();
+        let p = s.r.w.s.player.unwrap();
+        let view = s.r.w.field_of_view(p).unwrap();
+        (
+            view.contains(&(20, 1)),
+            view.contains(&(13, 2)),
+            view.contains(&(20, 5)),
+            view.contains(&(14, 5)),
+        )
+    };
+    // the yard, a gap in the battlements, the wall around the gap, and the
+    // castle's solid inside, a building in the room
+    assert_eq!(seen(&adventure()), (true, true, true, true));
+    let mut f = adventure();
+    let g = f.game.get_mut("game.rlml").unwrap();
+    *g = g.replace("dark 3 room true", "dark 3");
+    assert_eq!(seen(&f), (false, false, false, false));
+}
+
 /// Step 5: each option puts the things where its world wants them.
 #[test]
 fn adventure_options_place_the_things() {
@@ -2363,7 +2390,17 @@ fn adventure_options_place_the_things() {
     let s = start("GAME_1");
     assert_eq!(thing_at(&s.r.w, "KEY.BLUE").0, "ROOM.MAZE.A");
     assert_eq!(thing_at(&s.r.w, "CHALICE").0, "ROOM.BLUE_INSIDE");
-    assert_eq!(s.r.w.s.game.pace, 100);
+    assert_eq!(s.r.w.s.game.pace, 200);
+    // the small world has no bat, as the original's first game
+    let bat =
+        |w: &World| (0..w.s.entities.len()).any(|e| w.s.get(e).kind == "BAT" && w.s.get(e).alive);
+    assert!(!bat(&s.r.w));
+    // the difficulty after the game sets the pace (`game.choices`)
+    let hard = Session::start_choice(&m, 7, Some("GAME_1 HARD")).unwrap();
+    assert_eq!(hard.r.w.s.game.pace, 100);
+    let easy = Session::start_choice(&m, 7, Some("GAME_2 EASY")).unwrap();
+    assert_eq!(easy.r.w.s.game.pace, 300);
+    assert!(bat(&easy.r.w));
     let s = start("GAME_2");
     assert_eq!(thing_at(&s.r.w, "KEY.BLUE").0, "ROOM.CATACOMB.FAR");
     assert_eq!(

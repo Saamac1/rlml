@@ -52,7 +52,7 @@ command STEP(to: pos) cost 120:
     if actor has SNEAKING:
         wait 120
     if not CAN_STEP(actor, to):
-        return false
+        return EDGE_LEAVE(actor, to)
     other = BLOCKER(actor, to)
     if other != none:
         emit BUMP(actor, other)
@@ -67,7 +67,7 @@ command STEP(to: pos) cost 120:
             return
         return false
     if not PASSABLE(actor, to):
-        return false
+        return EDGE_LEAVE(actor, to)
     climb = CLIMB_WAIT(actor, to)
     if climb > 0:
         wait climb
@@ -132,4 +132,55 @@ command FEED(item: entity from actor.PACK.items where it has FOOD, target: pos a
         return false
     BEFRIEND(eaters.first, actor, item.FOOD.points, group: item.FOOD.group)
     destroy(item)
+```
+
+## Huoneen reunat
+
+> Huonepelin reunat (STD 5): reunan aukot ovat nimiöryhmiä `N`, `S`, `E`
+> ja `W`, ja naapurit ovat kartan muuttujissa samoilla nimillä. Kysely
+> `EDGE_TO` antaa naapurin; peli voi korvata sen vaihtaakseen naapureita.
+> Askel reunaruutuun ulospäin siirtää (`EDGE_STEP`), ja niin siirtää myös
+> askel ulospäin reunaruudusta, jonka takana ei pääse (`EDGE_LEAVE`):
+> saapunut pääsee takaisin samasta kohdasta.
+
+```roguescript
+query EDGE_CROSSES(who: entity) -> bool:
+    return true
+
+query EDGE_TO(who: entity, side: label) -> name:
+    if side == N and map.N != 0:
+        return map.N
+    if side == S and map.S != 0:
+        return map.S
+    if side == E and map.E != 0:
+        return map.E
+    if side == W and map.W != 0:
+        return map.W
+    return none
+
+fn EDGE_LEAVE(who: entity, to: pos) -> bool:
+    if not EDGE_CROSSES(who):
+        return false
+    p = who.at
+    if to.y < p.y and p in label(N) and EDGE_TO(who, N) != none:
+        travel(who, EDGE_TO(who, N), at: S, align: N)
+    elif to.y > p.y and p in label(S) and EDGE_TO(who, S) != none:
+        travel(who, EDGE_TO(who, S), at: N, align: S)
+    elif to.x > p.x and p in label(E) and EDGE_TO(who, E) != none:
+        travel(who, EDGE_TO(who, E), at: W, align: E)
+    elif to.x < p.x and p in label(W) and EDGE_TO(who, W) != none:
+        travel(who, EDGE_TO(who, W), at: E, align: W)
+    else:
+        return false
+    return true
+
+after enter(who, p, prev) as EDGE_STEP when prev != none and distance(p, prev) == 1 and EDGE_CROSSES(who):
+    if p.y < prev.y and p in label(N) and EDGE_TO(who, N) != none:
+        travel(who, EDGE_TO(who, N), at: S, align: N)
+    elif p.y > prev.y and p in label(S) and EDGE_TO(who, S) != none:
+        travel(who, EDGE_TO(who, S), at: N, align: S)
+    elif p.x > prev.x and p in label(E) and EDGE_TO(who, E) != none:
+        travel(who, EDGE_TO(who, E), at: W, align: E)
+    elif p.x < prev.x and p in label(W) and EDGE_TO(who, W) != none:
+        travel(who, EDGE_TO(who, W), at: E, align: W)
 ```

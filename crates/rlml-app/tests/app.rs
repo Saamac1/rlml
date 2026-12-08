@@ -3533,7 +3533,7 @@ fn latched(settings: &str) -> MemFiles {
 
 #[test]
 fn a_locked_latch_goes_on_until_another_press_or_stop() {
-    let m = model(&latched(""));
+    let m = model(&latched("- latch on\n"));
     let mut app = App::new(&m, 7, (60, 30)).unwrap();
     let x = player_x(&app);
     app.key(key("l"), ms(10)).unwrap();
@@ -3554,7 +3554,7 @@ fn a_locked_latch_goes_on_until_another_press_or_stop() {
 
 #[test]
 fn a_latched_step_into_a_wall_goes_on_when_the_way_opens() {
-    let m = model(&latched(""));
+    let m = model(&latched("- latch on\n"));
     let mut app = App::new(&m, 7, (60, 30)).unwrap();
     let x = player_x(&app);
     app.key(key("l"), ms(10)).unwrap();
@@ -3566,6 +3566,31 @@ fn a_latched_step_into_a_wall_goes_on_when_the_way_opens() {
     app.r.w.s.maps[p.map].set_tile(0, p.x + 1, p.y, Some("FLOOR".into()));
     ticks(&mut app, 510, 600);
     assert_eq!(player_x(&app), x + 3);
+}
+
+#[test]
+fn without_releases_a_latch_runs_once_a_press() {
+    let m = model(&latched(""));
+    let mut app = App::new(&m, 7, (60, 30)).unwrap();
+    let x = player_x(&app);
+    app.key(key("l"), ms(10)).unwrap();
+    ticks(&mut app, 20, 400);
+    assert_eq!(player_x(&app), x + 1, "one press, one step");
+    app.key(key("l"), ms(405)).unwrap();
+    ticks(&mut app, 410, 600);
+    assert_eq!(player_x(&app), x + 2);
+}
+
+#[test]
+fn a_quick_tap_let_go_before_its_turn_is_still_a_step() {
+    let m = model(&latched(""));
+    let mut app = App::new(&m, 7, (60, 30)).unwrap();
+    app.key_releases = true;
+    let x = player_x(&app);
+    app.key(key("l"), ms(10)).unwrap();
+    app.key_release(key("l"), ms(30));
+    ticks(&mut app, 40, 400);
+    assert_eq!(player_x(&app), x + 1);
 }
 
 #[test]
@@ -3633,24 +3658,97 @@ fn adventure() -> MemFiles {
     f
 }
 
+/// The Adventure's title: help first, then the game, then the difficulty.
+fn adventure_started(app: &mut App, difficulty: &str) {
+    press(app, "j enter");
+    let downs = match difficulty {
+        "EASY" => "",
+        "NORMAL" => "j",
+        _ => "j j",
+    };
+    press(app, &format!("{downs} enter"));
+    assert!(app.playing && app.paced());
+}
+
 #[test]
 fn the_adventure_walks_at_its_pace_on_a_latch() {
     let m = model(&adventure());
     let mut app = App::new(&m, 7, (60, 30)).unwrap();
-    // the title menu's first game
-    app.key(key("enter"), ms(0)).unwrap();
-    assert!(app.playing && app.paced());
+    adventure_started(&mut app, "HARD");
+    assert_eq!(app.r.w.s.game.pace, 100);
+    assert_eq!(app.choice.as_deref(), Some("GAME_1 HARD"));
     let (x, y) = player_at(&app);
     let time = app.r.w.s.game.time;
-    // one press of west walks a turn every 100 ms
+    // a terminal without releases: one press, one step; the game began
+    // at 10 ms, and its turns are due from 110 ms on
     app.key(key("h"), ms(10)).unwrap();
     ticks(&mut app, 20, 500);
-    assert_eq!(app.r.w.s.game.time, time + 120 * 5);
+    assert_eq!(app.r.w.s.game.time, time + 120 * 4);
+    assert_eq!(player_at(&app), (x - 1, y));
+    // where keys are let go, a held key walks a turn every 100 ms
+    app.key_releases = true;
+    app.key(key("h"), ms(505)).unwrap();
+    ticks(&mut app, 510, 900);
+    app.key_release(key("h"), ms(905));
+    ticks(&mut app, 910, 1300);
     assert_eq!(player_at(&app), (x - 5, y));
-    // space stops it, and the world goes on
-    app.key(key("space"), ms(505)).unwrap();
-    ticks(&mut app, 510, 1000);
-    assert_eq!(app.r.w.s.game.time, time + 120 * 10);
-    assert_eq!(player_at(&app), (x - 5, y));
+    assert_eq!(app.r.w.s.game.time, time + 120 * 12);
     screen(&mut app);
+}
+
+#[test]
+fn the_adventures_difficulty_sets_its_pace() {
+    let m = model(&adventure());
+    for (d, pace) in [("EASY", 300), ("NORMAL", 200)] {
+        let mut app = App::new(&m, 7, (60, 30)).unwrap();
+        adventure_started(&mut app, d);
+        assert_eq!(app.r.w.s.game.pace, pace);
+        let time = app.r.w.s.game.time;
+        ticks(&mut app, 0, 1200);
+        assert_eq!(
+            app.r.w.s.game.time,
+            // the game began at 10 ms
+            time + 120 * (1190 / pace as i64),
+            "{d}"
+        );
+    }
+}
+
+#[test]
+fn the_adventures_help_shows_the_glyphs_and_keys() {
+    let m = model(&adventure());
+    let mut app = App::new(&m, 7, (60, 30)).unwrap();
+    press(&mut app, "enter");
+    let s = screen(&mut app);
+    for t in ["OHJE", "malja", "@", "pudota esine", "lepakko"] {
+        assert!(s.contains(t), "{t}:\n{s}");
+    }
+}
+
+#[test]
+fn the_adventures_buttons_walk_at_its_pace() {
+    let m = model(&adventure());
+    let mut app = App::new(&m, 7, (40, 60)).unwrap();
+    app.releases = true;
+    adventure_started(&mut app, "NORMAL");
+    let s = screen(&mut app);
+    for t in [
+        "↖", "↑", "↗", "←", "pudota", "→", "↙", "↓", "↘", "valikko", "?",
+    ] {
+        assert!(s.contains(t), "{t}:\n{s}");
+    }
+    let (x, y) = player_at(&app);
+    // a tap is one step at its due turn, not at once
+    tap(&mut app, "MOVE.WEST", 10);
+    assert_eq!(player_at(&app), (x, y), "not before its turn");
+    ticks(&mut app, 20, 400);
+    assert_eq!(player_at(&app), (x - 1, y));
+    // held, the button walks until the finger goes up
+    app.draw();
+    let (bx, by) = pad_button(&app, "MOVE.WEST");
+    app.mouse_press(click(), bx, by, ms(405)).unwrap();
+    ticks(&mut app, 410, 1000);
+    app.mouse_release();
+    ticks(&mut app, 1010, 1600);
+    assert_eq!(player_at(&app), (x - 4, y));
 }

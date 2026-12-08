@@ -96,6 +96,7 @@ pub fn engine_component(name: &str) -> Option<Vec<Field>> {
             f("dir", "dir", None),
             f("dark", "number", Some("1")),
             f("through", "name", None),
+            f("room", "bool", Some("false")),
         ],
         "light" => vec![f("radius", "number", None), f("arc", "number", Some("360"))],
         "facing" => vec![f("dir", "dir", None)],

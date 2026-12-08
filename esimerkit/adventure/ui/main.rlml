@@ -1,7 +1,8 @@
 # Käyttöliittymä
 
 > Kartta-alue on huoneen kokoinen (40 × 12), joten koko huone näkyy eikä
-> huonekameraa tarvita. Loki on kartan alla.
+> huonekameraa tarvita. Loki on kartan alla. Pystyssä olevassa
+> puhelimessa lokin alla ovat kosketusnapit (`PHONE`, alla).
 
 layout MAIN
 
@@ -17,13 +18,27 @@ legend:
 log LOG history 50
 - STD.MESSAGE.COMBAT
 - MESSAGE.DRAGON
+- MESSAGE.ITEM
+
+## Alkuvalikko
+
+> Pelin valinta avaa vaikeusvalikon, ja vaikeuden `new_game` aloittaa
+> pelin: `begin` lukee polun `game.choices` (`logic/world.rlml`).
+> Ohje (`HELP`, alla) on ensimmäisenä.
 
 menu TITLE final
-- GAME_1 new_game
-- GAME_2 new_game
-- GAME_3 new_game
+- HELP open HELP
+- GAME_1 open DIFFICULTY stack
+- GAME_2 open DIFFICULTY stack
+- GAME_3 open DIFFICULTY stack
 - LOAD_GAME load_game
 - EXIT
+
+menu DIFFICULTY
+- EASY new_game
+- NORMAL new_game
+- HARD new_game
+- BACK back
 
 menu VICTORY final
 - NEW_GAME new_game
@@ -36,20 +51,70 @@ menu DEFEAT
 
 menu PAUSE
 - RESUME
+- HELP open HELP
 - SAVE save
 - QUIT
+
+## Ohje
+
+> Merkit tyylin väreissä (`{#…}`, D 10) ja näppäimet. Avautuu
+> alkuvalikosta, taukovalikosta ja näppäimellä `?`.
+
+panel HELP
+
+```
+gggggggggggggggggggggggggggggggggggggggg
+                                        
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+cccccccccccccccccccccccccccccccccccccccc
+dddddddddddddddddddddddddddddddddddddddd
+eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+ffffffffffffffffffffffffffffffffffffffff
+hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+                                        
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+llllllllllllllllllllllllllllllllllllllll
+mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+oooooooooooooooooooooooooooooooooooooooo
+pppppppppppppppppppppppppppppppppppppppp
+```
+
+legend:
+- g text HELP.GOAL
+- a text HELP.HERO
+- b text HELP.KEY
+- c text HELP.GATE
+- d text HELP.CHALICE
+- e text HELP.SWORD
+- f text HELP.DRAGON
+- h text HELP.BAT
+- i text HELP.BRIDGE
+- j text HELP.MAGNET
+- k text HELP.MOVE
+- l text HELP.KEYS.MOVE
+- m text HELP.KEYS.DROP
+- n text HELP.KEYS.WAIT
+- o text HELP.KEYS.RESET
+- p text HELP.KEYS.MENU
 
 ## Näppäimet
 
 > Liike kahdeksaan suuntaan nuolilla, `hjklyubn`-näppäimillä ja
 > numeronäppäimistöllä. Suunnat ovat jatkuvia (`latch`): pelaaja kulkee,
-> kunnes näppäin nousee, tai päätteessä ilman vapautuksia, kunnes toinen
-> suunta tai välilyönnin `stop` (RLML-tahti).
+> kunnes näppäin nousee, missä laite kertoo sen (web, peliohjain,
+> kitty-protokollaa tukeva pääte), ja muualla painallus on yksi askel.
+> Pelaajan asetuksella `latch on` liike lukittuu, ja välilyönnin `stop`
+> pysäyttää sen (RLML-tahti).
 > `d` pudottaa kädessä olevan esineen, ja `r` on alkuperäisen
 > reset-kytkin.
 
 keys ALWAYS
 - open PAUSE esc
+- open HELP ?
 
 keys GAME
 - MOVE.NORTH k up num8 latch
@@ -75,3 +140,49 @@ pad GAME deadzone 40%
 - MOVE.EAST dpad.right lstick.right latch
 - WAIT south
 - DROP_HELD west
+
+## Kosketusnapit
+
+> Pystyssä olevassa puhelimessa suuntanapit kahdeksaan suuntaan
+> pudotusnapin ympärillä, ja oikealla valikko ja ohje. Pidetty suuntanappi
+> kulkee, kunnes sormi nousee. Lokia napauttamalla avautuu koko loki.
+
+layout PHONE when portrait and width < 70
+
+```
+m
+l
+p
+```
+
+legend:
+- m map size 40x12 center
+- l LOG read size.height 3
+- p PAD size.height 9 center
+
+panel PAD
+
+```
+yyyyyyyy kkkkkkkk uuuuuuuu  mmmmmmmm
+yyyyyyyy kkkkkkkk uuuuuuuu  mmmmmmmm
+yyyyyyyy kkkkkkkk uuuuuuuu  mmmmmmmm
+hhhhhhhh dddddddd llllllll  qqqqqqqq
+hhhhhhhh dddddddd llllllll  qqqqqqqq
+hhhhhhhh dddddddd llllllll  qqqqqqqq
+bbbbbbbb jjjjjjjj nnnnnnnn
+bbbbbbbb jjjjjjjj nnnnnnnn
+bbbbbbbb jjjjjjjj nnnnnnnn
+```
+
+legend:
+- y button MOVE.NORTHWEST text PAD.NORTHWEST
+- k button MOVE.NORTH text PAD.NORTH
+- u button MOVE.NORTHEAST text PAD.NORTHEAST
+- h button MOVE.WEST text PAD.WEST
+- d button DROP_HELD text PAD.DROP look dark
+- l button MOVE.EAST text PAD.EAST
+- b button MOVE.SOUTHWEST text PAD.SOUTHWEST
+- j button MOVE.SOUTH text PAD.SOUTH
+- n button MOVE.SOUTHEAST text PAD.SOUTHEAST
+- m button open PAUSE text PAD.MENU look dark
+- q button open HELP text PAD.HELP look dark

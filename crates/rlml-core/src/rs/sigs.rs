@@ -422,6 +422,7 @@ pub fn game_field(name: &str) -> Option<Ty> {
         "seed" | "turn" | "time" | "call_depth" | "loop_steps" | "masking" | "follow_distance"
         | "hurry" | "pace" => Number,
         "party" => Name,
+        "choices" => List(Box::new(Name)),
         "leash" => Bool,
         "seats" => Range,
         _ => return Option::None,

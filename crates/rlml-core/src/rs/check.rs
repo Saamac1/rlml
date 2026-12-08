@@ -1120,7 +1120,28 @@ impl Body<'_> {
                     Ty::Unknown
                 })
             }
-            In(a, b) | Is(a, b) => {
+            In(a, b) => {
+                // an item of the menus from `title` to `new_game`, written
+                // bare (D 3.3)
+                if is_game_field(b, "choices")
+                    && let Some(name) = self.bare_label(a)
+                {
+                    let keys = self.title_flow_keys();
+                    if !keys.iter().any(|k| k == name) {
+                        self.error(
+                            a.pos,
+                            format!(
+                                "`{name}` is not an item of the menus the game's `title` opens (`game.choices`, D 3.3)"
+                            ),
+                        );
+                    }
+                    return Ty::Bool;
+                }
+                self.expr(a);
+                self.expr(b);
+                Ty::Bool
+            }
+            Is(a, b) => {
                 self.expr(a);
                 self.expr(b);
                 Ty::Bool
@@ -1486,6 +1507,46 @@ impl Body<'_> {
         d.block()
             .map(|b| b.items.iter().map(|i| i.key().to_string()).collect())
             .unwrap_or_default()
+    }
+
+    /// The items of the `title` menu and of the menus its items open, on
+    /// and on: the names `game.choices` holds (D 3.3).
+    fn title_flow_keys(&self) -> Vec<String> {
+        let Some(g) = self.m.named_game() else {
+            return vec![];
+        };
+        let Some(title) = g
+            .items
+            .iter()
+            .find(|i| i.key() == "title")
+            .and_then(|t| t.word(1))
+        else {
+            return vec![];
+        };
+        let mut keys = vec![];
+        let mut seen = vec![];
+        let mut todo = vec![title.to_string()];
+        while let Some(menu) = todo.pop() {
+            let Ok(d) = self.m.resolve(g.namespace.as_deref(), &menu) else {
+                continue;
+            };
+            if seen.contains(&d.full) {
+                continue;
+            }
+            seen.push(d.full.clone());
+            let Some(b) = d.block() else {
+                continue;
+            };
+            for i in &b.items {
+                keys.push(i.key().to_string());
+                if i.word(1) == Some("open")
+                    && let Some(next) = i.word(2)
+                {
+                    todo.push(next.to_string());
+                }
+            }
+        }
+        keys
     }
 
     fn bare_label<'e>(&self, e: &'e Expr) -> Option<&'e str> {
@@ -2418,6 +2479,11 @@ fn literal_ms(e: &Expr) -> Option<i64> {
 
 /// `game.choice` as written (D 3.3).
 fn is_game_choice(e: &Expr) -> bool {
+    is_game_field(e, "choice")
+}
+
+/// `game.FIELD` as written.
+fn is_game_field(e: &Expr, field: &str) -> bool {
     matches!(&e.kind, ExprKind::Field(base, f)
-        if f == "choice" && matches!(&base.kind, ExprKind::Word(w) if w == "game"))
+        if f == field && matches!(&base.kind, ExprKind::Word(w) if w == "game"))
 }

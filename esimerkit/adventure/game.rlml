@@ -12,17 +12,19 @@
 > kolme lohikäärmettä, jotka jahtaavat ja nielevät, miekka, joka tappaa sen, ja `RESET`;
 > lepakko, joka vaihtaa esineitä, magneetti, joka vetää niitä, ja silta,
 > joka tekee seinästä kuljettavan. Vaihe 6: peli kulkee tahdissa
-> (`pace 100ms`), joten maailma etenee, vaikka pelaaja ei paina mitään,
-> eikä nopea painaja kiihdytä sitä.
+> (`pace 200ms`, vaikeus muuttaa sitä), joten maailma etenee, vaikka
+> pelaaja ei paina mitään, eikä nopea painaja kiihdytä sitä. Valoisa
+> huone näkyy kokonaan (`sight … room true`).
 
 game ADVENTURE
 - start ROOM.GOLD_CASTLE
 - keys GAME
 - title TITLE
+- layout PHONE when portrait and width < 70
 - layout MAIN
 - PLAYER HERO
 - rest STD.WAIT
-- pace 100ms
+- pace 200ms
 - neighbors WORLD
 - QUEST
 - LAIR
@@ -53,7 +55,7 @@ tiles
 
 entity HERO extends STD.DEFAULT.PLAYER
 - render GLYPH.HERO
-- sight radius 40 dark 3
+- sight radius 40 dark 3 room true
 - HOLDING
 
 entity KEY.GOLD

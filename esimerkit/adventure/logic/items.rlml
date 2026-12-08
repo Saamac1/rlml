@@ -20,6 +20,11 @@ component CARRIED
 component QUEST
 - won bool default false
 
+messages
+- MESSAGE.ITEM.TOOK ITEM
+- MESSAGE.ITEM.DROPPED ITEM
+- MESSAGE.ITEM.STOLEN ITEM
+
 ## Kädessä pito
 
 > `HOLDING` muistaa esineen ja sen suunnan pelaajasta. Esine otetaan
@@ -27,7 +32,8 @@ component QUEST
 > Vanha esine jää paikalleen, ja `DROP_HELD` pudottaa esineen. Toisen
 > kantama esine vaihtaa kantajaa: lepakko vie sen pelaajan kädestä, ja
 > pelaaja ottaa sen lepakolta. Tapahtumat `TOOK` ja `LET_GO` kertovat
-> otosta ja irrotuksesta. Jokaisen
+> otosta ja irrotuksesta. Loki kertoo pelaajan otot ja pudotukset sekä
+> sen, kun lepakko vie esineen pelaajan kädestä. Jokaisen
 > askeleen jälkeen esine siirretään kutsulla `move`, joka ei tarkista
 > estoa, joten esine kulkee seinän läpi kuten alkuperäisessä. Jos ruutu
 > on kartan ulkopuolella, esine on pelaajan ruudussa.
@@ -58,7 +64,11 @@ query CAN_TAKE(who: entity, e: entity) -> bool:
 fn TAKE(who: entity, item: entity, d: dir):
     RELEASE(who)
     if item has CARRIED:
+        if item.CARRIED.by == player and who != player:
+            log(MESSAGE.ITEM.STOLEN, ITEM: item)
         RELEASE(item.CARRIED.by)
+    if who == player:
+        log(MESSAGE.ITEM.TOOK, ITEM: item)
     add(item, CARRIED(by: who))
     who.HOLDING.item = item
     who.HOLDING.off = d
@@ -76,6 +86,7 @@ after enter(who, p, prev) as TAKE_OR_CARRY when who has HOLDING and prev != none
 command DROP_HELD() cost 0:
     if actor.HOLDING.item == none:
         return false
+    log(MESSAGE.ITEM.DROPPED, ITEM: actor.HOLDING.item)
     RELEASE(actor)
 ```
 

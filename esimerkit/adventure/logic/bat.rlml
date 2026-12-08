@@ -14,11 +14,12 @@ component WINGS
 - has_goal bool default false
 
 constants
-- BAT_REST 30
+- BAT_REST 90
 
 ## Tekoäly
 
-> Vaihdon jälkeen lepakko lentää `BAT_REST` toimintoa kohti satunnaista
+> Vaihdon jälkeen lepakko lentää `BAT_REST` toimintoa (noin kuusi sekuntia
+> normaalilla vaikeudella) kohti satunnaista
 > reunaa, josta pääsee naapurihuoneeseen. Sen jälkeen se hakee huoneen
 > lähimmän esineen, tai jos huoneessa ei ole mitään, lentää taas reunalle.
 

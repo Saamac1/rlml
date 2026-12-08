@@ -161,9 +161,12 @@ pub struct App<'m> {
     pub seed: u64,
     /// Games started.
     pub games: u32,
-    /// The `title` menu's item that started the game (`game.choice`,
-    /// D 3.3); a `new_game` without an item keeps it.
+    /// The items chosen from the `title` menu to `new_game`, separated by
+    /// spaces (`game.choices`, D 3.3); a `new_game` outside them keeps it.
     pub choice: Option<String>,
+    /// The way from the `title` menu so far: each item's menu, key and the
+    /// menu it opened.
+    title_path: Vec<(String, String, Option<String>)>,
     pub lang: String,
     pub size: (usize, usize),
     pub status: Status,
@@ -185,7 +188,9 @@ pub struct App<'m> {
     /// The keyboard tells when a key is let go (`key_release`): `latch` is
     /// a hold there. Pads always tell (RLML-tahti step 3).
     pub key_releases: bool,
-    /// The player's `latch on` (D 3.2): `latch` locks on every device.
+    /// The player's `latch on` (D 3.2): `latch` locks on every device;
+    /// without it, a device that does not tell of releases runs a latched
+    /// command once a press.
     latch_lock: bool,
     /// When the game's time stopped at a pace: the stop moves the anchor.
     paused_at: Option<Duration>,
@@ -502,6 +507,7 @@ impl<'m> App<'m> {
             seed,
             games: 0,
             choice: None,
+            title_path: Vec::new(),
             lang: setting("language").unwrap_or_default(),
             size,
             status: Status::NoPlayer { rounds: 0 },
@@ -583,6 +589,24 @@ impl<'m> App<'m> {
             None => app.start(seed)?,
         }
         Ok(app)
+    }
+
+    /// An item chosen in `menu`: the way from the `title` menu starts
+    /// there and goes on in the menus its items open (D 3.3).
+    fn title_step(&mut self, menu: String, key: String, opens: Option<String>) {
+        if Some(&menu) == self.title().as_ref() {
+            self.title_path.clear();
+        } else if let Some(i) = self
+            .title_path
+            .iter()
+            .rposition(|(_, _, o)| o.as_ref() == Some(&menu))
+        {
+            self.title_path.truncate(i + 1);
+        } else {
+            self.title_path.clear();
+            return;
+        }
+        self.title_path.push((menu, key, opens));
     }
 
     /// The game's own start menu (`title`, D 3.3).
@@ -1265,6 +1289,37 @@ impl<'m> App<'m> {
                 }
             }
             ItemAction::Engine(a) => self.engine(&a, now)?,
+            // at a pace the button's command waits in the buffer like a
+            // key's, and a latched one holds while the button is down (M 8)
+            ItemAction::Command(c) if self.pace_ms().is_some() && !self.r.w.is_anytime(&c) => {
+                let seat = self
+                    .seat_of_device(Device::Keyboard(1))
+                    .or_else(|| self.r.w.s.seats.first().map(|s| s.n));
+                if let Some(n) = seat {
+                    let latch = if !self.input.keys.latched.contains(&c) {
+                        Latch::Once
+                    } else if self.latch_lock {
+                        Latch::Locked
+                    } else if self.releases {
+                        Latch::Button
+                    } else {
+                        Latch::Once
+                    };
+                    let cmd = CommandValue {
+                        name: c,
+                        args: vec![],
+                    };
+                    self.paced_command(
+                        n,
+                        Buffered {
+                            cmd,
+                            latch,
+                            ran: false,
+                        },
+                        now,
+                    )?;
+                }
+            }
             ItemAction::Command(c) => {
                 if self.players_turn() {
                     self.verb_hint = None;
@@ -1280,6 +1335,7 @@ impl<'m> App<'m> {
 
     /// The front end's mouse button went up: a held button stops (M 7.7).
     pub fn mouse_release(&mut self) {
+        self.let_go(|l| *l == Latch::Button);
         self.held = None;
         self.overlay = None;
         self.view.pressed = None;
@@ -2255,14 +2311,27 @@ impl<'m> App<'m> {
         match self.input.press_on(self.m, &contexts, device, press) {
             Effect::Command(cmd) if self.pace_ms().is_some() && !self.r.w.is_anytime(&cmd.name) => {
                 if let Some(n) = self.seat_of_device(device) {
+                    // a hold where the device tells of releases, a lock
+                    // with the player's `latch on`, and elsewhere one
+                    // turn a press (M 8)
                     let latch = if !self.input.keys.latched.contains(&cmd.name) {
                         Latch::Once
+                    } else if self.latch_lock {
+                        Latch::Locked
                     } else if self.reports_release(device) {
                         Latch::Held(device, pressed)
                     } else {
-                        Latch::Locked
+                        Latch::Once
                     };
-                    self.paced_command(n, Buffered { cmd, latch }, now)?;
+                    self.paced_command(
+                        n,
+                        Buffered {
+                            cmd,
+                            latch,
+                            ran: false,
+                        },
+                        now,
+                    )?;
                 }
             }
             Effect::Command(cmd) => self.command(cmd)?,
@@ -2416,13 +2485,14 @@ impl<'m> App<'m> {
             "close" => self.menus.close(),
             "resume" => self.menus.close(),
             a if a == "new_game" || a.starts_with("new_game:") => {
-                // the `title` menu's item is the game's choice (D 3.3)
-                let from_title = self.menus.top().map(|l| l.menu.full.clone()) == self.title();
-                if let Some(key) = a.strip_prefix("new_game:")
-                    && from_title
-                {
-                    self.choice = Some(key.to_string());
+                // the items from the `title` menu here are the game's
+                // choices (D 3.3)
+                if a.starts_with("new_game:") && !self.title_path.is_empty() {
+                    let keys: Vec<&str> =
+                        self.title_path.iter().map(|(_, k, _)| k.as_str()).collect();
+                    self.choice = Some(keys.join(" "));
                 }
+                self.title_path.clear();
                 // a game under way ends as by `quit` (M 8)
                 self.save_on_leaving();
                 // the first game takes the seed given, later ones new seeds
@@ -2585,6 +2655,14 @@ impl<'m> App<'m> {
         let Some(item) = self.menus.top().and_then(|l| l.chosen().cloned()) else {
             return Ok(());
         };
+        let menu = self.menus.top().map(|l| l.menu.full.clone());
+        if let Some(menu) = menu {
+            let opens = match &item.action {
+                ItemAction::Open { menu, .. } => Some(menu.clone()),
+                _ => None,
+            };
+            self.title_step(menu, item.key.clone(), opens);
+        }
         match item.action {
             ItemAction::Open { menu, stack } => self.open(&menu, stack),
             ItemAction::Engine(a) => self.engine(&a, now)?,
@@ -4088,7 +4166,10 @@ impl<'m> App<'m> {
             if self.releases {
                 self.view.pressed = Some(cells);
             }
-            if self.releases && !matches!(action, ItemAction::Hold(_) | ItemAction::Open { .. }) {
+            if self.releases
+                && self.pace_ms().is_none()
+                && !matches!(action, ItemAction::Hold(_) | ItemAction::Open { .. })
+            {
                 self.held = Some((action.clone(), now + HOLD_DELAY));
             }
             return self.button_action(action, now);
@@ -4252,6 +4333,9 @@ impl<'m> App<'m> {
             let due = self.due(t);
             if now >= due {
                 self.shift_pace(now - due);
+                if let Some(x) = self.buffers.get_mut(&n) {
+                    x.ran = true;
+                }
                 return self.paced_turn(n, Some(cmd), now);
             }
         }
@@ -4261,11 +4345,10 @@ impl<'m> App<'m> {
 
     /// Does `device` tell when a key is let go, so `latch` holds? (M 8)
     fn reports_release(&self, device: Device) -> bool {
-        !self.latch_lock
-            && match device {
-                Device::Pad(_) => true,
-                Device::Keyboard(_) => self.key_releases,
-            }
+        match device {
+            Device::Pad(_) => true,
+            Device::Keyboard(_) => self.key_releases,
+        }
     }
 
     /// A key let go: a command it holds leaves its buffer (M 8).
@@ -4274,16 +4357,25 @@ impl<'m> App<'m> {
             Binding::Key(c, _) => Some(*c),
             _ => None,
         };
-        self.buffers.retain(|_, x| {
-            !matches!(&x.latch, Latch::Held(Device::Keyboard(_), Press::Key(k)) if code(k) == code(&b))
-        });
+        self.let_go(
+            |l| matches!(l, Latch::Held(Device::Keyboard(_), Press::Key(k)) if code(k) == code(&b)),
+        );
+    }
+
+    /// A held command let go leaves its buffer, or runs once at its turn
+    /// if it has not run yet (M 8).
+    fn let_go(&mut self, held: impl Fn(&Latch) -> bool) {
+        self.buffers.retain(|_, x| !(held(&x.latch) && x.ran));
+        for x in self.buffers.values_mut() {
+            if held(&x.latch) {
+                x.latch = Latch::Once;
+            }
+        }
     }
 
     /// A pad's button or stick side let go (M 8).
     pub fn pad_release(&mut self, id: usize, button: &str, _now: Duration) {
-        self.buffers.retain(|_, x| {
-            !matches!(&x.latch, Latch::Held(Device::Pad(p), Press::Pad(pp)) if *p == id && pp.button == button)
-        });
+        self.let_go(|l| matches!(l, Latch::Held(Device::Pad(p), Press::Pad(pp)) if *p == id && pp.button == button));
     }
 
     /// Seat `n`'s turn at `at` in the schedule: its command, or the rest
@@ -4370,6 +4462,8 @@ impl<'m> App<'m> {
             if let Some(b) = self.buffers.get(&n).cloned() {
                 if b.latch == Latch::Once {
                     self.buffers.remove(&n);
+                } else if let Some(x) = self.buffers.get_mut(&n) {
+                    x.ran = true;
                 }
                 self.paced_turn(n, Some(b.cmd), due)?;
                 continue;
@@ -4442,6 +4536,9 @@ fn draw_inspector(lines: &[String], top: usize, w: usize, h: usize, bottom: &str
 struct Buffered {
     cmd: CommandValue,
     latch: Latch,
+    /// Has it run once: a continuous command let go before its first turn
+    /// still runs that turn, so a quick tap is a step.
+    ran: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -4452,4 +4549,6 @@ enum Latch {
     Locked,
     /// Until this press is let go.
     Held(Device, Press),
+    /// Until the finger or the mouse button on a panel's button goes up.
+    Button,
 }

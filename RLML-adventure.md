@@ -42,7 +42,7 @@ Testi ei kata moninpeliä, painovoimaa eikä atlasta. Lode Runner kattaa myöhem
 ### Ohjaus ja aika
 
 - **Tahti** `- pace 100ms` ja `- rest STD.WAIT`. Vaiheisiin 1–5 asti testi käytti kiirettä (`begin` kutsui `hurry(100ms)`), jossa nopea painaja kiihdytti maailmaa.
-- **Liike:** `STD.MOVE` kahdeksaan suuntaan, kaikki suunnat `latch`-sidonnalla, `stop` välilyönnillä ja pudotus `DROP_HELD` näppäimellä `d`. Peliohjaimella, webissä ja kitty-protokollaa tukevassa päätteessä `latch` on pito kuten Atarin ohjaimessa, muualla lukitus (RLML-tahti).
+- **Liike:** `STD.MOVE` kahdeksaan suuntaan, kaikki suunnat `latch`-sidonnalla, `stop` välilyönnillä ja pudotus `DROP_HELD` näppäimellä `d`. Peliohjaimella, webissä, kosketusnapeilla ja kitty-protokollaa tukevassa päätteessä `latch` on pito kuten Atarin ohjaimessa, muualla näpytys (RLML-tahti; lukitus asetuksella `latch on`).
 - **Nopeudet:** pelaaja 10, keltainen lohikäärme 8, vihreä 9, punainen 12 ja lepakko 15. Tasapainotus tehdään testissä.
 
 ### Kädessä oleva esine
@@ -221,7 +221,7 @@ Alla on alkuperäinen tehtävälista.
 ### 6. Tahti
 
 Tehty 8.12.2026 samassa haarassa, kun RLML-tahdin vaiheet 1–4 oli tehty ensin:
-- **Peli:** `- pace 100ms` pelin kentissä, ja `hurry(100ms)` poistui `begin`-käsittelijästä. Liikkeen kahdeksan suuntaa näppäimistöllä ja neljä peliohjaimella saivat `latch`-merkinnän, ja välilyönti on `stop`. Muutos oli kolme riviä ja merkinnät; lataus ei anna varoituksia, koska pelissä ei ole kysyviä komentoja eikä `repeat`-sidontoja.
+- **Peli** (ennen käyttäjän kokeilua): `- pace 100ms` pelin kentissä, ja `hurry(100ms)` poistui `begin`-käsittelijästä. Liikkeen kahdeksan suuntaa näppäimistöllä ja neljä peliohjaimella saivat `latch`-merkinnän, ja välilyönti on `stop`. Muutos oli kolme riviä ja merkinnät; lataus ei anna varoituksia, koska pelissä ei ole kysyviä komentoja eikä `repeat`-sidontoja.
 - **Testit:** `the_adventure_walks_at_its_pace_on_a_latch` (`crates/rlml-app/tests/app.rs`) valitsee alkuvalikosta pelin 1, painaa kerran länteen ja tikittää simuloitua kelloa: pelaaja kulkee ruudun 100 ms:n välein, välilyönti pysäyttää sen, ja maailma kulkee edelleen tahdissa. Ytimen testit ja golden-läpipeluut eivät muuttuneet, koska ytimen ajo on vuoro kerrallaan; ne tarkistavat nyt `game.pace`-kentän kiireen sijaan, ja vaiheen 4 maailma ei enää kutsu kiirettä.
 - **Pääte** käynnistyi pseudopäätteessä tahdissa ja piirsi pelin. Pseudopääte ei vastaa kitty-protokollan kyselyyn, joten se ajoi lukituksella.
 - **Tuntumaa ei voitu kokeilla käsin** tässä ympäristössä, ei päätteessä eikä webissä. Se jää käyttäjän kokeiltavaksi: `rlml play esimerkit/adventure/game.rlml` kitty-protokollaa tukevassa päätteessä (pito) ja muussa (lukitus), sekä web (`crates/rlml-web/build.sh esimerkit/adventure`).
@@ -229,6 +229,19 @@ Tehty 8.12.2026 samassa haarassa, kun RLML-tahdin vaiheet 1–4 oli tehty ensin:
   - **Lukitus seinää vasten jatkuu.** Jatkuva askel seinään epäonnistuu joka vuoro ja jatkuu, kun tie aukeaa (RLML-tahti vaihe 3). Atarin ohjainta seinään painava pelaaja tekee saman, joten se on tarkoitus, mutta lukituksella pelaaja voi unohtaa liikkeen päälle. Kokeiltava käsin, tarvitaanko lukitukselle pysähdys seinään (pelaajan asetus).
   - **Välilyönti kahdessa roolissa:** valikoissa se on vahvistus ja pelissä `stop`. Konteksti erottaa ne, eikä tarkistin varoita. Toimi sellaisenaan.
   - Selaimen ja päätteen omat näppäintoistot ohitetaan tahdin aikana, koska jatkuva komento hoitaa toiston. Ilman `latch`-merkintää pidetty näppäin ei siis toista tahdissa. Tarkoituksellinen (M 8).
+
+**Käyttäjän kokeilu ja korjaukset 8.12.2026.** Käyttäjä pelasi päätteessä ja webissä. Palaute ja mitä tehtiin:
+- **Päätteessä näpytys on parempi kuin lukitus.** **Korjattu moottorissa:** laitteella, joka ei kerro näppäimen vapautusta, jatkuva komento ajetaan kerran painallusta kohti. Lukitus tulee vain pelaajan asetuksesta `latch on` (M 8, D 3.2, D 11.3).
+- **WezTermissä pito ei toiminut.** WezTerm tukee kitty-protokollaa vain asetuksella `config.enable_kitty_keyboard = true` (`~/.wezterm.lua`); ilman sitä pääte ei vastaa kyselyyn, ja peli ajaa näpytyksellä.
+- **Liian nopea.** Alkuvalikon pelin jälkeen valitaan vaikeus: helppo 300 ms, normaali 200 ms (pelin oma tahti) ja vaikea 100 ms. **Moottoriin:** alkuvalikon kohta voi avata toisen valikon, ja `game.choices` on polku alkuvalikosta `new_game`-kohtaan (`[GAME_1, HARD]`); `game.choice` on edelleen alkuvalikon oma kohta (D 3.3, D 11.2). Tarkistin hylkää jäsenyyden `X in game.choices` nimellä, jota valikkopolussa ei ole. Kehitystyökaluissa `--choice "GAME_1 HARD"`.
+- **Reunasiirron jälkeen saapumisruudusta ei päässyt takaisin.** Saapumisruutu on kartan reunalla, joten askel ulospäin meni kartan ulkopuolelle eikä tullut `enter`-tapahtumaa. **Korjattu vakiokirjastossa:** `STEP` kutsuu `EDGE_LEAVE`-funktiota, kun askel ei pääse perille, ja se siirtää naapuriin, jos askel reunaruudusta vie ulospäin (STD 5). Huoneen reunat siirtyivät moduuliin `move.rlml`. Vanha reunatesti oli kirjannut vian odotetuksi käytökseksi.
+- **Kosketusnapit:** pystyssä olevan puhelimen asettelu `PHONE`: suuntanapit kahdeksaan suuntaan pudotusnapin ympärillä sekä valikko ja ohje. **Löydös ja korjaus:** paneelin nappi ajoi komennon heti tahdista välittämättä, joten napautus olisi kiihdyttänyt maailmaa. Nyt napin komento menee tahdin aikana puskuriin, ja pidetty suuntanappi kulkee, kunnes sormi nousee (M 8).
+- **Löydös testeistä:** pidon vapautus ennen komennon ensimmäistä vuoroa perui komennon, joten nopea napautus webissä tai kosketusnapilla ei tehnyt mitään. **Korjattu:** vapautus ennen ensimmäistä ajoa jättää komennon ajettavaksi kerran.
+- **Ohjesivu:** alkuvalikon ensimmäinen kohta, taukovalikko ja näppäin `?` avaavat paneelin `HELP`: tavoite, merkit tyylin väreissä (`{#GLYPH…}`) ja näppäimet.
+- **Lepakko:** vaihtoehdossa 1 ei ole lepakkoa, kuten alkuperäisen ensimmäisessä pelissä, ja lepakon lepo vaihdon jälkeen on kolminkertainen (`BAT_REST 90`).
+- **Valoisat huoneet näkyviin.** **Moottoriin:** `sight`-komponentin kenttä `room true`: valaistulla ruudulla seisova näkee huoneensa (siihen yhtyvät valaistut ruudut ja niiden reunat) ja huoneessa olevat rakennelmat kokonaan näköyhteydestä riippumatta (M 7.2, D 5). Pimeä ruutu katkaisee huoneen, joten katakombit toimivat kuten ennen. Sääntö on valinnainen, koska `default lit` -peleissä (mini, luolasto) se näyttäisi koko luolan seinien läpi.
+- **Lokiin selitykset:** "Otit keltaisen avaimen.", "Pudotit maljan.", "Lepakko vei miekan!" ja "Keltainen lohikäärme on voitettu!" (passiivi, koska lepakon kantama miekka voi tappaa sen). Taivutetut muodot ovat tekstiavaimissa `<ESINE>.ACC` ja `<LOHIKÄÄRME>.CAP` (`{ITEM:ACC}`, D 10).
+- **Testit:** `adventure_a_lit_room_is_seen_whole`, vaihtoehtotestin lepakko ja vaikeus, sovellustestit vaikeudelle, ohjeelle, kosketusnapeille tahdissa, näpytykselle ja nopealle napautukselle, sekä päivitetyt golden-läpipeluut (linna näkyy kokonaan, lokiviestit).
 
 Alla on alkuperäinen tehtävälista.
 

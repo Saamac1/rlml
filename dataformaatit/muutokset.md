@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 8.12.2026 (Adventuren vaiheen 6 palaute):** alkuvalikon kohta voi avata toisen valikon, ja `game`-kenttä `choices` on lista kohdista alkuvalikosta `new_game`-kohtaan; `choice` on sen ensimmäinen (luvut [3.3](03-tiedostot-ja-include.md#33-aloitus) ja [11.2](11-kayttoliittyman-data.md#112-valikot)). Asetus `latch on` lukitsee, ja ilman sitä jatkuva komento ilman vapautuksia on näpytys (luvut [3.2](03-tiedostot-ja-include.md#32-pelaajan-oma-data) ja [11.3](11-kayttoliittyman-data.md#113-näppäimet-hiiri-ja-gamepad)). `sight`-kenttä `room` (luku [5](05-komponentit-ja-entiteetit.md)).
+
 **Muutokset 8.12.2026 (Adventuren vaiheen 5 löydökset):** `game`-kenttä `choice`, alkuvalikon kohta, josta peli aloitettiin (luvut [3.3](03-tiedostot-ja-include.md#33-aloitus) ja [11.2](11-kayttoliittyman-data.md#112-valikot)). Pimeän alueen seinätkin tarvitsevat rivin `lit false`, kun peli on oletuksena valaistu (luku [7.5](07-tilet-maastokerrokset-tilejoukot-ja-ominaisuudet.md#75-tilen-ominaisuudet-tiles)). Löydös Adventure-testistä ([RLML-adventure](../RLML-adventure.md)).
 
 **Muutokset 8.12.2026 (entiteettilista ja valikon komento):** listakentän jäsen voi olla entiteettikahva (`list entity`), kuten RogueScriptin luku 2.6 jo salli (luku [5.1](05-komponentit-ja-entiteetit.md#51-komponentit)). Valikon komentokohta vaatii pelaajan vuoron, ellei komento ole `anytime` (luku [11.2](11-kayttoliittyman-data.md#112-valikot)).
