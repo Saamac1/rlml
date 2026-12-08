@@ -182,6 +182,14 @@ Alla on alkuperäinen tehtävälista.
 
 ### 3. Pito, lukitus ja `stop`
 
+Tehty 8.12.2026 haarassa `claude/tahti-adventure`:
+- Sidonnan viimeinen sana `latch` merkitsee komennon jatkuvaksi (`Keys.latched`), ja se ohitetaan näppäinten jäsennyksessä. Lataus: `latch` muulla kuin komennolla on virhe, `latch` tai `stop` pelissä ilman tahtia ja `repeat` tai kysyvä komento tahdissa ovat varoituksia. Tahdin tunnistaa `pace`-kenttä tai `pace()`-kutsu.
+- Puskurin merkintä on `Once`, `Locked` tai `Held(laite, painallus)`. Jatkuva merkintä jää puskuriin ajon jälkeen. Pito on käytössä, kun laite kertoo vapautukset (peliohjain, `key_releases`), muuten lukitus. Pelaajan asetus `latch on` pakottaa lukituksen.
+- `key_release` ja `pad_release` poistavat pidon. Tatin paluu kuolleelle alueelle on vapautus (`PadState::released`). `stop` tyhjentää istuimen puskurin, ja se on moottorin toiminto (M 9.1).
+- Testit: lukitus jatkuu ja toinen suunta vaihtaa sen, `stop`, jatkuva askel seinään, pito ja vapautus sekä tatti (`crates/rlml-app/tests/app.rs`); lataustarkistukset (`crates/rlml-core/tests/pace.rs`).
+
+Alla on alkuperäinen tehtävälista.
+
 - `latch` sidontojen jäsennykseen (`keys`, `pad` ja `keyboard N` -osat) ja pelaajan `overrides/keys.rlml`.
 - Sovelluksen syöte saa vapautuksen: `rlml-app` ottaa vastaan näppäimen ja peliohjaimen painikkeen vapautuksen ja tatin paluun kuolleelle alueelle. Laite ilmoittaa, kertooko se vapautuksia, ja sen mukaan `latch` on pito tai lukitus.
 - Jatkuva komento pysyy puskurissa, lukitsematon poistaa sen, ja `stop` tyhjentää puskurin.
@@ -193,6 +201,13 @@ Alla on alkuperäinen tehtävälista.
   - tatti pitää suuntansa ja vapauttaa sen kuolleella alueella.
 
 ### 4. Käyttöliittymät
+
+Tehty 8.12.2026 haarassa `claude/tahti-adventure`:
+- **Pääte:** käynnistys pyytää kitty-protokollan tapahtumatyypit, jos pääte tukee sitä, ja palauttaa ne lopussa. Silloin `key_releases` on päällä ja vapautus on `Event::KeyRelease`. Toistot ohitetaan tahdin aikana. Silmukan väli on tahdin aikana 5 ms. Protokollaa tukevat ainakin kitty, WezTerm, Ghostty, foot, Alacritty (0.13–) ja iTerm2 (3.5–). GNOME Terminal ja muut VTE-päätteet sekä tmux eivät välitä vapautuksia, joten niissä ajetaan lukituksella. Tukea ei testattu käsin tässä ympäristössä.
+- **Web:** `keyup` viedään sovellukselle (`key_up`), ja selaimen omat toistot ohitetaan tahdin aikana. Piilotettu välilehti pysäyttää ajan ja tyhjentää puskurit. Kosketusnäytöllä ei ole suuntanappeja, vaan napautus on matka.
+- **Asetus:** kiireellä ei ole valikkoa, joten myös `pace KERROIN` luetaan pelaajan asetustiedostosta.
+
+Alla on alkuperäinen tehtävälista.
 
 - **Pääte** (`rlml-tui`): tahti toimii nykyisellä `tick`-silmukalla. Tarkista, että silmukan väli on selvästi lyhyempi kuin tahti, esimerkiksi enintään 10 ms.
   - **Vapautukset kitty-protokollalla.** crossterm (0.28) pyytää tukevalta päätteeltä painallus-, toisto- ja vapautustapahtumat (`PushKeyboardEnhancementFlags` ja `REPORT_EVENT_TYPES`). Tuki tarkistetaan käynnistyksessä (`supports_keyboard_enhancement`), ja ilman sitä ajetaan lukituksella. Toistotapahtumat ohitetaan tahdin aikana, koska pito hoitaa toiston. Selvitä, mitkä käyttäjän päätteet tukevat protokollaa (esimerkiksi kitty, WezTerm ja Ghostty), ja kirjaa tulos.

@@ -214,7 +214,8 @@ onmessage = async (e) => {
     size = m;
   } else if (game) {
     switch (m.t) {
-      case 'key': game.key(m.name); break;
+      case 'key': game.key(m.name, !!m.repeat); break;
+      case 'keyup': game.key_up(m.name); break;
       case 'press': game.press(m.name, m.x, m.y); break;
       case 'move': game.pointer(m.x, m.y); break;
       case 'resize': resize(m); break;

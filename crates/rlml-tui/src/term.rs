@@ -39,6 +39,10 @@ pub fn play<'m>(
     let no_color = no_color_from_env(std::env::var("NO_COLOR").ok().as_deref());
     let mut screen = Screen::new(tty, StyleSheet::default(), no_color);
     let mut app = App::new(m, seed, terminal_size())?;
+    // a terminal with the kitty keyboard protocol tells when a key is let
+    // go, so `latch` holds there (RLML-tahti step 4)
+    let enhanced = KeyboardFlags::push();
+    app.key_releases = enhanced.is_some();
     // development mode: `f12` opens the inspector and `f5` reloads
     app.dev = dev.is_some();
     app.reloader = dev;
@@ -57,6 +61,7 @@ pub fn play<'m>(
         app.set_profile_store(Box::new(crate::saves::DiskStore::plain(dir)), true)?;
     }
     let result = run(&mut app, &mut screen, &redraw);
+    drop(enhanced);
     drop(guard);
     if let Some(path) = log_out {
         let written =
@@ -134,7 +139,8 @@ fn run(
         let mut events = Vec::new();
         if crossterm::event::poll(app.wait()).map_err(io)? {
             loop {
-                events.extend(map_event(crossterm::event::read().map_err(io)?).map(event));
+                let ev = crossterm::event::read().map_err(io)?;
+                events.extend(term_event(ev, app.paced()));
                 if !crossterm::event::poll(Duration::ZERO).map_err(io)? {
                     break;
                 }
@@ -145,6 +151,56 @@ fn run(
             screen.invalidate();
         }
         app.tick(start.elapsed())?;
+    }
+}
+
+/// A crossterm event in the app's terms: a let-go key from a terminal
+/// that tells, and at a pace no repeats, since a held `latch` repeats by
+/// itself (RLML-tahti step 4).
+fn term_event(ev: crossterm::event::Event, paced: bool) -> Option<Event> {
+    use crossterm::event::{Event as CEvent, KeyEventKind};
+    match ev {
+        CEvent::Key(k) if k.kind == KeyEventKind::Release => {
+            let pressed = crossterm::event::KeyEvent {
+                kind: KeyEventKind::Press,
+                ..k
+            };
+            match map_event(CEvent::Key(pressed))? {
+                InputEvent::Key(code, mods) => Some(Event::KeyRelease(Binding::key(code, mods))),
+                _ => None,
+            }
+        }
+        CEvent::Key(k) if k.kind == KeyEventKind::Repeat && paced => None,
+        ev => map_event(ev).map(event),
+    }
+}
+
+/// The kitty keyboard protocol's event types, asked from a terminal that
+/// supports them, and given back when dropped.
+struct KeyboardFlags(std::fs::File);
+
+impl KeyboardFlags {
+    fn push() -> Option<KeyboardFlags> {
+        use crossterm::event::{KeyboardEnhancementFlags, PushKeyboardEnhancementFlags};
+        if !crossterm::terminal::supports_keyboard_enhancement().unwrap_or(false) {
+            return None;
+        }
+        let mut tty = std::fs::OpenOptions::new()
+            .write(true)
+            .open("/dev/tty")
+            .ok()?;
+        crossterm::execute!(
+            tty,
+            PushKeyboardEnhancementFlags(KeyboardEnhancementFlags::REPORT_EVENT_TYPES)
+        )
+        .ok()?;
+        Some(KeyboardFlags(tty))
+    }
+}
+
+impl Drop for KeyboardFlags {
+    fn drop(&mut self) {
+        let _ = crossterm::execute!(self.0, crossterm::event::PopKeyboardEnhancementFlags);
     }
 }
 

@@ -208,7 +208,14 @@ addEventListener('keydown', (e) => {
   const name = key_binding(e.key, e.code, e.ctrlKey, e.altKey, e.shiftKey);
   if (name === undefined) return;
   if (bound.has(name)) e.preventDefault();
-  send({ t: 'key', name });
+  send({ t: 'key', name, repeat: e.repeat });
+});
+// a key's release ends a held latch (M 6.1.2)
+addEventListener('keyup', (e) => {
+  if (!worker || e.metaKey || e.isComposing) return;
+  const name = key_binding(e.key, e.code, e.ctrlKey, e.altKey, e.shiftKey);
+  if (name === undefined || !bound.has(name)) return;
+  send({ t: 'keyup', name });
 });
 
 // the mouse and touch: a pixel's cell on the canvas, or none outside it

@@ -125,6 +125,8 @@ impl WebGame {
         let mut g = Game::new(m, seed as u64, (cols, rows)).map_err(err)?;
         // the page tells when a button goes up, so held buttons repeat
         g.app.releases = true;
+        // and when a key goes up, which ends a held latch
+        g.app.key_releases = true;
         Ok(WebGame { g })
     }
 
@@ -135,10 +137,21 @@ impl WebGame {
         self.g.field().into()
     }
 
-    /// A key by its binding name, for the next step.
-    pub fn key(&mut self, name: &str) {
+    /// A key by its binding name, for the next step. The browser's own
+    /// repeats are dropped at a pace, where a held latch repeats instead.
+    pub fn key(&mut self, name: &str, repeat: bool) {
+        if repeat && self.g.app.paced() {
+            return;
+        }
         if let Ok(b) = parse_binding(name) {
             self.g.push(Event::Key(b));
+        }
+    }
+
+    /// A key went up, by its binding name.
+    pub fn key_up(&mut self, name: &str) {
+        if let Ok(b) = parse_binding(name) {
+            self.g.push(Event::KeyRelease(b));
         }
     }
 

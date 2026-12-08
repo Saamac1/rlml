@@ -88,12 +88,14 @@ impl Game {
     /// starts in the same window.
     pub fn restart(&mut self) -> RtResult<()> {
         let size = self.app.size;
-        let (pixels, releases) = (self.app.pixels, self.app.releases);
+        let (pixels, releases, key_releases) =
+            (self.app.pixels, self.app.releases, self.app.key_releases);
         let shown = self.shown.take();
         let journal = self.journal.take();
         *self = Game::new(self.m, self.seed, size)?;
         self.app.pixels = pixels;
         self.app.releases = releases;
+        self.app.key_releases = key_releases;
         self.shown = shown;
         if let Some(j) = journal {
             // the saves and the profile stay with the page
