@@ -227,6 +227,7 @@ present play(sound: name, [at: area]) -> none
 present pan(c: camera, to: area) -> none
 present shake(c: camera, strength: number) -> none
 present fade(v: light, to: percent) -> none
+present palette(c: name, to: name) -> none
 present light(a: area) -> light
 present reveal(a: area) -> none
 present today() -> date

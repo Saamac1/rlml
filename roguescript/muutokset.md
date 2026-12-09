@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 10.12.2026 (`palette`):** värikierto esitysajan taustakohtauksessa ja `palette` ohitussääntöjen esityskutsuissa (luvut [9.8](09-kohtaukset-ja-aikajanat.md#98-luonnos-ohitus-ja-alusta-aloitus) ja [9.9](09-kohtaukset-ja-aikajanat.md#99-taustakohtaukset)).
+
 **Muutokset 8.12.2026 (Adventuren vaiheen 5 löydökset):** `a + b` yhdistää kaksi saman jäsentyypin listaa (luku [5.3](05-funktiot-ja-lausekkeet.md#53-lausekkeet)). Löydös Adventure-testistä ([RLML-adventure](../RLML-adventure.md)).
 
 **Muutokset 8.12.2026 (moottorin komponentti `add`- ja `remove`-kutsussa):** komponenttiargumentissa moottorin komponentin nimi tarkoittaa komponenttia, vaikka samanniminen moottorin funktio on olemassa: `remove(d, blocks)` ja `add(d, blocks(move))` (luku [3.1](03-komponentit.md#31-määrittely)). Löydös Adventure-testistä: kuollut lohikäärme ei saa estää lepakkoa.

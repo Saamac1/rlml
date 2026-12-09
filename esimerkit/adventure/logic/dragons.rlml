@@ -17,6 +17,7 @@ component DRAGON
 - has_trail bool default false
 - biting bool default false
 - dead bool default false
+- home pos
 
 component BELLY
 - items collection
@@ -41,6 +42,7 @@ messages
 ```roguescript
 after created(e) as DRAGON_BORN when e has DRAGON:
     game.LAIR.dragons += e
+    e.DRAGON.home = e.at
 
 ai DRAGON.AI:
     if self.DRAGON.biting:
@@ -137,11 +139,21 @@ after enter(who, p, prev) as DRAGON_MEETS_SWORD when who has DRAGON:
 ## Uusi yritys
 
 > Alkuperäisen reset-kytkin: pelaaja palaa linnaan, ja kuolleet
-> lohikäärmeet heräävät paikoillaan. Nielty pelaaja on kokoelmassa eikä
+> lohikäärmeet heräävät paikoillaan. Elävät lohikäärmeet unohtavat
+> jahdin ja palaavat kotiruutuunsa, jottei linnan ovella odottava
+> lohikäärme niele pelaajaa heti uudelleen. Nielty pelaaja on kokoelmassa eikä
 > saa vuoroa, joten komento on `anytime` (RS 7.1): se toimii myös
 > vatsassa, näppäimellä `r` tai tappiovalikosta.
 
 ```roguescript
+fn CALM(d: entity):
+    d.DRAGON.biting = false
+    d.DRAGON.chasing = false
+    d.DRAGON.has_trail = false
+    d.render.tile = d.DRAGON.look
+    if d.at != none and d.at != d.DRAGON.home and d has no CARRIED:
+        travel(d, to: d.DRAGON.home)
+
 fn REVIVE(d: entity):
     if d has CARRIED:
         RELEASE(d.CARRIED.by)
@@ -157,4 +169,6 @@ command RESET() cost 0 anytime:
     for d in game.LAIR.dragons:
         if d.DRAGON.dead:
             REVIVE(d)
+        else:
+            CALM(d)
 ```

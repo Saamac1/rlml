@@ -13,6 +13,13 @@ colors
 - GOLD f0d040
 - BLUE 4080f0
 - NIGHT 2a2a34
+- GLOW f0d040
+- GLOW.RED ff4040
+- GLOW.ORANGE ffa040
+- GLOW.YELLOW f0e040
+- GLOW.GREEN 40e060
+- GLOW.BLUE 4080ff
+- GLOW.VIOLET c060ff
 
 tiles.glyphs ascii
 - default ? fg ff00ff
@@ -20,12 +27,7 @@ tiles.glyphs ascii
 - WALL.GOLD # fg GOLD bg DARK
 - WALL.BLUE # fg BLUE bg DARK
 - WALL.BLACK # fg NIGHT bg 0a0a0e
-- WALL.GLOW.RED # fg ff4040 bg DARK
-- WALL.GLOW.ORANGE # fg ffa040 bg DARK
-- WALL.GLOW.YELLOW # fg f0e040 bg DARK
-- WALL.GLOW.GREEN # fg 40e060 bg DARK
-- WALL.GLOW.BLUE # fg 4080ff bg DARK
-- WALL.GLOW.VIOLET # fg c060ff bg DARK
+- WALL.GLOW # fg GLOW bg DARK
 - FLOOR . fg 4a4a5a
 - WALL.DARK # fg 4a4a5a bg DARK
 - FLOOR.DARK . fg 30303a

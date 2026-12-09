@@ -2945,7 +2945,7 @@ impl World<'_> {
             }
             // presentation goes to the front end; a skip leaves it out but
             // for an `always` row (RS 9.8)
-            "fly" | "play" | "pan" | "shake" | "fade" | "reveal" => {
+            "fly" | "play" | "pan" | "shake" | "fade" | "reveal" | "palette" => {
                 if !self.scene_skipping || self.row_always {
                     if self.effects.len() >= 256 {
                         self.effects.drain(..128);

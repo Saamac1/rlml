@@ -102,6 +102,13 @@ pub struct World<'m> {
     /// Tile looks by tile name, resolved once: the style rows do not change
     /// during a session, and drawing asks for every cell of every frame.
     pub(crate) looks: std::cell::RefCell<std::collections::HashMap<String, super::view::Look>>,
+    /// The front end's `palette` colors over the style's, by the color's
+    /// full name (RS 9.1, D 9.1): presentation, not saved.
+    pub(crate) palette: std::collections::BTreeMap<String, super::view::Rgb>,
+    /// The `palette` calls going on: a color's full name, the color it
+    /// goes from and to, and the start and length in milliseconds.
+    pub(crate) palette_tweens:
+        std::collections::BTreeMap<String, (super::view::Rgb, super::view::Rgb, i64, i64)>,
     /// Tile flags (`lit`, `forget`) by tile name and flag, resolved once
     /// for the same reason (D 7.5).
     /// Tile flags (`lit`, `forget`) and the tiles' own `blocks` values,
@@ -295,6 +302,8 @@ impl<'m> World<'m> {
             last_view: None,
             map_area: m.map_area(),
             looks: Default::default(),
+            palette: Default::default(),
+            palette_tweens: Default::default(),
             flags: Default::default(),
             tile_blocks: Default::default(),
             tile_heights: Default::default(),

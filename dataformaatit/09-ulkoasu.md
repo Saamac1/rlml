@@ -35,6 +35,8 @@ presentation
 
 Värit nimetään `colors`-osiossa (`- NIMI hex`), ja nimeä voi käyttää hex-arvon sijaan kaikissa tyylin riveissä. Hex-arvo kirjoitetaan kuudella pienellä heksadesimaalimerkillä ilman `#`-merkkiä.
 
+Nimetyn värin voi vaihtaa ajossa esityskutsulla `palette(NIMI, to: TOINEN)` (moottoridokumentti, luku [9.3](../moottori/09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot)), ja vaihto näkyy kaikilla riveillä, jotka käyttävät nimeä. Kun tilen väri vaihtuu esimerkiksi sateenkaaren väreissä, tile saa oman nimetyn värinsä, eikä tilejä tarvitse vaihtaa.
+
 ## 9.2 Tilejen ulkoasu: tiles.glyphs
 
 Tilen ulkoasu on tilen ominaisuus `glyphs` (luku [7.5](07-tilet-maastokerrokset-tilejoukot-ja-ominaisuudet.md#75-tilen-ominaisuudet-tiles)), mutta sen arvo riippuu esitystavasta. Siksi se kirjoitetaan tyylitiedostoon omaan osioonsa, jonka otsikko on `tiles.glyphs ESITYSTAPA`:

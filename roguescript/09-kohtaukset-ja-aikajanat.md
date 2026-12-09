@@ -213,7 +213,7 @@ Pelaajalla on kohtauksessa (konteksti `SCENE`) kolme moottorin toimintoa:
 | tilaa muuttava tweeni | jäljellä olevat askeleet tehdään heti järjestyksessä tapahtumineen (luku [9.1](#91-rivi)) |
 | `say` | kirjataan lokiin ilman ikkunaa |
 | `log` | kirjoitetaan lokiin |
-| esitys (`present fn`, `play`, `pan`, `shake`, `fade`, `fly`) | jätetään väliin |
+| esitys (`present fn`, `play`, `pan`, `shake`, `fade`, `palette`, `fly`) | jätetään väliin |
 | `always`-rivi | suoritetaan, ja sen esitys näytetään |
 | `wait confirm` | ohitetaan |
 | `wait scene X()` | alikohtaus ohitetaan samoin säännöin |
@@ -256,6 +256,18 @@ scene CANDLES() timeline background realtime:
 - `scope: map` päättää kohtauksen, kun pelaaja poistuu kartalta. Ilman sitä kohtaus on yleinen.
 - `bind: X` päättää kohtauksen, kun entiteetti X tuhoutuu (`removed`). Arvo voi olla yksi entiteetti tai kokoelma (luku [2.6](02-yleinen-syntaksi.md#26-tyypit)), ja kokoelmasta kohtaus päättyy, kun yksikin sen jäsen tuhoutuu.
 - Taustakohtaus päättyy itsestään, kun sen silmukattomat raidat ovat valmiita.
+- **Värikierto.** `palette` vaihtaa tyylin nimetyn värin (moottoridokumentti, luku [9.3](../moottori/09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot)). Kestollisella rivillä väri liukuu kohteeseen, ja ilman kestoa se vaihtuu rivin hetkellä. Esitysajan silmukka jatkuu myös valikoiden ja etualan kohtausten aikana:
+
+```roguescript
+scene VICTORY.GLOW() timeline background realtime:
+    track CYCLE loop 720ms:
+        000ms 120ms palette(GLOW, to: GLOW.RED)
+        120ms 120ms palette(GLOW, to: GLOW.ORANGE)
+        240ms 120ms palette(GLOW, to: GLOW.YELLOW)
+        360ms 120ms palette(GLOW, to: GLOW.GREEN)
+        480ms 120ms palette(GLOW, to: GLOW.BLUE)
+        600ms 120ms palette(GLOW, to: GLOW.VIOLET)
+```
 
 ```roguescript
 on arrive(who, map, p) when who == player and map == THRONE_ROOM:

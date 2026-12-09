@@ -157,9 +157,10 @@ after enter(who, p, prev) as KEY_TOUCHES_GATE when who has KEY and who.kind == m
 ## Voitto
 
 > Malja linnan sisähuoneessa voittaa pelin: kiire loppuu, ja voittokohtaus
-> päättyy `final`-valikkoon. Ennen voittotekstiä salin seinät kiertävät
-> sateenkaaren värejä kolme kierrosta (`VICTORY.GLOW`, paletinpyöritys
-> tilejä vaihtamalla) ja jäävät kultaisiksi. Huoneeseen saapuminen ei ole astuminen
+> päättyy `final`-valikkoon. Huoneen seinistä tulee hehkuvaa muuria
+> (`WALL.GLOW`), jonka väri `GLOW` kiertää sateenkaaren värejä
+> (`palette`, RS 9.1). Kierto on esitysajan taustakohtaus, joten se jatkuu
+> voittotekstin ja valikon alla. Huoneeseen saapuminen ei ole astuminen
 > (`arrive` ilman `enter`-tapahtumaa), joten molemmat tarkistavat.
 
 ```roguescript
@@ -167,7 +168,9 @@ fn CHECK_WIN(item: entity):
     if item has TREASURE and item.map == ROOM.GOLD_INSIDE and not game.QUEST.won:
         game.QUEST.won = true
         calm()
-        start(CHALICE.HOME(tiles() where it in WALL))
+        carve(tiles() where it in WALL, WALL.GLOW)
+        start(VICTORY.GLOW())
+        start(CHALICE.HOME())
 
 after enter(who, p, prev) as CHALICE_ENTERS when who has TREASURE:
     CHECK_WIN(who)
@@ -175,29 +178,16 @@ after enter(who, p, prev) as CHALICE_ENTERS when who has TREASURE:
 after arrive(who, m, p) as CHALICE_ARRIVES when who has TREASURE:
     CHECK_WIN(who)
 
-scene CHALICE.HOME(walls: area):
-    wait scene VICTORY.GLOW(walls)
+scene CHALICE.HOME():
     say(VICTORY.TEXT)
     open VICTORY()
 
-scene VICTORY.GLOW(walls: area) timeline:
-    0000ms carve(walls, WALL.GLOW.RED)
-    0120ms carve(walls, WALL.GLOW.ORANGE)
-    0240ms carve(walls, WALL.GLOW.YELLOW)
-    0360ms carve(walls, WALL.GLOW.GREEN)
-    0480ms carve(walls, WALL.GLOW.BLUE)
-    0600ms carve(walls, WALL.GLOW.VIOLET)
-    0720ms carve(walls, WALL.GLOW.RED)
-    0840ms carve(walls, WALL.GLOW.ORANGE)
-    0960ms carve(walls, WALL.GLOW.YELLOW)
-    1080ms carve(walls, WALL.GLOW.GREEN)
-    1200ms carve(walls, WALL.GLOW.BLUE)
-    1320ms carve(walls, WALL.GLOW.VIOLET)
-    1440ms carve(walls, WALL.GLOW.RED)
-    1560ms carve(walls, WALL.GLOW.ORANGE)
-    1680ms carve(walls, WALL.GLOW.YELLOW)
-    1800ms carve(walls, WALL.GLOW.GREEN)
-    1920ms carve(walls, WALL.GLOW.BLUE)
-    2040ms carve(walls, WALL.GLOW.VIOLET)
-    2160ms carve(walls, WALL.GOLD)
+scene VICTORY.GLOW() timeline background realtime:
+    track CYCLE loop 720ms:
+        000ms 120ms palette(GLOW, to: GLOW.RED)
+        120ms 120ms palette(GLOW, to: GLOW.ORANGE)
+        240ms 120ms palette(GLOW, to: GLOW.YELLOW)
+        360ms 120ms palette(GLOW, to: GLOW.GREEN)
+        480ms 120ms palette(GLOW, to: GLOW.BLUE)
+        600ms 120ms palette(GLOW, to: GLOW.VIOLET)
 ```

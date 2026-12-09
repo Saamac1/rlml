@@ -2069,7 +2069,12 @@ fn adventure_the_chalice_comes_home() {
     let quest = s.r.w.s.game.components.iter().find(|c| c.name == "QUEST");
     assert_eq!(quest.and_then(|c| c.get("won")), Some(&Value::Bool(true)));
     assert_eq!(s.r.w.s.game.hurry, 0, "the win calms the world");
-    // the hall's walls have cycled the rainbow and stay gold
+    // the room's walls glow, and their color cycles the rainbow in a
+    // realtime background scene, under the text and the menu too
+    assert!(
+        s.r.w.s.backgrounds.iter().any(|b| b.realtime),
+        "the glow goes on"
+    );
     let hall =
         s.r.w
             .s
@@ -2077,8 +2082,8 @@ fn adventure_the_chalice_comes_home() {
             .iter()
             .find(|m| m.name == "ROOM.GOLD_INSIDE")
             .unwrap();
-    assert_eq!(hall.tile(0, 0, 0), Some("WALL.GOLD"));
-    assert_eq!(hall.tile(0, 14, 3), Some("WALL.GOLD"));
+    assert_eq!(hall.tile(0, 0, 0), Some("WALL.GLOW"));
+    assert_eq!(hall.tile(0, 14, 3), Some("WALL.GLOW"));
     assert_eq!(hall.tile(0, 1, 1), Some("FLOOR"));
 }
 
@@ -2181,6 +2186,11 @@ fn adventure_a_dragon_hunts_over_the_edge_and_swallows() {
     // the scene's choice: start again from the castle, with turns again
     press(&mut s, 2);
     assert_eq!(room_of(&s.r.w), at("ROOM.GOLD_CASTLE", 19, 9));
+    // the dragon forgets the hunt and goes home, so it does not wait at
+    // the castle's door
+    assert_eq!(thing_at(&s.r.w, "DRAGON.YELLOW").0, "ROOM.CORRIDOR.EAST");
+    assert_eq!(dragon_field(&s.r.w, "chasing"), Value::Bool(false));
+    assert_eq!(dragon_field(&s.r.w, "has_trail"), Value::Bool(false));
     s.press("j").unwrap();
     assert_eq!(room_of(&s.r.w), at("ROOM.GOLD_CASTLE", 19, 10));
 }

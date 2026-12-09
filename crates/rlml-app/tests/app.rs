@@ -3764,3 +3764,38 @@ fn the_adventures_buttons_walk_at_its_pace() {
     ticks(&mut app, 410, 800);
     assert_eq!(player_at(&app), (x - 3, y));
 }
+
+/// `palette` in a realtime background scene (RS 9.1, RS 9.9): the wall's
+/// color goes toward the target over the row's duration and back, and
+/// the cycle goes on while a menu is open.
+#[test]
+fn a_palette_turns_a_style_color_in_a_realtime_scene() {
+    let f = mini_with(|g| {
+        g.push_str(
+            "\n```roguescript\non begin() as GLOWING:\n    start(GLOW())\n\nscene GLOW() timeline background realtime:\n    track CYCLE loop 400ms:\n        000ms 200ms palette(STONE, to: FUR)\n        200ms 200ms palette(STONE, to: DARK)\n```\n",
+        )
+    });
+    let m = model(&f);
+    let mut app = App::new(&m, 7, (40, 12)).unwrap();
+    let fg = |app: &App| app.r.w.look("WALL").fg;
+    let stone = Some([0x7a, 0x7a, 0x8e]);
+    let fur = Some([0xa0, 0x70, 0x40]);
+    let dark = Some([0x1a, 0x1a, 0x22]);
+    app.tick(ms(0)).unwrap();
+    assert_eq!(fg(&app), stone, "the row starts from the style's color");
+    app.tick(ms(100)).unwrap();
+    let half = fg(&app).unwrap();
+    assert!(
+        half != stone.unwrap() && half != fur.unwrap(),
+        "{half:?} on the way"
+    );
+    app.tick(ms(200)).unwrap();
+    assert_eq!(fg(&app), fur);
+    app.tick(ms(400)).unwrap();
+    assert_eq!(fg(&app), dark);
+    // the pause menu stops the game's time but not the cycle
+    press(&mut app, "esc");
+    assert!(app.menus.is_open());
+    app.tick(ms(600)).unwrap();
+    assert_eq!(fg(&app), fur);
+}

@@ -3048,9 +3048,11 @@ impl<'m> App<'m> {
     /// The scene's presentation calls the terminal can show (RS 9.1):
     /// `shake` jolts the map a cell at a time and `pan` moves the camera
     /// a cell at a time to its target, where it stays until the scene
-    /// ends. `fade`, `play`, `fly` and `reveal` show nothing here.
+    /// ends. `palette` turns a style color toward another over the row's
+    /// duration. `fade`, `play`, `fly` and `reveal` show nothing here.
     fn effects(&mut self, now: Duration) {
         use rlml_core::rt::value::Value;
+        let ms = now.as_millis() as i64;
         for e in std::mem::take(&mut self.r.w.effects) {
             let span = Duration::from_millis(e.span.max(0) as u64);
             let arg = |name: &str, i: usize| {
@@ -3084,9 +3086,17 @@ impl<'m> App<'m> {
                         self.pan = Some((from, (to.x, to.y), now, span));
                     }
                 }
+                "palette" => {
+                    if let (Some(Value::Name(c)), Some(Value::Name(to))) =
+                        (arg("c", 0), arg("to", 1))
+                    {
+                        self.r.w.palette_to(&c, &to, ms, e.span);
+                    }
+                }
                 _ => {}
             }
         }
+        self.r.w.palette_tick(ms);
         if !self.r.in_scene() {
             self.pan = None;
         }

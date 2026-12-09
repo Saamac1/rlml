@@ -47,12 +47,7 @@ tiles
 - WALL.BLUE blocks move sight sound
 - WALL.BLACK blocks move sight sound
 - WALL.DARK blocks move sight sound lit false forget
-- WALL.GLOW.RED blocks move sight sound
-- WALL.GLOW.ORANGE blocks move sight sound
-- WALL.GLOW.YELLOW blocks move sight sound
-- WALL.GLOW.GREEN blocks move sight sound
-- WALL.GLOW.BLUE blocks move sight sound
-- WALL.GLOW.VIOLET blocks move sight sound
+- WALL.GLOW blocks move sight sound
 - FLOOR.DARK blocks none lit false forget
 - BRIDGEWAY blocks none lit
 - GATE blocks move sight sound

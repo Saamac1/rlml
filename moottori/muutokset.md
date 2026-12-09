@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 10.12.2026 (`palette`):** esitysfunktio `palette(c, to:)` vaihtaa tyylin nimetyn värin, ja kestollisella aikajanan rivillä väri liukuu (luku [9.3](09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot)). Vaihto ei tallennu. Löydös Adventure-testistä: voiton värikierto ilman tilejen vaihtoa ([RLML-adventure](../RLML-adventure.md)).
+
 **Muutokset 8.12.2026 (Adventuren vaiheen 6 palaute):** jatkuva `latch`-komento ajetaan laitteella, joka ei kerro näppäimen vapautusta, kerran painallusta kohti (näpytys); lukitus tulee vain pelaajan asetuksesta `latch on` (luku [8](08-syote.md)). `sight`-komponentin `room true` näyttää valaistun huoneen kokonaan (luku [7.2](07-esitys.md#72-kartan-piirtäminen)). Kenttä `game.choices` (luku [8](08-syote.md)).
 
 **Muutokset 8.12.2026 (Adventuren vaiheen 5 löydökset):** pelin alkuvalikon `new_game`-kohdan avain on uuden pelin `game.choice`, ja se kuuluu aloituksen syötteisiin, tallennukseen ja syötelokiin (luvut [4.4](04-satunnaisuus-ja-toistettavuus.md#44-syöteloki), [5.1](05-aloitus-tallennus-ja-checkpointit.md#51-uusi-peli) ja [8](08-syote.md)). Aloituksessa lähialueen kartat ladataan ennen `begin`-tapahtumaa, ja `begin` päättyy kuten toiminto, joten sen siirrot tehdään ennen ensimmäistä vuoroa (luku [5.1](05-aloitus-tallennus-ja-checkpointit.md#51-uusi-peli)). Löydös Adventure-testistä ([RLML-adventure](../RLML-adventure.md)).

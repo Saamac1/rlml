@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 10.12.2026 (`palette`):** nimetyn värin voi vaihtaa ajossa esityskutsulla `palette` (luku [9.1](09-ulkoasu.md#91-värit)).
+
 **Muutokset 8.12.2026 (Adventuren vaiheen 6 palaute):** alkuvalikon kohta voi avata toisen valikon, ja `game`-kenttä `choices` on lista kohdista alkuvalikosta `new_game`-kohtaan; `choice` on sen ensimmäinen (luvut [3.3](03-tiedostot-ja-include.md#33-aloitus) ja [11.2](11-kayttoliittyman-data.md#112-valikot)). Asetus `latch on` lukitsee, ja ilman sitä jatkuva komento ilman vapautuksia on näpytys (luvut [3.2](03-tiedostot-ja-include.md#32-pelaajan-oma-data) ja [11.3](11-kayttoliittyman-data.md#113-näppäimet-hiiri-ja-gamepad)). `sight`-kenttä `room` (luku [5](05-komponentit-ja-entiteetit.md)). Valikon otsikon määre `cursor KOHTA` (luku [11.2](11-kayttoliittyman-data.md#112-valikot)).
 
 **Muutokset 8.12.2026 (Adventuren vaiheen 5 löydökset):** `game`-kenttä `choice`, alkuvalikon kohta, josta peli aloitettiin (luvut [3.3](03-tiedostot-ja-include.md#33-aloitus) ja [11.2](11-kayttoliittyman-data.md#112-valikot)). Pimeän alueen seinätkin tarvitsevat rivin `lit false`, kun peli on oletuksena valaistu (luku [7.5](07-tilet-maastokerrokset-tilejoukot-ja-ominaisuudet.md#75-tilen-ominaisuudet-tiles)). Löydös Adventure-testistä ([RLML-adventure](../RLML-adventure.md)).

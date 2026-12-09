@@ -1456,6 +1456,17 @@ impl Body<'_> {
                     };
                     tys.push((a.name.clone(), t));
                 }
+                // `palette(GLOW, to: RED)`: both are colors of the style
+                // (D 9.1)
+                if w == "palette" && !self.lenient {
+                    for a in args {
+                        if let ExprKind::Name { name, .. } = &a.value.kind
+                            && let Err(e) = self.m.resolve_kind(self.ns(), name, &[Kind::Color])
+                        {
+                            self.error(a.value.pos, e);
+                        }
+                    }
+                }
                 if ["choose", "pick", "shuffled"].contains(&w.as_str())
                     && let Some(a) = args.first()
                 {

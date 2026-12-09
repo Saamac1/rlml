@@ -29,7 +29,7 @@ Kaikki moottorin nimet ovat pieniä.
 | kyselyt | `min`, `max`, `distance`, `dir_to`, `nearest`, `sees`, `blocks`, `tile_of`, `tile_original`, `hears`, `heard`, `adjacent`, `ray`, `text_of`, `seats`, `seat_of`, `members`, `active`, `controlled`, `leashed`, `in_view`, `view_width`, `view_height`, `height`, `heights` |
 | generointi | `carve`, `footprint`, `stamp`, `external`, `scatter`, `scatter_tiles`, `smooth`, `rooms`, `connect`, `place`, `passable`, `reach`, `value_noise`, `gradient`, `field_of`, `blend`, `invert`, `curve`, `hump`, `normalize`, `above`, `below`, `between`, `lerp`, `sprinkle`, `river`, `components`, `quantile`, `downhill`, `bounds`, `cells`, `name_area` (luku [6.5](06-ajo.md#65-generointi)) |
 | kohtaukset | `start`, `stop`, `say`, `log` |
-| esitys | `play`, `pan`, `shake`, `fade`, `light`, `fly`, `reveal`, `today` |
+| esitys | `play`, `pan`, `shake`, `fade`, `palette`, `light`, `fly`, `reveal`, `today` |
 | tallennus | `checkpoint`, `rollback`, `autosave`, `delete_save` |
 | datan lohkot | `patch`, `new`, `drop` ([D 4.8](../dataformaatit/04-nimiavaruudet.md#48-lohkojen-yhdistäminen-patch-new-ja-drop)) |
 
@@ -256,6 +256,7 @@ Korkeus on tavallista logiikan tietoa: moottori ei käytä sitä näössä, valo
 | `pan(c: camera, to: alue)` | `none` |  |
 | `shake(c: camera, strength: number)` | `none` |  |
 | `fade(v: light, to: percent)` | `none` |  |
+| `palette(c: name, to: name)` | `none` | tyylin nimetty väri `c` näkyy tyylin värinä `to` (dataformaatit, luku [9.1](../dataformaatit/09-ulkoasu.md#91-värit)); kestollisella rivillä väri liukuu näkyvästä väristä kohteeseen. Vaihto on esitystä: se ei tallennu, ja uusi peli ja lataus palauttavat tyylin värit. Sopii myös `background realtime` -kohtaukseen ([RS 9.9](../roguescript/09-kohtaukset-ja-aikajanat.md#99-taustakohtaukset)) |
 | `light(a: area)` | `light`: alueen valot |  |
 | `reveal(a: area)` | `none` | lisää ruudut pelaajan muistiin (luku [7.2](07-esitys.md#72-kartan-piirtäminen)); muisti on pelaajan näkymää, joten kutsu on sallittu kaikkialla, myös käsittelijässä, mutta ei muuta pelin kulkua |
 | `today()` | päiväys, kentät `year`, `month`, `day` | koneen kalenterin mukainen päivä; esitystä, joten sallittu `present fn`:ssä ja paneelin kentissä mutta ei kyselyssä eikä tilaa muuttavassa logiikassa |

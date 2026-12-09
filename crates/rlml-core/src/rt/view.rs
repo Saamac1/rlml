@@ -36,6 +36,15 @@ pub fn blend(c: Rgb, to: Rgb, share: f32) -> Rgb {
     [0, 1, 2].map(|i| (c[i] as f32 + (to[i] as f32 - c[i] as f32) * s).round() as u8)
 }
 
+/// A `palette` tween's color at `now`: from, to, start and length in
+/// milliseconds (RS 9.1).
+fn tween_at((from, to, start, span): (Rgb, Rgb, i64, i64), now: i64) -> Rgb {
+    if span <= 0 {
+        return to;
+    }
+    blend(from, to, (now - start) as f32 / span as f32)
+}
+
 /// `60%` as 0.6.
 pub fn percent(word: &str) -> Option<f32> {
     word.strip_suffix('%')?
@@ -122,12 +131,66 @@ impl World<'_> {
             return Some(c);
         }
         let full = self.m.resolve(ns, word).ok()?.full.clone();
+        if let Some(c) = self.palette_color(&full) {
+            return Some(c);
+        }
         self.m.section_rows("colors").find_map(|(_, item)| {
             let (_, row) = item.marker();
             (names::qualify(row.namespace.as_deref(), row.key()) == full)
                 .then(|| row.word(1).and_then(hex))
                 .flatten()
         })
+    }
+
+    /// A color's `palette` override by its full name (RS 9.1).
+    pub fn palette_color(&self, full: &str) -> Option<Rgb> {
+        self.palette.get(full).copied()
+    }
+
+    /// `palette(c, to: color)` at `now` milliseconds of presentation time
+    /// (RS 9.1): the color goes from what it shows now to the style color
+    /// `to` over `span` milliseconds, or at once without one.
+    pub fn palette_to(&mut self, c: &str, to: &str, now: i64, span: i64) {
+        let (Some((full, base)), Some((_, to))) =
+            (self.style_color(c, None), self.style_color(to, None))
+        else {
+            return;
+        };
+        let from = self
+            .palette_tweens
+            .get(&full)
+            .map(|&t| tween_at(t, now))
+            .unwrap_or(base);
+        self.palette_tweens
+            .insert(full, (from, to, now, span.max(0)));
+        self.palette_tick(now);
+    }
+
+    /// The `palette` colors at `now` milliseconds: the tweens go on, and
+    /// the tiles' looks are found again when the colors change.
+    pub fn palette_tick(&mut self, now: i64) {
+        let colors: std::collections::BTreeMap<String, Rgb> = self
+            .palette_tweens
+            .iter()
+            .map(|(name, &t)| (name.clone(), tween_at(t, now)))
+            .collect();
+        if colors != self.palette {
+            self.palette = colors;
+            self.looks.borrow_mut().clear();
+        }
+    }
+
+    /// The full name of a color (`colors`, D 9.1) and its style color.
+    pub fn style_color(&self, word: &str, ns: Option<&str>) -> Option<(String, Rgb)> {
+        let full = self.m.resolve(ns, word).ok()?.full.clone();
+        let c = self.m.section_rows("colors").find_map(|(_, item)| {
+            let (_, row) = item.marker();
+            (names::qualify(row.namespace.as_deref(), row.key()) == full)
+                .then(|| row.word(1).map(str::to_string))
+                .flatten()
+        })?;
+        let rgb = self.color(&c, ns)?;
+        Some((full, rgb))
     }
 
     /// A tile's ASCII look down the ladder of `tiles.glyphs` (D 9.2): its
