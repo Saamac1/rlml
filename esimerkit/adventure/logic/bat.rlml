@@ -12,9 +12,11 @@ component WINGS
 - rest number default 0
 - goal pos
 - has_goal bool default false
+- beat number default 0
 
 constants
 - BAT_REST 90
+- BAT_ROAM_EVERY 3
 
 ## Tekoäly
 
@@ -22,6 +24,9 @@ constants
 > normaalilla vaikeudella) kohti satunnaista
 > reunaa, josta pääsee naapurihuoneeseen. Sen jälkeen se hakee huoneen
 > lähimmän esineen, tai jos huoneessa ei ole mitään, lentää taas reunalle.
+> Harhaileva lepakko liikkuu vain joka `BAT_ROAM_EVERY`. toiminnolla ja
+> leijuu muuten paikallaan, joten se ei kierrä huoneita pelaajaa
+> nopeammin. Esineen perään se lentää täyttä vauhtia.
 
 ```roguescript
 query BAT_WANTS(bat: entity, e: entity) -> bool:
@@ -64,6 +69,9 @@ fn BAT.PICK_GOAL(bat: entity):
 command BAT.ROAM() cost 120:
     if actor.WINGS.rest > 0:
         actor.WINGS.rest -= 1
+    actor.WINGS.beat += 1
+    if actor.WINGS.beat % BAT_ROAM_EVERY != 0:
+        return
     if actor.WINGS.has_goal and (actor.at == actor.WINGS.goal or path(actor, actor.WINGS.goal, for: actor).count == 0):
         actor.WINGS.has_goal = false
     if not actor.WINGS.has_goal:

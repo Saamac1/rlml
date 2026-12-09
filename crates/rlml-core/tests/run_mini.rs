@@ -2061,7 +2061,7 @@ fn adventure_the_chalice_comes_home() {
     press(&mut s, 16, 27);
     assert_eq!(room_of(&s.r.w), at("ROOM.GOLD_CASTLE", 20, 11));
     assert_eq!(thing_at(&s.r.w, "CHALICE"), at("ROOM.GOLD_CASTLE", 20, 10));
-    assert_eq!(s.r.w.s.game.pace, 200);
+    assert_eq!(s.r.w.s.game.pace, 100);
     // and through the open gate it wins
     press(&mut s, 27, keys.len());
     assert_eq!(room_of(&s.r.w), at("ROOM.GOLD_INSIDE", 20, 11));
@@ -2431,16 +2431,16 @@ fn adventure_options_place_the_things() {
     let s = start("GAME_1");
     assert_eq!(thing_at(&s.r.w, "KEY.BLUE").0, "ROOM.MAZE.A");
     assert_eq!(thing_at(&s.r.w, "CHALICE").0, "ROOM.BLUE_INSIDE");
-    assert_eq!(s.r.w.s.game.pace, 200);
+    assert_eq!(s.r.w.s.game.pace, 100);
     // the small world has no bat, as the original's first game
     let bat =
         |w: &World| (0..w.s.entities.len()).any(|e| w.s.get(e).kind == "BAT" && w.s.get(e).alive);
     assert!(!bat(&s.r.w));
     // the difficulty after the game sets the pace (`game.choices`)
     let hard = Session::start_choice(&m, 7, Some("GAME_1 HARD")).unwrap();
-    assert_eq!(hard.r.w.s.game.pace, 100);
+    assert_eq!(hard.r.w.s.game.pace, 70);
     let easy = Session::start_choice(&m, 7, Some("GAME_2 EASY")).unwrap();
-    assert_eq!(easy.r.w.s.game.pace, 300);
+    assert_eq!(easy.r.w.s.game.pace, 0, "turn by turn");
     assert!(bat(&easy.r.w));
     let s = start("GAME_2");
     assert_eq!(thing_at(&s.r.w, "KEY.BLUE").0, "ROOM.CATACOMB.FAR");

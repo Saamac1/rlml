@@ -32,9 +32,9 @@ query THING(kind: name) -> entity:
 
 on begin() as CHOOSE_GAME:
     if EASY in game.choices:
-        pace(300ms)
+        pace(none)
     elif HARD in game.choices:
-        pace(100ms)
+        pace(70ms)
     if game.choice == GAME_1:
         SETUP_GAME(1)
     elif game.choice == GAME_3:
@@ -78,11 +78,11 @@ query WORLD(m: name) -> list name:
 
 ## Tahti ja vaikeus
 
-> Peli kulkee tahdissa alusta asti: ilman komentoa pelaaja odottaa
-> (`rest`). Alkuvalikon pelin jälkeen valitaan vaikeus (`DIFFICULTY`,
-> `ui/main.rlml`), joka on polussa `game.choices`: normaali on pelin oma
-> tahti 200 ms (`game.rlml`), helppo 300 ms ja vaikea 100 ms, alkuperäisen
-> nopeus.
+> Alkuvalikon pelin jälkeen valitaan vaikeus (`DIFFICULTY`,
+> `ui/main.rlml`), joka on polussa `game.choices`. Normaali kulkee pelin
+> omassa tahdissa 100 ms (`game.rlml`, alkuperäisen nopeus), ja ilman
+> komentoa pelaaja odottaa (`rest`). Vaikea on nopeampi, 70 ms. Helppo on
+> vuoropohjainen (`pace(none)`): maailma odottaa pelaajan siirtoa.
 
 ## Reunat
 

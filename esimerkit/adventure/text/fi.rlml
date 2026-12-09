@@ -69,9 +69,9 @@ PAUSE.HELP Ohje
 PAUSE.SAVE Tallenna
 PAUSE.QUIT Lopeta
 DIFFICULTY.TITLE Vaikeus
-DIFFICULTY.EASY Helppo
-DIFFICULTY.NORMAL Normaali
-DIFFICULTY.HARD Vaikea (alkuperäisen nopeus)
+DIFFICULTY.EASY Helppo (vuoropohjainen)
+DIFFICULTY.NORMAL Normaali (alkuperäisen nopeus)
+DIFFICULTY.HARD Vaikea
 DIFFICULTY.BACK Takaisin
 HELP.TITLE OHJE
 HELP.READ Sulje: {^confirm}

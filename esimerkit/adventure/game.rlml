@@ -12,7 +12,7 @@
 > kolme lohikäärmettä, jotka jahtaavat ja nielevät, miekka, joka tappaa sen, ja `RESET`;
 > lepakko, joka vaihtaa esineitä, magneetti, joka vetää niitä, ja silta,
 > joka tekee seinästä kuljettavan. Vaihe 6: peli kulkee tahdissa
-> (`pace 200ms`, vaikeus muuttaa sitä), joten maailma etenee, vaikka
+> (`pace 100ms`, vaikeus muuttaa sitä; helppo on vuoropohjainen), joten maailma etenee, vaikka
 > pelaaja ei paina mitään, eikä nopea painaja kiihdytä sitä. Valoisa
 > huone näkyy kokonaan (`sight … room true`).
 
@@ -24,7 +24,7 @@ game ADVENTURE
 - layout MAIN
 - PLAYER HERO
 - rest STD.WAIT
-- pace 200ms
+- pace 100ms
 - neighbors WORLD
 - QUEST
 - LAIR

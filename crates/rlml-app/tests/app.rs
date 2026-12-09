@@ -3667,16 +3667,16 @@ fn adventure_started(app: &mut App, difficulty: &str) {
         _ => "j j",
     };
     press(app, &format!("{downs} enter"));
-    assert!(app.playing && app.paced());
+    assert!(app.playing);
 }
 
 #[test]
 fn the_adventure_walks_at_its_pace_on_a_latch() {
     let m = model(&adventure());
     let mut app = App::new(&m, 7, (60, 30)).unwrap();
-    adventure_started(&mut app, "HARD");
+    adventure_started(&mut app, "NORMAL");
     assert_eq!(app.r.w.s.game.pace, 100);
-    assert_eq!(app.choice.as_deref(), Some("GAME_1 HARD"));
+    assert_eq!(app.choice.as_deref(), Some("GAME_1 NORMAL"));
     let (x, y) = player_at(&app);
     let time = app.r.w.s.game.time;
     // a terminal without releases: one press, one step; the game began
@@ -3699,7 +3699,7 @@ fn the_adventure_walks_at_its_pace_on_a_latch() {
 #[test]
 fn the_adventures_difficulty_sets_its_pace() {
     let m = model(&adventure());
-    for (d, pace) in [("EASY", 300), ("NORMAL", 200)] {
+    for (d, pace) in [("HARD", 70), ("NORMAL", 100)] {
         let mut app = App::new(&m, 7, (60, 30)).unwrap();
         adventure_started(&mut app, d);
         assert_eq!(app.r.w.s.game.pace, pace);
@@ -3712,6 +3712,17 @@ fn the_adventures_difficulty_sets_its_pace() {
             "{d}"
         );
     }
+    // easy is turn by turn: the world waits for the player
+    let mut app = App::new(&m, 7, (60, 30)).unwrap();
+    adventure_started(&mut app, "EASY");
+    assert!(!app.paced());
+    let time = app.r.w.s.game.time;
+    ticks(&mut app, 0, 3000);
+    assert_eq!(app.r.w.s.game.time, time, "no turn without a press");
+    let (x, y) = player_at(&app);
+    app.key(key("h"), ms(3005)).unwrap();
+    assert_eq!(player_at(&app), (x - 1, y), "a press is a turn at once");
+    assert_eq!(app.r.w.s.game.time, time + 120);
 }
 
 #[test]
@@ -3741,14 +3752,14 @@ fn the_adventures_buttons_walk_at_its_pace() {
     // a tap is one step at its due turn, not at once
     tap(&mut app, "MOVE.WEST", 10);
     assert_eq!(player_at(&app), (x, y), "not before its turn");
-    ticks(&mut app, 20, 400);
+    ticks(&mut app, 20, 200);
     assert_eq!(player_at(&app), (x - 1, y));
     // held, the button walks until the finger goes up
     app.draw();
     let (bx, by) = pad_button(&app, "MOVE.WEST");
-    app.mouse_press(click(), bx, by, ms(405)).unwrap();
-    ticks(&mut app, 410, 1000);
+    app.mouse_press(click(), bx, by, ms(205)).unwrap();
+    ticks(&mut app, 210, 400);
     app.mouse_release();
-    ticks(&mut app, 1010, 1600);
-    assert_eq!(player_at(&app), (x - 4, y));
+    ticks(&mut app, 410, 800);
+    assert_eq!(player_at(&app), (x - 3, y));
 }
