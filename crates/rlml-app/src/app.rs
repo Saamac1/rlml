@@ -123,6 +123,7 @@ fn engine_menu(saves: bool, profile: bool) -> Menu {
         width: None,
         height: None,
         items,
+        cursor: None,
         verbs: false,
     }
 }
@@ -919,6 +920,7 @@ impl<'m> App<'m> {
             width: None,
             height: None,
             items,
+            cursor: None,
             verbs: false,
         };
         let layer = menu::Layer::open(&mut self.r.w, menu);
@@ -1440,6 +1442,7 @@ impl<'m> App<'m> {
             width: None,
             height: None,
             items,
+            cursor: None,
             verbs: false,
         };
         let layer = menu::Layer::open(&mut self.r.w, menu);
@@ -2134,6 +2137,7 @@ impl<'m> App<'m> {
                     width: None,
                     height: None,
                     items: rows,
+                    cursor: None,
                     verbs: false,
                 };
                 let mut layer = menu::Layer::open(&mut self.r.w, menu);
@@ -2833,6 +2837,7 @@ impl<'m> App<'m> {
             width: None,
             height: None,
             items,
+            cursor: None,
             verbs: false,
         };
         let layer = menu::Layer::open(&mut self.r.w, menu);
@@ -3609,6 +3614,7 @@ impl<'m> App<'m> {
             width: None,
             height: None,
             items,
+            cursor: None,
             verbs: true,
         };
         let mut layer = menu::Layer::open(&mut self.r.w, menu);

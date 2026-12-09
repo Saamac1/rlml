@@ -20,6 +20,12 @@ tiles.glyphs ascii
 - WALL.GOLD # fg GOLD bg DARK
 - WALL.BLUE # fg BLUE bg DARK
 - WALL.BLACK # fg NIGHT bg 0a0a0e
+- WALL.GLOW.RED # fg ff4040 bg DARK
+- WALL.GLOW.ORANGE # fg ffa040 bg DARK
+- WALL.GLOW.YELLOW # fg f0e040 bg DARK
+- WALL.GLOW.GREEN # fg 40e060 bg DARK
+- WALL.GLOW.BLUE # fg 4080ff bg DARK
+- WALL.GLOW.VIOLET # fg c060ff bg DARK
 - FLOOR . fg 4a4a5a
 - WALL.DARK # fg 4a4a5a bg DARK
 - FLOOR.DARK . fg 30303a

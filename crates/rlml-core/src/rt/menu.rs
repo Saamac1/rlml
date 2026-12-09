@@ -62,6 +62,8 @@ pub struct Menu {
     pub width: Option<usize>,
     pub height: Option<usize>,
     pub items: Vec<Item>,
+    /// `cursor ITEM`: the item the cursor starts on (D 11.2).
+    pub cursor: Option<String>,
     /// `verbs`: a verbs menu of commands (D 11.2).
     pub verbs: bool,
 }
@@ -188,6 +190,7 @@ impl Menu {
             width,
             height,
             items,
+            cursor: b.arg_after("cursor").map(str::to_string),
             verbs: b.has_arg("verbs"),
         })
     }
@@ -239,7 +242,16 @@ impl Layer {
             let enabled = !no_save && !item.disabled.as_ref().is_some_and(|e| holds(w, &menu, e));
             rows.push(Row { item: i, enabled });
         }
-        let cursor = rows.iter().position(|r| r.enabled).unwrap_or(0);
+        // the `cursor` item when it can be chosen, else the first that can
+        let cursor = menu
+            .cursor
+            .as_ref()
+            .and_then(|k| {
+                rows.iter()
+                    .position(|r| r.enabled && &menu.items[r.item].key == k)
+            })
+            .or_else(|| rows.iter().position(|r| r.enabled))
+            .unwrap_or(0);
         Layer {
             menu,
             rows,

@@ -2069,6 +2069,17 @@ fn adventure_the_chalice_comes_home() {
     let quest = s.r.w.s.game.components.iter().find(|c| c.name == "QUEST");
     assert_eq!(quest.and_then(|c| c.get("won")), Some(&Value::Bool(true)));
     assert_eq!(s.r.w.s.game.hurry, 0, "the win calms the world");
+    // the hall's walls have cycled the rainbow and stay gold
+    let hall =
+        s.r.w
+            .s
+            .maps
+            .iter()
+            .find(|m| m.name == "ROOM.GOLD_INSIDE")
+            .unwrap();
+    assert_eq!(hall.tile(0, 0, 0), Some("WALL.GOLD"));
+    assert_eq!(hall.tile(0, 14, 3), Some("WALL.GOLD"));
+    assert_eq!(hall.tile(0, 1, 1), Some("FLOOR"));
 }
 
 /// The Adventure test's winning playthrough.

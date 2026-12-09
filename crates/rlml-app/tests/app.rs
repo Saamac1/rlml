@@ -3661,10 +3661,11 @@ fn adventure() -> MemFiles {
 /// The Adventure's title: help first, then the game, then the difficulty.
 fn adventure_started(app: &mut App, difficulty: &str) {
     press(app, "j enter");
+    // the cursor starts on NORMAL (`cursor NORMAL`)
     let downs = match difficulty {
-        "EASY" => "",
-        "NORMAL" => "j",
-        _ => "j j",
+        "EASY" => "k",
+        "NORMAL" => "",
+        _ => "j",
     };
     press(app, &format!("{downs} enter"));
     assert!(app.playing);

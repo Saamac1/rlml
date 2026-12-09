@@ -34,7 +34,7 @@ menu TITLE final
 - LOAD_GAME load_game
 - EXIT
 
-menu DIFFICULTY
+menu DIFFICULTY cursor NORMAL
 - EASY new_game
 - NORMAL new_game
 - HARD new_game

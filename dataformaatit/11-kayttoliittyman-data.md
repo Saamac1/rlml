@@ -141,6 +141,8 @@ menu VERBS verbs
 - **Verbikolikko.** Sama valikko antaa toiminnon `verbs` ehdokkaat: oikea klikkaus näyttää ne kohdat, joiden jollekin parametrille klikattu ruutu kelpaa (luku [11.3](#113-näppäimet-hiiri-ja-gamepad)). Ilman verbivalikkoa ehdokkaat ovat peruskontekstiin sidotut komennot, ja RogueScriptin määre `noverb` piilottaa komennon niistä.
 - Verbivalikko telakoidaan asettelun alueeseen (`- v menu VERBS`, luku [11.1](#111-asettelu)), tai sen voi avata modaalisena (`open VERBS`). Moottorin käytös on moottoridokumentin luvussa [8.1](../moottori/08-syote.md#81-hiiri).
 
+**Alkukohta: `cursor KOHTA`.** Otsikon määre `cursor KOHTA` (`menu DIFFICULTY cursor NORMAL`) aloittaa kursorin nimetystä kohdasta, kun se on valittavissa, ja muuten ensimmäisestä valittavasta. Nimi, jota valikossa ei ole, on latausvirhe.
+
 **Lopullinen valikko: `final`.** Määre `final` tekee valikosta sulkeutumattoman: `back` ja `close` eivät sulje sitä, ja se poistuu vain kohdan toiminnolla, joka vie pois pelistä tai valikosta (`quit`, `new_game`, `exit`, `open`). `ALWAYS`-konteksti toimii silti, joten taukovalikko avautuu sen päälle (luku [11.3](#113-näppäimet-hiiri-ja-gamepad)). Valikko sopii pelin loppuun:
 
 ```

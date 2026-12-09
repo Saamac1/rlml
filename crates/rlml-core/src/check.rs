@@ -1716,6 +1716,14 @@ impl Checker<'_> {
             if b.has_arg("list") {
                 continue;
             }
+            // `cursor ITEM` names the item the cursor starts on (D 11.2)
+            if let Some(start) = b.arg_after("cursor")
+                && !b.items.iter().any(|i| i.marker().1.key() == start)
+            {
+                self.r.push(b.err(format!(
+                    "`cursor {start}`: the menu has no item `{start}` (D 11.2)"
+                )));
+            }
             for item in &b.items {
                 let (_, row) = item.marker();
                 let key = row.key();
