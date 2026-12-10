@@ -3796,6 +3796,10 @@ fn a_palette_turns_a_style_color_in_a_realtime_scene() {
     // the pause menu stops the game's time but not the cycle
     press(&mut app, "esc");
     assert!(app.menus.is_open());
+    assert!(
+        app.wait() < Duration::from_millis(100),
+        "the worker ticks at the scene's pace under the menu"
+    );
     app.tick(ms(600)).unwrap();
     assert_eq!(fg(&app), fur);
 }

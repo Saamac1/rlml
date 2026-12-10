@@ -141,7 +141,9 @@ after enter(who, p, prev) as DRAGON_MEETS_SWORD when who has DRAGON:
 > Alkuperäisen reset-kytkin: pelaaja palaa linnaan, ja kuolleet
 > lohikäärmeet heräävät paikoillaan. Elävät lohikäärmeet unohtavat
 > jahdin ja palaavat kotiruutuunsa, jottei linnan ovella odottava
-> lohikäärme niele pelaajaa heti uudelleen. Nielty pelaaja on kokoelmassa eikä
+> lohikäärme niele pelaajaa heti uudelleen. Lohikäärmeet siirretään ennen
+> pelaajaa, sillä aloitusruudussa seisova lohikäärme työntäisi pelaajan
+> viereiseen ruutuun. Nielty pelaaja on kokoelmassa eikä
 > saa vuoroa, joten komento on `anytime` (RS 7.1): se toimii myös
 > vatsassa, näppäimellä `r` tai tappiovalikosta.
 
@@ -165,10 +167,10 @@ fn REVIVE(d: entity):
 command RESET() cost 0 anytime:
     hero = player
     RELEASE(hero)
-    travel(hero, ROOM.GOLD_CASTLE, at: START)
     for d in game.LAIR.dragons:
         if d.DRAGON.dead:
             REVIVE(d)
         else:
             CALM(d)
+    travel(hero, ROOM.GOLD_CASTLE, at: START)
 ```

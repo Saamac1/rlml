@@ -3276,6 +3276,10 @@ impl<'m> App<'m> {
                 .saturating_sub(self.clock)
                 .clamp(Duration::from_millis(10), HOLD_REPEAT);
         }
+        // a realtime background scene goes on under a menu too (RS 9.9)
+        if self.playing && !self.hidden && self.r.realtime_runs() {
+            return SCENE_PACE;
+        }
         if !self.playing
             || self.menus.is_open()
             || self.reading.is_some()

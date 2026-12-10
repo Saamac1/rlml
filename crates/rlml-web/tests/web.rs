@@ -485,3 +485,95 @@ fn the_generation_examples_draw() {
         }
     }
 }
+
+/// The Adventure as the worker plays it, the yellow dragon beside the
+/// castle's start: each time it swallows the player, the say and then the
+/// defeat menu show, and starting again from the castle keeps the player
+/// there though a key was held when the dragon struck (M 8).
+#[test]
+fn the_worker_shows_the_defeat_each_time_the_dragon_swallows() {
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let game = repo.join("esimerkit/adventure");
+    let (mut gf, mut e) = (vec![], vec![]);
+    read_tree(&game, &game, &mut gf);
+    read_tree(&repo, &repo.join("lib"), &mut e);
+    for (path, text) in gf.iter_mut() {
+        if path == "maps/gold.rlml" {
+            *text = text
+                .replacen(
+                    "#..............s...@...k...........i...#\n#......................................#\n",
+                    "#..............s...@...k...........i...#\n#.....................Q................#\n",
+                    1,
+                )
+                .replacen(
+                    "- @ FLOOR as START\n",
+                    "- @ FLOOR as START\n- Q FLOOR with DRAGON.YELLOW\n",
+                    1,
+                )
+                .replace("- D FLOOR with DRAGON.YELLOW\n", "- D FLOOR\n");
+        }
+    }
+    let f = rlml_web::bundle::files(gf, e);
+    let m = Box::leak(Box::new(rlml_web::bundle::load(&f, "game.rlml").unwrap()));
+    let mut g = Game::new(m, 7, (60, 30)).unwrap();
+    g.app.releases = true;
+    g.app.key_releases = true;
+    let mut t = 0u64;
+    // the worker's loop: a step when an event came or the wait is over
+    let run = |g: &mut Game, t: &mut u64, ms: u64| {
+        let end = *t + ms;
+        while *t < end {
+            let w = if g.has_events() {
+                0
+            } else {
+                g.wait().as_millis() as u64
+            };
+            *t += w.max(1);
+            g.step(Duration::from_millis(*t)).unwrap();
+            while g.next_frame().is_some() {}
+            g.draw();
+        }
+    };
+    let tap = |g: &mut Game, t: &mut u64, k: &str| {
+        g.push(Event::Key(parse_binding(k).unwrap()));
+        run(g, t, 80);
+        g.push(Event::KeyRelease(parse_binding(k).unwrap()));
+        run(g, t, 200);
+    };
+    let place = |g: &Game| g.app.r.w.s.get(g.app.r.w.s.player.unwrap()).place.clone();
+    run(&mut g, &mut t, 100);
+    // the title's first game, at the normal pace
+    for k in ["j", "enter", "enter"] {
+        tap(&mut g, &mut t, k);
+    }
+    let start = place(&g);
+    for (round, dir) in ["l", "h", "j", "b"].into_iter().enumerate() {
+        // walking, the key held, until the dragon swallows
+        g.push(Event::Key(parse_binding(dir).unwrap()));
+        let mut n = 0;
+        while !g.app.r.in_scene() && n < 100 {
+            run(&mut g, &mut t, 100);
+            n += 1;
+        }
+        assert!(g.app.r.in_scene(), "round {round}: swallowed");
+        tap(&mut g, &mut t, "enter");
+        let menus: Vec<_> = g
+            .app
+            .menus
+            .layers
+            .iter()
+            .map(|l| l.menu.full.clone())
+            .collect();
+        assert_eq!(menus, ["DEFEAT"], "round {round}");
+        tap(&mut g, &mut t, "enter");
+        assert!(
+            !g.app.r.in_scene() && !g.app.menus.is_open(),
+            "round {round}"
+        );
+        assert_eq!(place(&g), start, "round {round}: back in the castle");
+        // the key held from before does not walk on
+        run(&mut g, &mut t, 100);
+        assert_eq!(place(&g), start, "round {round}: the held key is spent");
+        g.push(Event::KeyRelease(parse_binding(dir).unwrap()));
+    }
+}
