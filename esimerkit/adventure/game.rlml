@@ -41,13 +41,17 @@ settings
 - style ascii
 - language fi
 
+> Muunnelma perii emonsa ominaisuudet (`WALL.GOLD` on `WALL`), ja
+> lohikäärmeet perivät entiteetin `DRAGON` (`extends`): lapsi antaa vain
+> värinsä ja nopeutensa.
+
 tiles
 - WALL blocks move sight sound
-- WALL.GOLD blocks move sight sound
-- WALL.BLUE blocks move sight sound
-- WALL.BLACK blocks move sight sound
-- WALL.DARK blocks move sight sound lit false forget
-- WALL.GLOW blocks move sight sound
+- WALL.GOLD
+- WALL.BLUE
+- WALL.BLACK
+- WALL.DARK lit false forget
+- WALL.GLOW
 - FLOOR.DARK blocks none lit false forget
 - BRIDGEWAY blocks none lit
 - GATE blocks move sight sound
@@ -93,29 +97,25 @@ entity SWORD
 - BLADE
 - render GLYPH.SWORD
 
-entity DRAGON.YELLOW
-- DRAGON look GLYPH.DRAGON.YELLOW gape GLYPH.DRAGON.YELLOW.GAPE corpse GLYPH.DRAGON.YELLOW.DEAD
+entity DRAGON
+- BEAST look GLYPH.DRAGON.YELLOW gape GLYPH.DRAGON.YELLOW.GAPE corpse GLYPH.DRAGON.YELLOW.DEAD
 - BELLY
 - render GLYPH.DRAGON.YELLOW
 - movement speed 8
 - blocks move
 - ai behavior DRAGON.AI
 
-entity DRAGON.GREEN
-- DRAGON look GLYPH.DRAGON.GREEN gape GLYPH.DRAGON.GREEN.GAPE corpse GLYPH.DRAGON.GREEN.DEAD
-- BELLY
+entity DRAGON.YELLOW extends DRAGON
+
+entity DRAGON.GREEN extends DRAGON
+- BEAST look GLYPH.DRAGON.GREEN gape GLYPH.DRAGON.GREEN.GAPE corpse GLYPH.DRAGON.GREEN.DEAD
 - render GLYPH.DRAGON.GREEN
 - movement speed 9
-- blocks move
-- ai behavior DRAGON.AI
 
-entity DRAGON.RED
-- DRAGON look GLYPH.DRAGON.RED gape GLYPH.DRAGON.RED.GAPE corpse GLYPH.DRAGON.RED.DEAD
-- BELLY
+entity DRAGON.RED extends DRAGON
+- BEAST look GLYPH.DRAGON.RED gape GLYPH.DRAGON.RED.GAPE corpse GLYPH.DRAGON.RED.DEAD
 - render GLYPH.DRAGON.RED
 - movement speed 12
-- blocks move
-- ai behavior DRAGON.AI
 
 entity BAT
 - WINGS

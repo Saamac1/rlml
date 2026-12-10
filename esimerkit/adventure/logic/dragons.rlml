@@ -8,7 +8,11 @@
 > samassa ruudussa kumpaan suuntaan tahansa. `RESET` palauttaa pelaajan
 > linnaan ja herättää kuolleet lohikäärmeet.
 
-component DRAGON
+> Lohikäärmeiden yhteinen entiteetti on `DRAGON` (`game.rlml`), ja
+> värilliset perivät sen (`extends`). Lohikäärmeen tila on komponentissa
+> `BEAST`, koska entiteetti ja komponentti eivät voi jakaa nimeä.
+
+component BEAST
 - look name
 - gape name
 - corpse name
@@ -41,42 +45,42 @@ messages
 > tilaa (RS 7.2).
 
 ```roguescript
-after created(e) as DRAGON_BORN when e has DRAGON:
+after created(e) as DRAGON_BORN when e has BEAST:
     game.LAIR.dragons += e
-    e.DRAGON.home = e.at
+    e.BEAST.home = e.at
 
 ai DRAGON.AI:
-    if self.DRAGON.biting:
+    if self.BEAST.biting:
         return STD.WAIT()
     hero = player
     if hero != none and hero.at != none and hero.map == self.map:
         if distance(self, hero) <= 1:
             return DRAGON.GAPE()
         return DRAGON.HUNT(hero)
-    if self.DRAGON.has_trail:
+    if self.BEAST.has_trail:
         return DRAGON.TRACK()
     return STD.WAIT()
 
 command DRAGON.HUNT(hero: entity) cost 120:
-    actor.DRAGON.chasing = true
-    actor.DRAGON.has_trail = false
+    actor.BEAST.chasing = true
+    actor.BEAST.has_trail = false
     return STD.APPROACH(hero)
 
 command DRAGON.TRACK() cost 120:
-    if actor.at == actor.DRAGON.trail:
-        actor.DRAGON.has_trail = false
-        actor.DRAGON.chasing = false
+    if actor.at == actor.BEAST.trail:
+        actor.BEAST.has_trail = false
+        actor.BEAST.chasing = false
         return false
-    return STD.APPROACH(actor.DRAGON.trail)
+    return STD.APPROACH(actor.BEAST.trail)
 
 after depart(who, m, p) as DRAGON_TRAIL when who == player and who.at != none:
     for d in game.LAIR.dragons:
-        if d.DRAGON.chasing and not d.DRAGON.dead and d.map == m:
-            d.DRAGON.trail = p
-            d.DRAGON.has_trail = true
+        if d.BEAST.chasing and not d.BEAST.dead and d.map == m:
+            d.BEAST.trail = p
+            d.BEAST.has_trail = true
 
-after arrive(who, m, p) as DRAGON_ARRIVES when who has DRAGON:
-    who.DRAGON.has_trail = false
+after arrive(who, m, p) as DRAGON_ARRIVES when who has BEAST:
+    who.BEAST.has_trail = false
 ```
 
 ## Purema
@@ -88,18 +92,18 @@ after arrive(who, m, p) as DRAGON_ARRIVES when who has DRAGON:
 
 ```roguescript
 command DRAGON.GAPE() cost 120:
-    actor.DRAGON.biting = true
-    actor.render.tile = actor.DRAGON.gape
+    actor.BEAST.biting = true
+    actor.render.tile = actor.BEAST.gape
     start(DRAGON.BITE(actor), bind: actor)
 
 scene DRAGON.BITE(d: entity) timeline background:
     2 DRAGON.SNAP(d)
 
 fn DRAGON.SNAP(d: entity):
-    d.DRAGON.biting = false
-    if d.DRAGON.dead:
+    d.BEAST.biting = false
+    if d.BEAST.dead:
         return
-    d.render.tile = d.DRAGON.look
+    d.render.tile = d.BEAST.look
     hero = player
     if hero != none and hero.at != none and hero.map == d.map and distance(d, hero) <= 1:
         SWALLOW(d, hero)
@@ -125,22 +129,22 @@ scene EATEN():
 
 ```roguescript
 fn SLAY(d: entity):
-    if d.DRAGON.dead:
+    if d.BEAST.dead:
         return
-    d.DRAGON.dead = true
-    d.DRAGON.biting = false
-    d.DRAGON.chasing = false
-    d.DRAGON.has_trail = false
-    d.render.tile = d.DRAGON.corpse
+    d.BEAST.dead = true
+    d.BEAST.biting = false
+    d.BEAST.chasing = false
+    d.BEAST.has_trail = false
+    d.render.tile = d.BEAST.corpse
     remove(d, ai)
     remove(d, blocks)
     log(MESSAGE.DRAGON.SLAIN, DRAGON: d)
 
 after enter(who, p, prev) as SWORD_STRIKES when who has BLADE:
-    for d in entities(in: p) where it has DRAGON:
+    for d in entities(in: p) where it has BEAST:
         SLAY(d)
 
-after enter(who, p, prev) as DRAGON_MEETS_SWORD when who has DRAGON:
+after enter(who, p, prev) as DRAGON_MEETS_SWORD when who has BEAST:
     if (entities(in: p) where it has BLADE).count > 0:
         SLAY(who)
 ```
@@ -158,18 +162,18 @@ after enter(who, p, prev) as DRAGON_MEETS_SWORD when who has DRAGON:
 
 ```roguescript
 fn CALM(d: entity):
-    d.DRAGON.biting = false
-    d.DRAGON.chasing = false
-    d.DRAGON.has_trail = false
-    d.render.tile = d.DRAGON.look
-    if d.at != none and d.at != d.DRAGON.home and d has no CARRIED:
-        travel(d, to: d.DRAGON.home)
+    d.BEAST.biting = false
+    d.BEAST.chasing = false
+    d.BEAST.has_trail = false
+    d.render.tile = d.BEAST.look
+    if d.at != none and d.at != d.BEAST.home and d has no CARRIED:
+        travel(d, to: d.BEAST.home)
 
 fn REVIVE(d: entity):
     if d has CARRIED:
         RELEASE(d.CARRIED.by)
-    d.DRAGON.dead = false
-    d.render.tile = d.DRAGON.look
+    d.BEAST.dead = false
+    d.render.tile = d.BEAST.look
     add(d, ai(behavior: DRAGON.AI))
     add(d, blocks(move))
 
@@ -178,7 +182,7 @@ command RESET() cost 0 anytime:
     RELEASE(hero)
     game.LAIR.swallowed = false
     for d in game.LAIR.dragons:
-        if d.DRAGON.dead:
+        if d.BEAST.dead:
             REVIVE(d)
         else:
             CALM(d)

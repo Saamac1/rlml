@@ -64,7 +64,7 @@ fn RELEASE(who: entity):
 event TOOK(who: entity, item: entity)
 
 query CAN_TAKE(who: entity, e: entity) -> bool:
-    return e has PORTABLE or (who has WINGS and e has DRAGON and e.DRAGON.dead)
+    return e has PORTABLE or (who has WINGS and e has BEAST and e.BEAST.dead)
 
 fn TAKE(who: entity, item: entity, d: dir):
     RELEASE(who)

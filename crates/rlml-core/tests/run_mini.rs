@@ -2142,7 +2142,7 @@ fn dragon_field(w: &World, field: &str) -> Value {
     w.s.get(d)
         .components
         .iter()
-        .find(|c| c.name == "DRAGON")
+        .find(|c| c.name == "BEAST")
         .and_then(|c| c.get(field))
         .cloned()
         .unwrap()
