@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 10.12.2026 (valikkonappi ilman vuoroa):** valikon avaava nappi toimii aina kuten `ALWAYS`-kontekstin näppäin, myös ilman pelaajan vuoroa (luku [7.7](07-esitys.md#77-paneelit)). Ennen puhelimen taukovalikkonappi ei toiminut nieltynä. Löydös Adventure-testistä ([RLML-adventure](../RLML-adventure.md)).
+
 **Muutokset 10.12.2026 (`palette`):** esitysfunktio `palette(c, to:)` vaihtaa tyylin nimetyn värin, ja kestollisella aikajanan rivillä väri liukuu (luku [9.3](09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot)). Vaihto ei tallennu. Löydös Adventure-testistä: voiton värikierto ilman tilejen vaihtoa ([RLML-adventure](../RLML-adventure.md)).
 
 **Muutokset 8.12.2026 (Adventuren vaiheen 6 palaute):** jatkuva `latch`-komento ajetaan laitteella, joka ei kerro näppäimen vapautusta, kerran painallusta kohti (näpytys); lukitus tulee vain pelaajan asetuksesta `latch on` (luku [8](08-syote.md)). `sight`-komponentin `room true` näyttää valaistun huoneen kokonaan (luku [7.2](07-esitys.md#72-kartan-piirtäminen)). Kenttä `game.choices` (luku [8](08-syote.md)).

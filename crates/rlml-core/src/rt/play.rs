@@ -224,13 +224,14 @@ impl<'m> Session<'m> {
         }
         match item.action {
             ItemAction::Command(c) => {
-                // a command closes the menus first, as on the screen
+                // a command closes the menus first, as on the screen, and
+                // runs before the scene that opened the menu goes on
                 self.menus.close();
-                let left = self.menus_left("close")?;
                 if self.menus.is_open() {
-                    return Ok(left);
+                    return self.menus_left("close");
                 }
                 let done = self.command(&c)?;
+                self.menus_left("close")?;
                 Ok(format!("menu.choose {}: {done}", item.key))
             }
             ItemAction::Open { menu, stack } => {

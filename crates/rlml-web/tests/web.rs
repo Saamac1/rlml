@@ -486,12 +486,9 @@ fn the_generation_examples_draw() {
     }
 }
 
-/// The Adventure as the worker plays it, the yellow dragon beside the
-/// castle's start: each time it swallows the player, the say and then the
-/// defeat menu show, and starting again from the castle keeps the player
-/// there though a key was held when the dragon struck (M 8).
-#[test]
-fn the_worker_shows_the_defeat_each_time_the_dragon_swallows() {
+/// The Adventure in the browser's game, the yellow dragon beside the
+/// castle's start, in a window of `size` cells and `pixels`.
+fn adventure_by_the_dragon(size: (usize, usize), pixels: (usize, usize)) -> Game {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let game = repo.join("esimerkit/adventure");
     let (mut gf, mut e) = (vec![], vec![]);
@@ -515,31 +512,55 @@ fn the_worker_shows_the_defeat_each_time_the_dragon_swallows() {
     }
     let f = rlml_web::bundle::files(gf, e);
     let m = Box::leak(Box::new(rlml_web::bundle::load(&f, "game.rlml").unwrap()));
-    let mut g = Game::new(m, 7, (60, 30)).unwrap();
+    let mut g = Game::new(m, 7, size).unwrap();
+    g.app.pixels = Some(pixels);
     g.app.releases = true;
     g.app.key_releases = true;
+    g
+}
+
+/// The worker's loop for `ms`: a step when an event came or the wait is
+/// over, and the frames drawn.
+fn run(g: &mut Game, t: &mut u64, ms: u64) {
+    let end = *t + ms;
+    while *t < end {
+        let w = if g.has_events() {
+            0
+        } else {
+            g.wait().as_millis() as u64
+        };
+        *t += w.max(1);
+        g.step(Duration::from_millis(*t)).unwrap();
+        while g.next_frame().is_some() {}
+        g.draw();
+    }
+}
+
+/// A key pressed and let go.
+fn tap(g: &mut Game, t: &mut u64, k: &str) {
+    g.push(Event::Key(parse_binding(k).unwrap()));
+    run(g, t, 80);
+    g.push(Event::KeyRelease(parse_binding(k).unwrap()));
+    run(g, t, 200);
+}
+
+fn menus(g: &Game) -> Vec<String> {
+    g.app
+        .menus
+        .layers
+        .iter()
+        .map(|l| l.menu.full.clone())
+        .collect()
+}
+
+/// The Adventure as the worker plays it, the yellow dragon beside the
+/// castle's start: each time it swallows the player, the say and then the
+/// defeat menu show, and starting again from the castle keeps the player
+/// there though a key was held when the dragon struck (M 8).
+#[test]
+fn the_worker_shows_the_defeat_each_time_the_dragon_swallows() {
+    let mut g = adventure_by_the_dragon((60, 30), (1000, 700));
     let mut t = 0u64;
-    // the worker's loop: a step when an event came or the wait is over
-    let run = |g: &mut Game, t: &mut u64, ms: u64| {
-        let end = *t + ms;
-        while *t < end {
-            let w = if g.has_events() {
-                0
-            } else {
-                g.wait().as_millis() as u64
-            };
-            *t += w.max(1);
-            g.step(Duration::from_millis(*t)).unwrap();
-            while g.next_frame().is_some() {}
-            g.draw();
-        }
-    };
-    let tap = |g: &mut Game, t: &mut u64, k: &str| {
-        g.push(Event::Key(parse_binding(k).unwrap()));
-        run(g, t, 80);
-        g.push(Event::KeyRelease(parse_binding(k).unwrap()));
-        run(g, t, 200);
-    };
     let place = |g: &Game| g.app.r.w.s.get(g.app.r.w.s.player.unwrap()).place.clone();
     run(&mut g, &mut t, 100);
     // the title's first game, at the normal pace
@@ -557,14 +578,7 @@ fn the_worker_shows_the_defeat_each_time_the_dragon_swallows() {
         }
         assert!(g.app.r.in_scene(), "round {round}: swallowed");
         tap(&mut g, &mut t, "enter");
-        let menus: Vec<_> = g
-            .app
-            .menus
-            .layers
-            .iter()
-            .map(|l| l.menu.full.clone())
-            .collect();
-        assert_eq!(menus, ["DEFEAT"], "round {round}");
+        assert_eq!(menus(&g), ["DEFEAT"], "round {round}");
         tap(&mut g, &mut t, "enter");
         assert!(
             !g.app.r.in_scene() && !g.app.menus.is_open(),
@@ -576,4 +590,60 @@ fn the_worker_shows_the_defeat_each_time_the_dragon_swallows() {
         assert_eq!(place(&g), start, "round {round}: the held key is spent");
         g.push(Event::KeyRelease(parse_binding(dir).unwrap()));
     }
+}
+
+#[test]
+/// The Adventure as the worker plays it, the yellow dragon beside the
+/// castle's start: each time it swallows the player, the say and then the
+/// defeat menu show, and starting again from the castle keeps the player
+/// there though a key was held when the dragon struck (M 8).
+
+/// On a phone, swallowed: a tap confirms the say, and a tap outside the
+/// defeat menu, on the pad, is `back`, which closes it; the scene opens it
+/// again while the player is in the belly. Before, the scene ended, and
+/// the player stayed in the belly without a turn or a menu. Starting
+/// again from it works.
+#[test]
+fn on_a_phone_a_tap_beside_the_defeat_menu_keeps_it() {
+    let mut g = adventure_by_the_dragon((40, 60), (400, 800));
+    let mut t = 0u64;
+    run(&mut g, &mut t, 100);
+    for k in ["j", "enter", "enter"] {
+        tap(&mut g, &mut t, k);
+    }
+    let mut n = 0;
+    while !g.app.r.in_scene() && n < 100 {
+        run(&mut g, &mut t, 100);
+        n += 1;
+    }
+    assert!(g.app.r.in_scene(), "swallowed");
+    let click = |g: &mut Game, t: &mut u64, (x, y): (usize, usize)| {
+        g.push(Event::Press {
+            binding: parse_binding("click").unwrap(),
+            x,
+            y,
+        });
+        run(g, t, 100);
+        g.push(Event::Release);
+        run(g, t, 100);
+    };
+    // the pad's menu button, below the map
+    let r = g
+        .app
+        .view
+        .buttons
+        .iter()
+        .find(
+            |(_, a)| matches!(a, rlml_app::menu::ItemAction::Open { menu, .. } if menu == "PAUSE"),
+        )
+        .map(|(r, _)| *r)
+        .expect("the phone's pad has a menu button");
+    click(&mut g, &mut t, (r.x + 1, r.y));
+    assert_eq!(menus(&g), ["DEFEAT"], "the tap confirmed the say");
+    click(&mut g, &mut t, (r.x + 1, r.y));
+    assert_eq!(menus(&g), ["DEFEAT"], "a tap beside it: the menu again");
+    // its first row starts again from the castle
+    tap(&mut g, &mut t, "enter");
+    let hero = g.app.r.w.s.player.unwrap();
+    assert!(g.app.r.w.s.at(hero).is_some(), "out of the belly");
 }

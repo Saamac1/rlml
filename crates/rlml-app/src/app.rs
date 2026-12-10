@@ -1280,16 +1280,10 @@ impl<'m> App<'m> {
             }
             ItemAction::Tab(t) => self.select_tab(&t),
             ItemAction::Read(l) => self.read_log(&l),
-            // a panel is read at any time, a menu on the turn or when the
-            // player is gone: the pause menu is the way out (M 5.1)
-            ItemAction::Open { menu, stack } => {
-                if self.players_turn()
-                    || self.without_player()
-                    || self.m.kind(&menu) == Some(rlml_core::model::Kind::Panel)
-                {
-                    self.open(&menu, stack);
-                }
-            }
+            // a button opens its menu or panel at any time, as its key does:
+            // the pause menu is the way out also without the player's turn,
+            // swallowed or waiting for a scene (M 5.1, M 7.7)
+            ItemAction::Open { menu, stack } => self.open(&menu, stack),
             ItemAction::Engine(a) => self.engine(&a, now)?,
             // at a pace the button's command waits in the buffer like a
             // key's, and a latched one holds while the button is down (M 8)

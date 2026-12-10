@@ -29,6 +29,7 @@ component BLADE
 
 component LAIR
 - dragons list entity
+- swallowed bool default false
 
 messages
 - MESSAGE.DRAGON.ATE DRAGON
@@ -80,6 +81,11 @@ after arrive(who, m, p) as DRAGON_ARRIVES when who has DRAGON:
 
 ## Purema
 
+> Nielty pelaaja näkee tappiovalikon. Valikon voi sulkea napauttamalla
+> sen viereen tai padin `back`-napilla, joten kohtaus avaa sen uudelleen
+> niin kauan kuin pelaaja on vatsassa (`LAIR.swallowed`). `RESET` laskee
+> lipun heti, sillä sen siirto tehdään vasta toiminnon lopussa.
+
 ```roguescript
 command DRAGON.GAPE() cost 120:
     actor.DRAGON.biting = true
@@ -101,12 +107,15 @@ fn DRAGON.SNAP(d: entity):
 fn SWALLOW(d: entity, hero: entity):
     RELEASE(hero)
     move(hero, to: d.BELLY.items)
+    game.LAIR.swallowed = true
     log(MESSAGE.DRAGON.ATE, DRAGON: d)
     start(EATEN())
 
 scene EATEN():
     say(EATEN.TEXT)
     open DEFEAT()
+    while game.LAIR.swallowed:
+        open DEFEAT()
 ```
 
 ## Miekka
@@ -167,6 +176,7 @@ fn REVIVE(d: entity):
 command RESET() cost 0 anytime:
     hero = player
     RELEASE(hero)
+    game.LAIR.swallowed = false
     for d in game.LAIR.dragons:
         if d.DRAGON.dead:
             REVIVE(d)
