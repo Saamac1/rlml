@@ -13,6 +13,7 @@ component WINGS
 - goal pos
 - has_goal bool default false
 - beat number default 0
+- prey entity default none
 
 constants
 - BAT_REST 90
@@ -27,6 +28,11 @@ constants
 > Harhaileva lepakko liikkuu vain joka `BAT_ROAM_EVERY`. toiminnolla ja
 > leijuu muuten paikallaan, joten se ei kierrä huoneita pelaajaa
 > nopeammin. Esineen perään se lentää täyttä vauhtia.
+>
+> Vaihtoehdoissa 2 ja 3 lepakko ryöstää heti alkuun miekan kuten
+> alkuperäisessä: sen ensimmäinen saalis on miekka (`WINGS.prey`). Jos
+> miekka on toisessa huoneessa, lepakko syöksyy sen viereen
+> (`BAT.SWOOP`) ja hakee sen.
 
 ```roguescript
 query BAT_WANTS(bat: entity, e: entity) -> bool:
@@ -35,6 +41,11 @@ query BAT_WANTS(bat: entity, e: entity) -> bool:
     return CAN_TAKE(bat, e)
 
 ai BAT.AI:
+    first = self.WINGS.prey
+    if first != none and first.at != none and first has no CARRIED:
+        if first.map != self.map:
+            return BAT.SWOOP(first)
+        return BAT.SEEK(first)
     if self.WINGS.rest <= 0:
         prey = nearest(entities() where BAT_WANTS(self, it), self)
         if prey != none:
@@ -46,6 +57,13 @@ command BAT.SEEK(prey: entity) cost 120:
         return BAT.ROAM()
     actor.WINGS.has_goal = false
     return STD.APPROACH(prey)
+
+command BAT.SWOOP(prey: entity) cost 120:
+    spots = adjacent(prey) where not blocks(it, move)
+    if spots.count == 0:
+        actor.WINGS.prey = none
+        return false
+    travel(actor, to: spots.choose())
 
 query BAT.EDGE(i: number) -> area:
     if i == 0 and map.N != 0:
@@ -81,6 +99,7 @@ command BAT.ROAM() cost 120:
     return STD.APPROACH(actor.WINGS.goal)
 
 after TOOK(who, item) as BAT_FED when who has WINGS:
+    who.WINGS.prey = none
     who.WINGS.rest = BAT_REST
     who.WINGS.has_goal = false
 

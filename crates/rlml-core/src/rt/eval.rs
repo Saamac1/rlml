@@ -1335,10 +1335,14 @@ impl World<'_> {
                 }
                 parts.reverse();
                 let last = parts.pop().unwrap();
-                // `game.COMP.field`
+                // `game.COMP.field`; a longer path (`game.COMP.e.C.field`)
+                // writes the entity it leads to, below
                 if let ExprKind::Word(w) = &root.kind
                     && w == "game"
                     && !env.locals.contains_key(w)
+                    && self
+                        .component_at(&parts, env)
+                        .is_none_or(|(_, n)| n == parts.len())
                 {
                     self.gen_may_write(None, "`game`")
                         .map_err(|m| self.rt_err(env, target.pos, m))?;
@@ -1363,6 +1367,9 @@ impl World<'_> {
                 if let ExprKind::Word(w) = &root.kind
                     && w == "profile"
                     && !env.locals.contains_key(w)
+                    && self
+                        .component_at(&parts, env)
+                        .is_none_or(|(_, n)| n == parts.len())
                 {
                     self.gen_may_write(None, "`profile`")
                         .map_err(|m| self.rt_err(env, target.pos, m))?;
@@ -1404,10 +1411,31 @@ impl World<'_> {
                     }
                     return Ok(());
                 }
-                // the instance and component that hold the field
+                // the instance and component that hold the field; a path
+                // through `game` or `profile` starts from the value its
+                // component's field holds (`game.SETUP.bat`)
+                let (start, from) = match &root.kind {
+                    ExprKind::Word(w)
+                        if (w == "game" || w == "profile") && !env.locals.contains_key(w) =>
+                    {
+                        match self.component_at(&parts, env) {
+                            Some((_, n)) if n < parts.len() => {
+                                let mut node = target;
+                                for _ in 0..parts.len() - n {
+                                    if let ExprKind::Field(base, _) = &node.kind {
+                                        node = base;
+                                    }
+                                }
+                                (node, n + 1)
+                            }
+                            _ => (root, 0),
+                        }
+                    }
+                    _ => (root, 0),
+                };
                 let base_val = {
-                    let mut b = self.eval(root, env)?;
-                    let mut i = 0;
+                    let mut b = self.eval(start, env)?;
+                    let mut i = from;
                     let mut comp = None;
                     while i < parts.len() {
                         match &b {

@@ -2120,12 +2120,12 @@ fn adventure_eaten_keys() -> String {
 }
 
 /// Step 3, a dragon slain: the sword taken eastward in the castle and
-/// carried into the corridor; the dragon comes round it and opens its
-/// mouth, and a step south-west and back north-east turns the sword ahead
-/// into it. `r` starts again and wakes it.
+/// carried into the corridor; the dragon comes toward the player, and the
+/// sword carried ahead touches it diagonally. `r` starts again and wakes
+/// it.
 fn adventure_slay_keys() -> String {
     format!(
-        "y h h h b l l n l j n n n n {}l n {}l . . b u . . . r",
+        "y h h h b l l n l j n n n n {}l n {}l r",
         "l ".repeat(16),
         "l ".repeat(8)
     )
@@ -2205,25 +2205,20 @@ fn adventure_the_sword_slays_a_dragon_and_reset_wakes_it() {
     let keys: Vec<&str> = keys.split_whitespace().collect();
     let at = |room: &str, x: i32, y: i32| (room.to_string(), x, y);
     let n = keys.len();
-    for k in &keys[..n - 6] {
+    for k in &keys[..n - 2] {
         s.press(k).unwrap();
     }
-    // the sword east of the player, the dragon north-east with its mouth open
-    assert_eq!(room_of(&s.r.w), at("ROOM.CORRIDOR.EAST", 10, 5));
+    // the dragon comes, and the sword is one step from touching it
+    assert_eq!(room_of(&s.r.w), at("ROOM.CORRIDOR.EAST", 9, 5));
+    assert_eq!(
+        thing_at(&s.r.w, "DRAGON.YELLOW"),
+        at("ROOM.CORRIDOR.EAST", 12, 4)
+    );
+    assert_eq!(dragon_field(&s.r.w, "dead"), Value::Bool(false));
+    // a step east carries the sword diagonally beside it: the touch slays
+    s.press(keys[n - 2]).unwrap();
     assert_eq!(thing_at(&s.r.w, "SWORD"), at("ROOM.CORRIDOR.EAST", 11, 5));
-    assert_eq!(dragon_field(&s.r.w, "biting"), Value::Bool(true));
-    // a step away turns the sword south-west, and one back north-east
-    // turns it into the dragon
-    s.press("b").unwrap();
-    assert_eq!(thing_at(&s.r.w, "SWORD"), at("ROOM.CORRIDOR.EAST", 8, 7));
-    s.press("u").unwrap();
-    assert_eq!(thing_at(&s.r.w, "SWORD"), at("ROOM.CORRIDOR.EAST", 11, 4));
     assert_eq!(dragon_field(&s.r.w, "dead"), Value::Bool(true));
-    // the snap after death does nothing
-    for k in &keys[n - 4..n - 1] {
-        s.press(k).unwrap();
-    }
-    assert_eq!(room_of(&s.r.w), at("ROOM.CORRIDOR.EAST", 10, 5));
     s.press("r").unwrap();
     assert_eq!(room_of(&s.r.w), at("ROOM.GOLD_CASTLE", 19, 9));
     assert_eq!(dragon_field(&s.r.w, "dead"), Value::Bool(false));
@@ -2340,7 +2335,7 @@ fn adventure_the_bat_carries_a_dead_dragon() {
     let mut s = Session::start(&m, 7).unwrap();
     let keys = adventure_slay_keys();
     let keys: Vec<&str> = keys.split_whitespace().collect();
-    for k in &keys[..keys.len() - 4] {
+    for k in &keys[..keys.len() - 1] {
         s.press(k).unwrap();
     }
     assert_eq!(dragon_field(&s.r.w, "dead"), Value::Bool(true));
@@ -3361,4 +3356,61 @@ mod adventure_bot {
             assert!(self.won(), "the chalice home wins");
         }
     }
+}
+
+/// The yellow dragon fears the gold key, as the original's: with the key
+/// in its corridor it keeps away from it.
+#[test]
+fn adventure_the_yellow_dragon_fears_the_gold_key() {
+    use rlml_core::rt::play::Session;
+    let mut f = adventure_step3();
+    let map = f.game.get_mut("maps/gold.rlml").unwrap();
+    *map = map
+        .replace("- k FLOOR with KEY.GOLD\n", "- k FLOOR\n")
+        .replace(
+            "W...................D...............B..E",
+            "W...................D...K...........B..E",
+        )
+        .replace(
+            "- D FLOOR with DRAGON.YELLOW\n",
+            "- D FLOOR with DRAGON.YELLOW\n- K FLOOR with KEY.GOLD\n",
+        );
+    let m = model(&f);
+    let mut s = Session::start(&m, 7).unwrap();
+    let gap = |w: &World| {
+        let (_, kx, ky) = thing_at(w, "KEY.GOLD");
+        let (_, dx, dy) = thing_at(w, "DRAGON.YELLOW");
+        (kx - dx).abs().max((ky - dy).abs())
+    };
+    assert_eq!(gap(&s.r.w), 4);
+    for _ in 0..10 {
+        s.press(".").unwrap();
+    }
+    assert!(gap(&s.r.w) >= 8, "it fled: {}", gap(&s.r.w));
+}
+
+/// Options 2 and 3: the bat robs the sword at once, as in the original;
+/// in option 2 it swoops from the corridor into the castle.
+#[test]
+fn adventure_the_bat_robs_the_sword_at_the_start() {
+    use rlml_core::rt::play::Session;
+    let m = model(&adventure());
+    let mut s = Session::start_choice(&m, 7, Some("GAME_2")).unwrap();
+    let by_bat = |w: &World| {
+        let bat = thing(w, "BAT");
+        let sword = thing(w, "SWORD");
+        w.s.get(sword)
+            .components
+            .iter()
+            .find(|c| c.name == "CARRIED")
+            .and_then(|c| c.get("by"))
+            .is_some_and(|v| *v == Value::Entity(bat))
+    };
+    let mut n = 0;
+    while !by_bat(&s.r.w) && n < 30 {
+        s.press(".").unwrap();
+        n += 1;
+    }
+    assert!(by_bat(&s.r.w), "the bat has the sword");
+    assert!(n < 15, "at once: {n} rounds");
 }

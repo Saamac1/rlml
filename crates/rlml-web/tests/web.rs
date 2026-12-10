@@ -507,7 +507,9 @@ fn adventure_by_the_dragon(size: (usize, usize), pixels: (usize, usize)) -> Game
                     "- @ FLOOR as START\n- Q FLOOR with DRAGON.YELLOW\n",
                     1,
                 )
-                .replace("- D FLOOR with DRAGON.YELLOW\n", "- D FLOOR\n");
+                .replace("- D FLOOR with DRAGON.YELLOW\n", "- D FLOOR\n")
+                // the yellow dragon fears the gold key: it waits elsewhere
+                .replace("- k FLOOR with KEY.GOLD\n", "- k FLOOR\n");
         }
     }
     let f = rlml_web::bundle::files(gf, e);

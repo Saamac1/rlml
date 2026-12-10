@@ -14,7 +14,8 @@ component SETUP
 >   sinisessä linnassa. Lepakkoa ei ole, kuten alkuperäisen ensimmäisessä
 >   pelissä.
 > - **2:** koko maailma: lisäksi läntinen käytävä, katakombit ja musta
->   linna, jonka taskusta malja haetaan sillalla.
+>   linna, jonka taskusta malja haetaan sillalla. Lepakko ryöstää heti
+>   alkuun miekan (`logic/bat.rlml`).
 > - **3:** koko maailma, ja esineet ovat satunnaisissa paikoissa
 >   (`ITEM_SPOT`). Paikat ovat huoneissa, joihin pääsee ilman avainta ja
 >   siltaa, joten peli on aina voitettavissa. Kukin esine saa eri
@@ -49,6 +50,8 @@ fn SETUP_GAME(n: number):
             destroy(game.SETUP.bat)
         travel(THING(KEY.BLUE), ROOM.MAZE.A, at: SPOT1)
         travel(THING(CHALICE), ROOM.BLUE_INSIDE, at: SPOT1)
+    if n >= 2 and game.SETUP.bat != none:
+        game.SETUP.bat.WINGS.prey = THING(SWORD)
     if n == 3:
         rooms = OPEN_ROOMS().pick(game.SETUP.things.count)
         k = 0

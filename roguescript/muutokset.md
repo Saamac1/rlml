@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 10.12.2026 (toteutuksen korjaus):** sijoitus `game`- tai `profile`-komponentin entiteettikentän kautta (`game.SETUP.bat.WINGS.prey = x`) kirjoittaa entiteetin kenttään. Toteutus kirjoitti sen virheellisesti `game`-komponentin uudeksi kentäksi. Löydös Adventure-testistä ([RLML-adventure](../RLML-adventure.md)).
+
 **Muutokset 10.12.2026 (`open` ja valikon komento):** kun kohtauksen avaama valikko suljetaan komentokohdalla, komento ajetaan ennen kuin kohtaus jatkaa (luku [9.7](09-kohtaukset-ja-aikajanat.md#97-dialogit)). Sovellus teki näin jo; tekstiajo jatkoi kohtausta ensin. Löydös Adventure-testistä ([RLML-adventure](../RLML-adventure.md)).
 
 **Muutokset 10.12.2026 (`palette`):** värikierto esitysajan taustakohtauksessa ja `palette` ohitussääntöjen esityskutsuissa (luvut [9.8](09-kohtaukset-ja-aikajanat.md#98-luonnos-ohitus-ja-alusta-aloitus) ja [9.9](09-kohtaukset-ja-aikajanat.md#99-taustakohtaukset)).

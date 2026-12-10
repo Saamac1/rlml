@@ -4,8 +4,8 @@
 > pakenee reunan yli, jahtaava lohikäärme muistaa lähtöruudun ja seuraa
 > sinne, ja vakiokirjaston reunasiirto vie sen perään. Viereen päässyt
 > lohikäärme avaa suunsa, ja jos pelaaja on kahden kierroksen päästä yhä
-> vieressä, se nielee hänet. Miekka tappaa lohikäärmeen, kun ne kohtaavat
-> samassa ruudussa kumpaan suuntaan tahansa. `RESET` palauttaa pelaajan
+> vieressä, se nielee hänet. Miekka tappaa lohikäärmeen, kun ne
+> koskettavat toisiaan. `RESET` palauttaa pelaajan
 > linnaan ja herättää kuolleet lohikäärmeet.
 
 > Lohikäärmeiden yhteinen entiteetti on `DRAGON` (`game.rlml`), ja
@@ -22,6 +22,9 @@ component BEAST
 - biting bool default false
 - dead bool default false
 - home pos
+
+component FEAR
+- of name
 
 component BELLY
 - items collection
@@ -42,7 +45,9 @@ messages
 ## Tekoäly
 
 > Tekoäly vain valitsee komennon, ja komennot muuttavat lohikäärmeen
-> tilaa (RS 7.2).
+> tilaa (RS 7.2). Lohikäärme, jolla on `FEAR`, pakenee pelkäämäänsä
+> esinettä, kun se on samassa huoneessa, ja unohtaa jahdin. Keltainen
+> pelkää kultaista avainta kuten alkuperäisessä.
 
 ```roguescript
 after created(e) as DRAGON_BORN when e has BEAST:
@@ -52,6 +57,10 @@ after created(e) as DRAGON_BORN when e has BEAST:
 ai DRAGON.AI:
     if self.BEAST.biting:
         return STD.WAIT()
+    if self has FEAR:
+        dread = (entities() where it.kind == self.FEAR.of and it.at != none).first
+        if dread != none:
+            return DRAGON.SHY(dread)
     hero = player
     if hero != none and hero.at != none and hero.map == self.map:
         if distance(self, hero) <= 1:
@@ -65,6 +74,11 @@ command DRAGON.HUNT(hero: entity) cost 120:
     actor.BEAST.chasing = true
     actor.BEAST.has_trail = false
     return STD.APPROACH(hero)
+
+command DRAGON.SHY(dread: entity) cost 120:
+    actor.BEAST.chasing = false
+    actor.BEAST.has_trail = false
+    return STD.FLEE(dread)
 
 command DRAGON.TRACK() cost 120:
     if actor.at == actor.BEAST.trail:
@@ -124,6 +138,9 @@ scene EATEN():
 
 ## Miekka
 
+> Miekka tappaa lohikäärmeen, jota se koskettaa: samassa ruudussa tai
+> viereisessä, myös vinottain (`near(p, 1)`). Kosketus tarkistetaan, kun
+> jompikumpi liikkuu.
 > Kuollut lohikäärme ei estä liikettä, joten lepakko voi kantaa sitä.
 > Herätys palauttaa eston ja irrottaa sen lepakolta.
 
@@ -141,11 +158,11 @@ fn SLAY(d: entity):
     log(MESSAGE.DRAGON.SLAIN, DRAGON: d)
 
 after enter(who, p, prev) as SWORD_STRIKES when who has BLADE:
-    for d in entities(in: p) where it has BEAST:
+    for d in entities(in: near(p, 1)) where it has BEAST:
         SLAY(d)
 
 after enter(who, p, prev) as DRAGON_MEETS_SWORD when who has BEAST:
-    if (entities(in: p) where it has BLADE).count > 0:
+    if (entities(in: near(p, 1)) where it has BLADE).count > 0:
         SLAY(who)
 ```
 
