@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 10.12.2026 (Adventuren raportti):** avoimiin kysymyksiin kohtauksen odottama valikko ja `back` sekä nimi `tile` alueelle, ja esitysaikaiseen ulkoasuun huomio `palette`-funktion rajasta (luku [11](11-avoimet-kysymykset.md)). Löydökset Adventure-testin raportista ([RLML-adventure](../RLML-adventure.md)).
+
 **Muutokset 10.12.2026 (valikkonappi ilman vuoroa):** valikon avaava nappi toimii aina kuten `ALWAYS`-kontekstin näppäin, myös ilman pelaajan vuoroa (luku [7.7](07-esitys.md#77-paneelit)). Ennen puhelimen taukovalikkonappi ei toiminut nieltynä. Löydös Adventure-testistä ([RLML-adventure](../RLML-adventure.md)).
 
 **Muutokset 10.12.2026 (`palette`):** esitysfunktio `palette(c, to:)` vaihtaa tyylin nimetyn värin, ja kestollisella aikajanan rivillä väri liukuu (luku [9.3](09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot)). Vaihto ei tallennu. Löydös Adventure-testistä: voiton värikierto ilman tilejen vaihtoa ([RLML-adventure](../RLML-adventure.md)).

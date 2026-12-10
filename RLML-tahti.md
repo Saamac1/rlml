@@ -219,7 +219,14 @@ Alla on alkuperäinen tehtävälista.
 
 ### 5. Toteutustesti
 
-Adventuren vaihe 6 tehty 8.12.2026: peli kulkee tahdissa jatkuvalla liikkeellä, ja sovellustesti ajaa sen simuloidulla kellolla. Tuntuma käsin on kokeilematta. Löydökset ovat RLML-adventuren vaiheessa 6.
+Adventuren vaihe 6 tehty 8.12.2026: peli kulkee tahdissa jatkuvalla liikkeellä, ja sovellustesti ajaa sen simuloidulla kellolla. Löydökset ovat RLML-adventuren vaiheessa 6, ja raportti on vaiheessa 7.
+
+**Tuntuma käsin** 8.–10.12.2026. Käyttäjä pelasi päätteessä, työpöydän selaimessa ja puhelimessa:
+- **Näpytys ja lukitus.** Päätteessä ilman vapautuksia näpytys tuntui paremmalta kuin lukitus. Nyt `latch` on siellä näpytys, ja lukitus tulee vain asetuksesta `latch on`.
+- **Pito.** Pito toimi webissä, kosketusnapeilla ja kitty-protokollaa tukevassa päätteessä. WezTerm tarvitsee siihen asetuksen `enable_kitty_keyboard`.
+- **Nopeus.** Ensin 100 ms tuntui liian nopealta, ja vaikeudet olivat 300, 200 ja 100 ms. Kolmannen kokeilun jälkeen alkuperäisen 100 ms on normaali, 70 ms vaikea ja helppo vuoropohjainen (`pace(none)`).
+- **Puskuri.** Yhden komennon puskuri riitti.
+- **Korjaukset.** Kosketusnapin komento menee puskuriin, ja nopea napautus ajetaan kerran.
 
 Adventure ([RLML-adventure](RLML-adventure.md)). Löydökset raportoidaan kuten aiemmissa testeissä, ja päätökset viedään speksiin.
 
@@ -229,11 +236,11 @@ Ratkaistu 7.12.2026 ehdotusten mukaan:
 
 1. **Tahdin vaihto ajossa:** `pace(aika | none)` toiminnon lopussa.
 2. **Pelaajan tahti:** asetus `pace KERROIN`, joka hidastaa mutta ei lopeta tahtia. Pistelistan merkintä on pelin päätös: profiili näkee asetuksen.
-3. **Puskurin syvyys:** yksi komento. Adventure-testi näyttää, tarvitaanko lyhyt jono kulmien ja ovien kohdalla.
+3. **Puskurin syvyys:** yksi komento. Adventure-testi 10.12.2026: jonoa ei tarvittu, eikä kulmissa ja ovissa tullut esiin puutetta.
 4. **`party each`:** yksi puskuri istuinta kohti.
 5. **Verkkopeli:** viive kuuluu verkkokerrokselle, ja ytimelle riittää, että `input` hyväksyy komennon hetkellä merkittynä.
 6. **Talutushihna tahdissa:** oletus `off`.
 7. **Pito ja lukitus:** pelaajan asetus `latch on` pakottaa lukituksen. Adventure-kokeilun jälkeen 8.12.2026: ilman vapautuksia `latch` on näpytys (kerran painallusta kohti), ja lukitus tulee vain asetuksesta.
-8. **Kiire ja tahti yhtä aikaa:** yksi kellomalli, jossa tahti on alaraja ja kiire ja `idle` ylärajoja (luku [Päätökset](#päätökset)). Yhdistelmä on joustava tahti.
+8. **Kiire ja tahti yhtä aikaa:** yksi kellomalli, jossa tahti on alaraja ja kiire ja `idle` ylärajoja (luku [Päätökset](#päätökset)). Yhdistelmä on joustava tahti. Adventure käytti pelkkää tahtia, ja vaikeus vaihtaa sen, joten joustavaa tahtia ei kokeiltu käsin.
 
 Avoimia kysymyksiä ei ole.

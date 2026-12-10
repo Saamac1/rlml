@@ -264,5 +264,113 @@ Alla on alkuperäinen tehtävälista.
 
 ### 7. Raportti
 
+Kirjoitettu 10.12.2026. Testi tehtiin 7.–10.12.2026. Käyttäjä pelasi päätteessä, työpöydän selaimessa ja puhelimessa, ja peli on julkaistu osoitteessa <https://saamac1.github.io/rlml/adventure/>.
+
+**Tulos.**
+- Adventuren kaltainen peli syntyi nykyisestä speksistä ilman uusia käsitteitä. Siinä on 13 huonetta, kolme pelivaihtoehtoa ja kolme vaikeutta, kolme lohikäärmettä, lepakko, magneetti, silta ja voittokohtaus.
+- Moottori, vakiokirjasto ja speksi saivat kymmeniä pieniä korjauksia. Ne ovat vaiheiden löydöksissä, ja kaikki on tehty.
+- Käyttäjän kokeilun jälkeen moottoriin tuli neljä uutta osaa:
+  - `sight room true`
+  - valikon `cursor`
+  - `palette`
+  - alkuvalikon polku `game.choices`.
+- Suuria puutteita löytyi yksi: kuvaamaton `shape`.
+
+**Mitä testi mittasi** (luku [Mitä testi mittaa](#mitä-testi-mittaa)):
+1. **Tahti.**
+   - Päätteessä näpytys tuntui paremmalta kuin lukitus, joten ilman vapautuksia `latch` on nyt näpytys. Lukitus tulee vain asetuksesta.
+   - Pito toimi webissä, kosketusnapeilla ja kitty-protokollaa tukevassa päätteessä. WezTerm tarvitsee siihen asetuksen.
+   - Alkuperäisen nopeus 100 ms on normaali. Helppo on vuoropohjainen (`pace(none)`) ja vaikea 70 ms.
+   - Yhden komennon puskuri riitti: kulmissa tai ovissa ei tullut esiin jonon tarvetta.
+   - Joustavaa tahtia (`pace` ja `hurry` yhdessä) ei kokeiltu käsin. Kiire poistui vaiheessa 6, ja vaikeus vaihtaa tahdin.
+2. **Kaikki huoneet aktiivisina.** 13 huonetta vie 1,3 ms kierrokselta, joten lähialuetta ei tarvitse rajata noin 30 huoneella.
+3. **Siirtymä tekoälylle.**
+   - `travel` reunoilla toimii lohikäärmeelle ja lepakolle samoin kuin pelaajalle.
+   - Jahti huoneesta toiseen toimii, kun lohikäärme muistaa pelaajan lähtöruudun.
+   - Korjaukset: estävä saapuja tulee lähimpään vapaaseen ruutuun, ja `arrive`-käsittelijän siirto tehdään samassa toiminnossa.
+4. **Kädessä oleva esine.**
+   - `move` jokaisen askeleen jälkeen riittää, eikä liitosta tarvita.
+   - Huoneesta toiseen esine kulkee kutsulla `travel(e, to: p)`.
+5. **Usean ruudun esine.** Silta tehtiin yhden ruudun osista kuudella käsittelijällä. `shape` on suositus H1.
+6. **Nielty pelaaja.**
+   - Kamera ja näkökenttä seuraavat ylintä kantajaa sellaisenaan.
+   - Vuoroton pelaaja tarvitsi `anytime`-komennon.
+   - Tappiovalikon piti kestää `back` (H2).
+7. **Reitinhaku.**
+   - `path` huoneen sisällä riittää.
+   - Karttojen välinen reitti on pelin asia, kuten tarkoitus on. Testin oma pelaaja hakee sen itse kartan muuttujista.
+8. **Aikajanat reaaliajassa.**
+   - Portti ja purema toimivat taustakohtauksina kierroksen kellolla.
+   - Esitysajan kohtaus valikon alla tarvitsi web-työläiseltä kohtauksen tahdin.
+   - Värin vaihto tuli `palette`-funktiona.
+
+**Pienet korjaukset (P).** Tehty testin aikana. Tarkemmin vaiheiden löydöksissä.
+- **Kieli ja funktiot:**
+  - `dir_to`
+  - paljas nimiö arvona
+  - `travel(e, to: p)`
+  - toistuva `as`
+  - `list entity` -kenttä
+  - listojen `+`
+  - `add`- ja `remove`-kutsun komponenttinimi
+  - `anytime`
+  - pitkän `game`-polun kirjoitus entiteetin kenttään
+- **Ajo:**
+  - `e.at` kokoelmassa on `none`
+  - herätys kokoelmasta kartalle
+  - estävä saapuja
+  - `arrive`-siirto samassa toiminnossa
+  - `begin` ennen ensimmäistä vuoroa
+  - alkuvalikon `game.choice` ja `game.choices`
+  - valikkokomennon ja kohtauksen järjestys
+- **Vakiokirjasto:**
+  - `EDGE_STEP`, `EDGE_CROSSES`, `EDGE_TO` ja `EDGE_LEAVE`
+  - `PASSABLE`
+  - `BUMP_WALL`
+- **Syöte:**
+  - näpytys ilman vapautuksia
+  - vapautus ennen ensimmäistä ajoa
+  - kosketusnapit puskuriin
+  - valikkonappi ilman vuoroa
+- **Esitys:**
+  - `sight room true`
+  - valikon `cursor`
+  - `palette`
+  - web-työläisen tahti kohtauksen aikana
+- **Speksi ja työkalut:**
+  - D 7.5 pimeän tilen ohje
+  - `rlml inspect` pisteellisellä karttanimellä
+  - RS 6.4:n reunaesimerkki
+
+**Suositukset (H).** Avoinna. Speksin kohdat on kirjattu avoimiin kysymyksiin.
+- **H1. `shape`-komponentin kuvaus** (M 11).
+  - Silta tarvitsi kuusi käsittelijää osien seuraamiseen, kulkuun huoneesta toiseen ja nostoon.
+  - Kuvaus tarvitsee oman suunnitelmansa.
+- **H2. Kohtauksen valikko, joka ei sulkeudu `back`-toiminnolla** (M 11).
+  - Puhelimella napautus valikon viereen sulki tappiovalikon, ja pelaaja jäi vatsaan.
+  - Kiertotie on silmukka, joka avaa valikon uudelleen.
+- **H3. Esitysaikainen merkki** (M 11, esitysaikainen ulkoasu). `palette` vaihtaa värin mutta ei merkkiä.
+- **H4. `tile` alueelle** (M 11). Yhden ruudun arvonta ja koko alueen `carve` sekoittuivat.
+- **H5. Huoneen reunat luettelona** (STD 14). Lepakko käy reunat läpi neljällä kiinteällä haaralla.
+- **H6. Golden-apurin nopeus.**
+  - Apuri tallentaa ja lataa jokaisella odotuksella, joten pitkä odotusten läpipeluu on hidas: 130 odotusta vei 105 s debug-käännöksellä.
+  - Tallennuksen tarkistus harvemmin, esimerkiksi joka kymmenennellä odotuksella, nopeuttaisi apuria. Asia koskee testejä, ei speksiä.
+- **H7. Katoava tappiovalikko työpöydän selaimessa.**
+  - Ei toistunut työläisen simulaatiossa, ja todennäköinen syy, lohikäärme aloitusruudussa, on korjattu.
+  - Seurataan: jos vika palaa, kirjataan selain ja tapahtumajärjestys.
+
+**Pelin avoimet kohdat.** Nämä eivät ole moottorin löydöksiä.
+- Alkuperäisen vaikeuskytkimiä (`adjust`, lohikäärmeen miekan pelko `FEAR_SWORD`) ei tehty, koska vaikeus on nyt tahti.
+- Valinnainen salahuone jäi tekemättä.
+- Lukituksen pysähdystä seinään ei tarvittu, koska lukitus tulee vain pelaajan asetuksesta.
+
+**Speksiin viety 10.12.2026:**
+- H2 ja H4 moottorin avoimiin kysymyksiin.
+- H3 esitysaikaisen ulkoasun kohtaan.
+- H5 vakiokirjaston avoimiin kysymyksiin.
+- RLML-tahdin ratkaistut kysymykset 3 ja 8 saivat Adventuren tuloksen, ja tahdin vaihe 5 kirjaa käsin kokeillun tuntuman.
+
+Alla on alkuperäinen tehtävälista.
+
 - Löydökset kuten aiemmissa toteutustesteissä: jokaisesta suositus (H) tai pieni korjaus (P).
 - Vahvistetut päätökset viedään speksiin ja RLML-tahdin avoimiin kysymyksiin.

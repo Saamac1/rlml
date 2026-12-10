@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 10.12.2026 (Adventuren raportti):** avoimiin kysymyksiin huoneen reunojen luettelo (luku [14](14-avoimet-kysymykset.md)).
+
 **Muutokset 8.12.2026 (Adventuren vaiheen 6 palaute):** `STEP` siirtää naapuriin myös, kun askel reunaruudusta ulospäin ei pääse perille (`EDGE_LEAVE`), joten saapunut pääsee takaisin samasta kohdasta. Tapahtuma `BUMP_WALL(who, to)` kertoo askeleesta, jonka maasto estää (luku [4](04-tapahtumat.md)). Huoneen reunat siirtyivät moduuliin `lib/std/move.rlml`, koska `STEP` käyttää niitä (luvut [1](01-rajaus-periaatteet-ja-lataus.md) ja [5](05-komennot.md)).
 
 **Muutokset 8.12.2026 (Adventuren vaiheen 5 löydökset):** korvattava kysely `EDGE_TO` antaa huoneen reunan naapurin, ja `EDGE_STEP` kysyy sitä. `STEP` kysyy tilen eston korvattavalta kyselyltä `PASSABLE` (luvut [5](05-komennot.md) ja [1.3](01-rajaus-periaatteet-ja-lataus.md#13-lataus-ja-moduulit)). Löydös Adventure-testistä ([RLML-adventure](../RLML-adventure.md)).

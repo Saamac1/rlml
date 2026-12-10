@@ -17,6 +17,10 @@
 - **Saumat lehti kerrallaan.** `HEIGHT` valitsee merenpinnan kartan kvantiilista (`land`), joten lehti kerrallaan generoidun atlaksen lehdet saisivat eri merenpinnan, eivätkä ne jatkuisi toisiinsa (luku [10.3](10-generointi.md#103-biomit-ja-maailma)). Ratkaisuksi käy kiinteä merenpinta ja kohinan siirto `land`-nupista ilman kvantiilia. Asia tulee ajankohtaiseksi, kun atlas antaa lehdille origot (moottoridokumentti, luku [6.5.2](../moottori/06-ajo.md#652-kentät)).
 - **Siirtymävyöhyke.** Biomirajalla maasto vaihtuu kerralla, vain kohinan rosoisuus pehmentää rajaa. Harvennettu kasvillisuus kahden ruudun vyöhykkeellä (`sprinkle`) tehdään, jos raja näyttää kovalta.
 
+**Adventure 10.12.2026** ([RLML-adventure](../RLML-adventure.md), vaihe 7):
+
+- **Huoneen reunat luettelona.** Reunasiirto käyttää nimiöryhmiä `N`, `S`, `E` ja `W` (luku [5](05-komennot.md)), mutta niiden luettelemiseen ei ole kyselyä. Adventuren lepakko etsii naapuriin vievää reunaa neljällä kiinteällä haaralla. Kysely, joka antaa huoneen reunat ja niiden naapurit (`EDGE_TO`-kyselyn kautta), säästäisi haarat.
+
 **Ajon ensimmäinen versio 31.10.2026.**
 
 - **Viestien järjestys kuolemassa.** `APPLY_DAMAGE` (`on HIT`) lähettää `DIED`-tapahtuman, jonka `DEATH_MESSAGE` kirjaa heti, ja vasta sen jälkeen `HIT`-tapahtuman `after`-vaihe ajaa `HIT_MESSAGE`-käsittelijän (luku [8](08-kasittelijat.md)). Pelaajan loki näyttää siksi ensin ”Kuolet.” ja sitten ”Otat 2 vahinkoa.”. Pitäisikö `APPLY_DAMAGE` lähettää `DIED` vasta `HIT`-tapahtuman jälkeen (esimerkiksi `after HIT` -käsittelijässä prioriteetilla −20), jotta vahinko kirjataan ennen kuolemaa?
