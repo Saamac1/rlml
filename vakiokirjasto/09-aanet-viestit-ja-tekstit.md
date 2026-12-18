@@ -14,6 +14,14 @@ sounds
 
 STD:n äänillä ei ole efektiä. Peli antaa sen korvaamalla rivin: `- override STD.SOUND.STEP level 3 effect SFX.STEP`.
 
+**MIDI-oletussoittimet** (dataformaatit, luku [12.9](../dataformaatit/12-aanten-ilmoitukset.md#129-midi-soittimet-ja-rummut)). STD toimittaa General MIDI -ryhmien soittimet `STD.INSTR.GM.PIANO`, `CHROMATIC`, `ORGAN`, `GUITAR`, `BASS`, `STRINGS`, `ENSEMBLE`, `BRASS`, `REED`, `PIPE`, `LEAD`, `PAD`, `FX`, `ETHNIC`, `PERCUSSIVE` ja `SOUND_FX` sekä rummut `STD.DRUMS.GM` (tiedosto `lib/std/instruments.rlml`). Ryhmä valitaan kanavan ensimmäisestä soitinvaihdosta (ohjelmat 0–7 piano, 8–15 kromaattinen ja niin edelleen kahdeksan ohjelman ryhmissä). Soundit seuraavat chiptune-tapaa: basso on kolmio, urut ja liidit kanttia, jouset ja vaskit sahaa ja huilut siniä. Peli korvaa ryhmän tai yksittäisen soittimen `override`-rivillä:
+
+```
+override instrument STD.INSTR.GM.BASS
+- triangle env 2ms 300ms 70% 60ms
+- pulse 12% -12st env 2ms 120ms 0% 40ms gain 15%
+```
+
 **Viestit** (dataformaatit, luku [11.4](../dataformaatit/11-kayttoliittyman-data.md#114-viestit-ja-loki)). Nimiavaruudessa `STD` avaimet ovat muotoa `STD.MESSAGE.…`, ja ryhmät toimivat luokkina:
 
 ```

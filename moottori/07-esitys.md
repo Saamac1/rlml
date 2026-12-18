@@ -120,11 +120,59 @@ Alue, jonka legendirivi nimeää paneelin argumentteineen (`- s STATS(player)`),
 
 ## 7.6 Ääni
 
-- **Ilmoitukset.** Moottori rekisteröi äänet nimillä, lataa `preload`-äänet etukäteen ja muut ensimmäisellä soitolla ([D 12](../dataformaatit/12-aanten-ilmoitukset.md)).
-- **Renderöinti.** `render audioscript` tuottaa WAV-tiedoston. Kehityksessä moottori kirjoittaa sen skriptin viereen. Jakelussa se käyttää mukana tullutta tiedostoa tai renderöi puuttuvan tai vanhentuneen tiedoston käyttäjädatan välimuistiin.
-- **Mikseri.** Moottori asettaa väylien alkuvoimakkuudet. Väylä 0 on oletus.
+Ääni on esitystä kuten välikehykset ja `baud`: se ei muuta pelin tilaa, ei tallennu eikä vaikuta toistoon. Moottori soittaa äänet datan lohkoista ([D 12](../dataformaatit/12-aanten-ilmoitukset.md)) yhdellä äänipiirillä, jossa tehosteet, soittimet, näytteet ja puhe soivat samalla tavalla. Perustelut: [RLML-äänipiiri](../RLML-aanipiiri.md).
 
-Äänen DSL on erillinen kieli, jonka tulkinta kuuluu moottorille mutta jota tämä dokumentti ei kuvaa.
+**Ilmoitukset ja lataus**
+
+- Moottori rekisteröi äänet nimillä, lataa `preload`-äänet etukäteen ja muut ensimmäisellä soitolla ([D 12.1](../dataformaatit/12-aanten-ilmoitukset.md#121-ilmoitukset)). Lataus ei pysäytä peliä: ääni, joka ei ole vielä valmis, jää soimatta, ja `preload` takaa, että se on valmis.
+- **Näytteet.** WAV, OGG ja MP3 puretaan muistiin tai `stream`-äänenä virtana soiton aikana. Silmukan saumassa on 5 ms:n ristihäivytys.
+- **MIDI.** Kappale muunnetaan latauksessa tapahtumalistaksi, eikä soitin jäsennä tiedostoa soiton aikana. Soitin tukee nuotteja ja niiden voimakkuutta, ohjausviestejä 1 (vibrato), 7 (voimakkuus), 10 (panorointi), 11 (expression), 64 (pitopedaali), 91 (kaikulähetys), 120, 121 ja 123, sävelen taivutusta (oletus ±2 sävelaskelta, RPN 0 muuttaa sitä), soitinvaihtoja ja tempomuutoksia. Muut viestit ohitetaan.
+- **Uudelleenlataus** kehitystilassa ([M 5.7](05-aloitus-tallennus-ja-checkpointit.md#57-uudelleenlataus-kehitystilassa)) vaihtaa äänet seuraavasta soitosta alkaen. Soivat äänet soivat loppuun vanhoilla arvoillaan.
+
+**Piiri**
+
+- **Äänet.** Tehosteilla ja musiikilla on kummallakin `game`-kentän `voices` verran ääniä (oletus 64), joten ne eivät vie ääniä toisiltaan. Kun ääniä on liikaa, piiri vaientaa 5 ms:ssa äänen, jonka prioriteetti on matalin ja ikä suurin. Jos kaikkien prioriteetti on korkeampi kuin uuden, uusi jää soimatta.
+- **Ääni** kulkee lähteestä (modulaatio edellisellä kerroksella) säröön, suotimeen, verhokäyrään ja panorointiin. Oskillaattorit ja aallot ovat kaistarajoitettuja, ja suodin kestää nopean modulaation ilman naksahduksia.
+- **Tarkkuus.** Verhokäyrät, vaihtelut ja liu'ut päivitetään millisekunnin välein, joten datan ajat ovat tarkkoja. Näytteet ja puhe muunnetaan laitteen näytetaajuudelle.
+- **Miksaus.** Väylät summataan masteriin, jonka perässä on pehmeä limitteri. Väylän `reverb`- ja `echo`-lähetykset menevät yhteen jaettuun kaikuun ja kaiuttimeen ([D 12.2](../dataformaatit/12-aanten-ilmoitukset.md#122-väylät)), ja `duck`-säännöt vaimentavat väyliä. Pelaajan voimakkuusasetukset kertovat väylät niiden `role`-lajin mukaan.
+
+**Paikka ja kuuleminen**
+
+- **Voimakkuus.** Pelimaailman äänen efekti (M 6.8) soi kuullun tason mukaan: lähteen tasolla 100 %, ja jokainen taso sen alla kertoo voimakkuuden `game`-kentällä `falloff` (oletus 80 %). Moninpelissä käytetään kovinta kuultua tasoa. `play(…, at:)` vaimenee samalla kertoimella ruutua kohti etäisyyden mukaan.
+- **Panorointi.** Lähteen vaakaetäisyys kamerasta suhteessa kartta-alueen puolikkaaseen leveyteen on panorointi −100 %…100 %, ja `pan_width` (oletus 60 %) kaventaa sitä. Kiertävällä kartalla etäisyys on lyhin väli.
+- **Kaukaisuus.** Kun kuultu taso on alle puolet lähteen tasosta, piiri suodattaa äänen korkeat, joten kaukainen ääni kuulostaa kaukaiselta.
+- **Jatkuva ääni** soi silmukkana niin kauan kuin se kuuluu, ja sen voimakkuus ja panorointi seuraavat kuultua tasoa ja paikkaa välikehyksittäin.
+- **Muunnelma tilen mukaan** haetaan lähteen ruudun näkyvästä tilestä ([D 12.7](../dataformaatit/12-aanten-ilmoitukset.md#127-muunnelmat-tilen-mukaan)).
+
+**Tila, taustaääni ja musiikki**
+
+- Moottori valitsee kaiun, taustaäänen ja musiikin kameran kohteen ruudusta: tarkin alue, jolla määre on, ja muuten kartta ([D 12.8](../dataformaatit/12-aanten-ilmoitukset.md#128-taustaäänet-ja-tilat)).
+- **Musiikki tilasta.** `game`-kentän `music KYSELY` kysely ([D 3.3](../dataformaatit/03-tiedostot-ja-include.md#33-aloitus)) voittaa kartan ja alueen. Moottori kutsuu sitä jokaisella syötteen odotuksella ja välikehyksellä ilman parametreja. Paluuarvo on kappaleen nimi tai `none`, jolloin kartan ja alueen musiikki soi. Kysely ei muuta tilaa ja käyttää kyselyn virtaa, kuten `naming` (luku [4.1](04-satunnaisuus-ja-toistettavuus.md#41-satunnaisvirrat)). Moninpelissä kohde on ryhmä, ja ruutu on `player`-hahmon ruutu.
+- **Vaihto.** Kaiku ja taustaääni liukuvat 1,2 sekunnissa, eikä kaikuhäntä katkea. Musiikki ristihäivytetään 2 sekunnissa, ja sama kappale jatkuu katkeamatta alueelta toiselle.
+- **Ohitus.** Esitysfunktiot `room`, `ambience` ja `music` (luku [9.3](09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot)) ohittavat valinnan, kunnes logiikka palauttaa sen arvolla `none`. Ne sopivat kohtauksiin ja lyhyisiin hetkiin.
+- **Lataus ja uusi peli.** Moottori ei tallenna esitystä. Latauksen jälkeen soivat kameran kohteen ruudun mukainen kaiku, taustaääni ja musiikki sekä kuuluvat jatkuvat äänet, ja kappale alkaa alusta. Logiikan ohitus ei säily. Musiikki, joka riippuu pelin tilasta (pomotaistelu kesken), valitaan kyselyllä `music`, joten se soi oikein myös latauksen jälkeen.
+
+**Puhe**
+
+- `say(KEY, speaker: e)` puhuu repliikin, kun puhujalla on moottorin komponentti `voice` ja asetus `speech` on päällä ([D 12.10](../dataformaatit/12-aanten-ilmoitukset.md#1210-puhe-voice-ja-mood)). Puhuttu teksti on sama kuin näytetty, ja tunnemerkintä `{=MOOD}` valitsee tunteen.
+- **Synteesi.** Moottori laskee puheen kehykset pelin ulkopuolella, joten puhe ei viivästytä peliä. Repliikki, jonka kehykset eivät ole valmiina, alkaa niiden valmistuttua. `preload`-merkityt tai aiemmin puhutut repliikit otetaan välimuistista. Välimuistin avain on teksti, ääni, tunne ja syntetisaattorin versio.
+- **Kuittaus.** Dialogi odottaa kuittausta kuten ennen (luku [7.4](#74-loki-ja-dialogit)), ja kuittaus katkaisee puheen 80 ms:n häivytyksellä. Tyylin `presentation`-rivi `say_wait speech` päättää dialogin myös puheen loppuessa.
+- **Useampi puhuja.** Etualan puhe katkaisee soivan taustapuheen. Taustapuhe (pelin ajan taustakohtaus, tahtipelin samanaikaiset repliikit) odottaa jonossa, kun puhe soi, ja repliikki, joka on odottanut yli 2 s, jää puhumatta. Sen teksti näkyy silti.
+- **Istuimen ääni.** Istuimen jäsenen ääni haetaan ensin muodossa `VOICE.X.SEATn`. Jos riviä ei ole, moottori siirtää perusäänen sävelkorkeutta istuimen mukaan: istuin 2 `+3st`, istuin 3 `-3st`, istuin 4 `+6st` ja siitä eteenpäin vuorotellen ylös ja alas kolmen sävelaskeleen välein.
+- **Kieli.** Ääni, jonka `language` ei vastaa asetusta `language`, ei puhu, ja lataus varoittaa siitä.
+
+**Ajoitus**
+
+- Ääni soi välikehyksessä, jossa sen aiheuttanut mikroaskel näytetään (luku [7.2](#72-kartan-piirtäminen)), ja saman välikehyksen äänet alkavat yhtä aikaa. `frame 0` -pelissä kierroksen äänet soivat yhdessä syötteen odotuksella.
+- **Aikajanat.** Kohtauksen aikajanan ajat ([RS 9](../roguescript/09-kohtaukset-ja-aikajanat.md)) ovat äänelle näytetarkkoja.
+- **Tahti ja kiinniotto.** Tahdissa ääni soi välikehyksen aikataulun hetkellä. Kiinniotossa soivat vain viimeisen kehyksen äänet, ja saman äänen useat soitot yhdistyvät `max`- ja `gap`-sääntöjen mukaan.
+- Teletype ja lokin sivutus eivät viivästytä ääntä.
+
+**Toistettavuus ja työkalut**
+
+- Äänen satunnaisvirta on oma: siemen johdetaan pelin siemenestä ja soittojen laskurista, joten se ei kuluta pelin virtoja (luku [4](04-satunnaisuus-ja-toistettavuus.md)). Saman syötelokin toisto tuottaa samalla alustalla saman äänen.
+- `rlml run`, testit ja ajo ilman äänilaitetta käyttävät hiljaista ulostuloa: soitot käsitellään, mutta ääntä ei lasketa.
+- `rlml audio PELI ÄÄNI -o tiedosto.wav` renderöi tehosteen, kappaleen tai taustaäänen, ja `rlml audio PELI --keys LOKI -o tiedosto.wav` syötelokin koko äänen, ilman äänilaitetta.
 
 ## 7.7 Paneelit
 

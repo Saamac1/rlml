@@ -30,13 +30,14 @@ vars:
 - DANGER 2
 ```
 
-- **Otsikko:** `map NIMI [extends POHJA] [size LxK] [transient] [wrap] [nosave]` (atlaksen lehti, luku [8.12](#812-atlas-karttalehdet)), ja sen perään voi tulla vyöhykkeiden liitos (luku [1.2](01-rajaus-ja-periaatteet.md#12-rajapinnat-pelilogiikkaan)). Lyhyemmät rivit täytetään oikealta tyhjillä ruuduilla ja puuttuvat rivit alhaalta tyhjillä riveillä, joten editorin poistamat loppuvälilyönnit eivät haittaa. Liian pitkä rivi on virhe. Ilman `size`-määrettä koko lasketaan piirroksesta, ja rivien pitää olla yhtä pitkiä.
+- **Otsikko:** `map NIMI [extends POHJA] [size LxK] [transient] [wrap] [nosave] [room TILA] [ambience ÄÄNI] [music KAPPALE]` (atlaksen lehti, luku [8.12](#812-atlas-karttalehdet)), ja sen perään voi tulla vyöhykkeiden liitos (luku [1.2](01-rajaus-ja-periaatteet.md#12-rajapinnat-pelilogiikkaan)). Lyhyemmät rivit täytetään oikealta tyhjillä ruuduilla ja puuttuvat rivit alhaalta tyhjillä riveillä, joten editorin poistamat loppuvälilyönnit eivät haittaa. Liian pitkä rivi on virhe. Ilman `size`-määrettä koko lasketaan piirroksesta, ja rivien pitää olla yhtä pitkiä.
 - **Generoitu kartta** määritellään RogueScriptissä (`map NIMI [transient] generate GENERAATTORI(…)`, RogueScript luku [8.2](../roguescript/08-generointi.md#82-generoitu-kartta)). Se on samaa lajia kuin piirretty kartta, joten siihen viitataan samalla tavalla.
 - **Ei pelaajaa.** Kartat eivät sisällä pelaajaa. Pelaajan luo logiikka aloituksessa (luku [3.3](03-tiedostot-ja-include.md#33-aloitus)), ja kartalta toiselle siirrytään nimiöiden kautta (luku [8.5](#85-nimiöt-ryhmät-ja-johtimet)). Näin sama kartta toimii sekä aloituskarttana että tavallisena tasona. Yllä `@` on pelkkä aloituskohta `START`.
 - **Piirros:** yksi merkki on yksi ruutu, eikä piirroksessa ole kommentteja. Välilyönti on oletuksena `none` (tyhjä ruutu, prefabissa läpinäkyvä). Legendissä se kirjoitetaan `' '`. Jos välilyönnille annetaan toinen merkitys, tyhjä ruutu merkitään toisella merkillä (`- _ none`).
 - **Ruudun sijainti:** piirroksen merkin sarake ja rivi ovat ruudun sijainti `X,Y` (luku [2.4](02-yleinen-syntaksi.md#24-arvot)), ja vasemman yläkulman merkki on `0,0`.
 - **Markdown:** otsikot ja `>`-lainaukset ovat vapaata tekstiä (luku [2.5](02-yleinen-syntaksi.md#25-kommentit)).
 - **Näkyvä nimi.** Kartan nimi pelaajalle, esimerkiksi tilarivillä tai tulostetussa kartassa, on kielitiedostossa avaimella `<KARTTA>.NAME` (`TOWN.NAME Satama`, luku [10](10-tekstit.md)). Markdown-otsikko ei nimeä karttaa.
+- **Äänet.** `room`, `ambience` ja `music` antavat kartan kaiun, taustaäänen ja musiikin, jotka soivat pelaajan ollessa kartalla (luku [12.8](12-aanten-ilmoitukset.md#128-taustaäänet-ja-tilat)). Perivä kartta perii ne, ja oma määre voittaa pohjan.
 - **Include** toimii kuten muuallakin (luku [3](03-tiedostot-ja-include.md)), joten yhteiset legendit voi koota omaan tiedostoonsa. Yksi tiedosto voi sisältää useita karttoja ja prefabeja.
 - **Pysyvyys.** Kartta ladataan, kun sille saavutaan ensimmäisen kerran, ja se säilyy sen jälkeen: paluu löytää kartan sellaisena kuin se jäi. `transient`-kartta hylätään, kun pelaaja lähtee siltä, ja se ladataan tai generoidaan uudelleen seuraavalla saapumisella, myös kun `travel` vie nykyiseen karttaan (moottoridokumentti, luku [6.7](../moottori/06-ajo.md#67-siirtyminen-kartalta-toiselle)).
 
@@ -282,7 +283,7 @@ areas:
 - 2,24 size 12x10 as SYNKKA_SYVA
 ```
 
-- **Rivi** on `- X,Y size LxK as ALUE`: suorakulmio, jonka vasen yläkulma on ruudussa `X,Y` (luku [2.4](02-yleinen-syntaksi.md#24-arvot)) ja koko L × K ruutua. Suorakulmion on oltava kokonaan kartan sisällä, ja sen leveys ja korkeus ovat vähintään 1. Muu on latausvirhe.
+- **Rivi** on `- X,Y size LxK as ALUE [room TILA] [ambience ÄÄNI] [music KAPPALE]`. Äänimääreet annetaan alueen yhdellä rivillä, ja ne voittavat kartan omat pelaajan ollessa alueella (luku [12.8](12-aanten-ilmoitukset.md#128-taustaäänet-ja-tilat)). Rivi kuvaa suorakulmion, jonka vasen yläkulma on ruudussa `X,Y` (luku [2.4](02-yleinen-syntaksi.md#24-arvot)) ja koko L × K ruutua. Suorakulmion on oltava kokonaan kartan sisällä, ja sen leveys ja korkeus ovat vähintään 1. Muu on latausvirhe.
 - **Yhdiste.** Saman nimen rivit muodostavat yhdessä alueen. Rajaukset saavat olla päällekkäin ja vierekkäin, joten alueen voi koota mistä muodosta tahansa. Yllä `NORSUSAARI` on kahden suorakulmion yhdiste.
 - **Nimi** on kartan sisäinen nimi kuten nimiö (luku [8.5](#85-nimiöt-ryhmät-ja-johtimet)), joten jokaisella kartalla voi olla omat alueensa. Sama nimi ei saa olla kartalla sekä alueena että nimiönä, ja se ei saa olla sama kuin yleinen nimi (luku [2.1](02-yleinen-syntaksi.md#21-nimet-ja-sanasto)). Myös yhdistelmä `<KARTTA>.<ALUE>` on latausvirhe, jos se on yleinen nimi, koska näkyvän nimen avain olisi silloin kaksitulkintainen (luku [10](10-tekstit.md)).
 - **Ruutu voi kuulua moneen alueeseen.** Yllä Vaaravuoren ruudut kuuluvat sekä Vaaravuoreen että Norsusaareen.
