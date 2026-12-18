@@ -434,6 +434,7 @@ voice VOICE.HERO.SEAT3 pitch 95hz formant 94% breath 15%
 
 ## 11. Avoimet kysymykset
 
+- **sfxlab.** Malliäänestä tehosteita tekevä kehitystyökalu ja sen tarvitsema `frames:`-alilohko: [RLML-sfxlab](RLML-sfxlab.md).
 - **TerminalTracker.** Kun kieli valmistuu, `audioscript` voi tuottaa saman pankin kuin `sfx`-lohkot. Pankin sisäinen muoto kannattaa pitää julkisena rajapintana sitä varten.
 
 ---
