@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 19.12.2026 (äänipiiri):** MIDI-oletussoittimet `STD.INSTR.GM.*` ja rummut `STD.DRUMS.GM` (luku [9](09-aanet-viestit-ja-tekstit.md)). Tiedosto `lib/std/instruments.rlml` tehdään äänipiirin toteutuksen yhteydessä ([RLML-äänipiiri](../RLML-aanipiiri.md)).
+
 **Muutokset 10.12.2026 (Adventuren raportti):** avoimiin kysymyksiin huoneen reunojen luettelo (luku [14](14-avoimet-kysymykset.md)).
 
 **Muutokset 8.12.2026 (Adventuren vaiheen 6 palaute):** `STEP` siirtää naapuriin myös, kun askel reunaruudusta ulospäin ei pääse perille (`EDGE_LEAVE`), joten saapunut pääsee takaisin samasta kohdasta. Tapahtuma `BUMP_WALL(who, to)` kertoo askeleesta, jonka maasto estää (luku [4](04-tapahtumat.md)). Huoneen reunat siirtyivät moduuliin `lib/std/move.rlml`, koska `STEP` käyttää niitä (luvut [1](01-rajaus-periaatteet-ja-lataus.md) ja [5](05-komennot.md)).

@@ -69,6 +69,7 @@ Piste ryhmittelee tai tarkentaa:
 - **Sijainti:** kartan ruutu muodossa `X,Y` (`5,3`) ilman välilyöntejä. X on sarake ja Y rivi, ja origo `0,0` on vasen yläkulma, kuten nimiöryhmien numeroinnissa (luku [8.5](08-kartat-ja-prefabit.md#85-nimiöt-ryhmät-ja-johtimet)). Sijainti on aina absoluuttinen, joten sen luvut eivät ole negatiivisia. RogueScriptissä sijainti kirjoitetaan `pos(5, 3)`.
 - **Siirtymä:** sijainnin muotoinen arvo `X,Y`, joka luetaan suhteessa ankkuriin (`2,-1`). Siirtymä esiintyy vain `from`-osan kanssa (luku [8.8](08-kartat-ja-prefabit.md#88-paikkahaku-at-near-ja-from)), ja vain siinä luvut saavat olla negatiivisia. Sijainti ja siirtymä erotetaan paikasta, eivät kirjoitusasusta.
 - **Nimi:** viittaus nimettyyn määrittelyyn (`LOOT.COMMON`, `GLYPH.GOBLIN`) tai `none`.
+- **Äänten mitat:** taajuus (`440hz`), sävel (`A4`), sävelaskel (`+7st`), sentti (`20c`) ja kerroin (`1.4`) ovat käytössä vain äänten lohkoissa, ja vain niissä taajuus ja kerroin saavat desimaaliosan (luku [12.4](12-aanten-ilmoitukset.md#124-arvot-äänissä)).
 - **Lista:** listakentän arvot välilyönnein erotettuina järjestyksessä (`- BESTIARY order MONSTER.KESTREL MONSTER.EMU MONSTER.BAT`, luku [5.1](05-komponentit-ja-entiteetit.md#51-komponentit)).
 
 Pilkku erottaa sijainnin muista arvoista: koko kirjoitetaan `x`-merkillä (`20x10`) ja väli kahdella pisteellä (`2..5`).

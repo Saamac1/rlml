@@ -28,6 +28,8 @@
 - **Alueen muoto.** Alue kootaan suorakulmioista. Piirroksen merkeillä tai tilejoukolla rajattu alue (`- NORSUSAARI where LAND`) sopisi rantaviivaa seuraaville alueille.
 - **Atlas.** Haut ja aistit ulottuvat yhden lehtirajan yli (moottoridokumentti, luku [6.10](../moottori/06-ajo.md#610-atlas)), ja lehden on oltava vähintään suurimman säteen kokoinen. Generoitu atlas (generaattori lehteä kohti) ja prefabien sijoitus atlakseen ovat kuvaamatta.
 - **Legendin `with` monella entiteetillä.** `with A B` ja `with A ENCHANT 2` erottuvat vasta nimen lajista, eikä useamman entiteetin ylikirjoituksille ole sääntöä.
+- **Äänen DSL.** `audioscript` on varattu erilliselle kielelle (TerminalTracker, luku [12.1](12-aanten-ilmoitukset.md#121-ilmoitukset)). Avoinna: tuottaako se saman sisäisen muodon kuin `sfx`-lohkot, jolloin skriptatut ja RLML:n omat äänet sekoittuvat vapaasti. Lisätty 19.12.2026.
+- **Aikasarjat tehosteessa: `frames:`.** Analyysityökalu ([RLML-sfxlab](../RLML-sfxlab.md)) tuottaa kerroksille vapaita aikasarjoja (sävel, voimakkuus, rajataajuus), joita `glide`, `steps` ja `curve` eivät kuvaa (luku [12.5](12-aanten-ilmoitukset.md#125-tehosteet-sfx)). Ehdotus on tracker-taulukko: kerrosrivi saa lopuksi nimen (`- pulse 25% as C`), ja alilohko `frames: AIKA [smooth] [loop RIVI]` asettaa kerrosten arvot rivi kerrallaan (`- A 70%  C G5 30%`). Puuttuva kerros pitää arvonsa, ja `-` sammuttaa kerroksen. Taulukko asettaa perusarvon, ja kerroksen `env`, `vibrato` ja `lfo` vaikuttavat sen päällä. Sama alilohko kelpaa soittimeen, jolloin sävel on siirtymä nuotista. Avoinna: yksi rivikesto vai rivikohtainen kesto (`- 40ms A 70%`), ja nimetäänkö kerros `as`-sanalla, joka on muualla nimiön sana. Lisätty 19.12.2026.
 
 Suljettu 25.10.2026 (robotfindskitten-toteutustesti): jokerin laji ja tekstiavainten jokeri (luku [2.1](02-yleinen-syntaksi.md#21-nimet-ja-sanasto)), asettelun valinta (luku [11.1](11-kayttoliittyman-data.md#111-asettelu)), arvotun ulkoasun sarjarivi ja tyylin merkkisäännöt (luku [9.2](09-ulkoasu.md#92-tilejen-ulkoasu-tilesglyphs)), näppäin tekstissä ja monikappaleiset tekstit (luku [10](10-tekstit.md)), pelin loppuvalikko `final` ja `new_game` (luku [11.2](11-kayttoliittyman-data.md#112-valikot)), lokin pitkä viesti (luku [11.4](11-kayttoliittyman-data.md#114-viestit-ja-loki)) sekä modaalisen paneelin sidonnat (luku [11.5](11-kayttoliittyman-data.md#115-paneelit)).
 
@@ -44,4 +46,4 @@ Suljettu 25.10.2026 (Rogue-toteutustesti): pinot ilman `merge`-sääntöä. Kort
 
 ---
 
-← [12. Äänten ilmoitukset](12-aanten-ilmoitukset.md) · [Sisällys](README.md) · [14. Osiot ja otsikkorivit](14-osiot-ja-otsikkorivit.md) →
+← [12. Äänet](12-aanten-ilmoitukset.md) · [Sisällys](README.md) · [14. Osiot ja otsikkorivit](14-osiot-ja-otsikkorivit.md) →

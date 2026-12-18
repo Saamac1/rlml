@@ -152,6 +152,8 @@ tiles
 - **Ruudun korkeus** on ruudun oma korkeus, jos sellainen on annettu, ja muuten tilekorkeus. Oman korkeuden antavat kartan legendi tai `at:`-rivi (`height N`, luku [8.2](08-kartat-ja-prefabit.md#82-legend)) sekä logiikka (`set_height`). Tilan vaihto ei poista omaa korkeutta.
 - **Käyttö.** Moottori ei käytä korkeutta itse. Logiikka lukee sen kyselyillä `height(p)` ja `heights()` (moottoridokumentti, luku [9.3](../moottori/09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot)): vakiokirjaston askel maksaa noususta ([STD 5](../vakiokirjasto/05-komennot.md)), vierivä kivi seuraa jyrkintä laskua (`downhill(kivi.at, heights())`), ja tyyli voi piirtää rinteet.
 
+
+**Ääni.** `effect LAJI ÄÄNI` antaa tilelle äänilajin tai soitettavan äänen oman muunnelman: `- PLANKS effect SOUND.STEP SFX.STEP.WOOD` soittaa puuaskeleen, kun lähde seisoo lankuilla. Rivejä voi olla useita, yksi lajia kohti, ja ominaisuus haetaan tarkimmasta nimestä kohti perusnimeä. Haku koskee vain ääniä, joiden `effect` tai `play` on `by tile` (luku [12.7](12-aanten-ilmoitukset.md#127-muunnelmat-tilen-mukaan)).
 ---
 
 ← [6. Pakat ja taulut](06-pakat-ja-taulut.md) · [Sisällys](README.md) · [8. Kartat ja prefabit](08-kartat-ja-prefabit.md) →
