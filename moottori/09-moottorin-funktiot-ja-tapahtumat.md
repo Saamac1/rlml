@@ -29,7 +29,7 @@ Kaikki moottorin nimet ovat pieniä.
 | kyselyt | `min`, `max`, `distance`, `dir_to`, `nearest`, `sees`, `blocks`, `tile_of`, `tile_original`, `hears`, `heard`, `adjacent`, `ray`, `text_of`, `seats`, `seat_of`, `members`, `active`, `controlled`, `leashed`, `in_view`, `view_width`, `view_height`, `height`, `heights` |
 | generointi | `carve`, `footprint`, `stamp`, `external`, `scatter`, `scatter_tiles`, `smooth`, `rooms`, `connect`, `place`, `passable`, `reach`, `value_noise`, `gradient`, `field_of`, `blend`, `invert`, `curve`, `hump`, `normalize`, `above`, `below`, `between`, `lerp`, `sprinkle`, `river`, `components`, `quantile`, `downhill`, `bounds`, `cells`, `name_area` (luku [6.5](06-ajo.md#65-generointi)) |
 | kohtaukset | `start`, `stop`, `say`, `log` |
-| esitys | `play`, `pan`, `shake`, `fade`, `palette`, `light`, `fly`, `reveal`, `today` |
+| esitys | `play`, `music`, `stinger`, `room`, `ambience`, `bus_volume`, `pan`, `shake`, `fade`, `palette`, `light`, `fly`, `reveal`, `today` |
 | tallennus | `checkpoint`, `rollback`, `autosave`, `delete_save` |
 | datan lohkot | `patch`, `new`, `drop` ([D 4.8](../dataformaatit/04-nimiavaruudet.md#48-lohkojen-yhdistäminen-patch-new-ja-drop)) |
 
@@ -241,7 +241,7 @@ Korkeus on tavallista logiikan tietoa: moottori ei käytä sitä näössä, valo
 | --- | --- | --- | --- |
 | `start(k: scene, scope: map, bind: entity\|collection)` | `handle` taustakohtaukselle, muuten `none` | muuttaa | kaikkialla; etualan kohtaus alkaa toiminnon lopussa siirtojen jälkeen (luku [6.1.7](06-ajo.md#617-toiminto)) |
 | `stop(h: handle)`, `stop(track: name)` | `none` | muuttaa | kaikkialla; `track` vain kohtauksessa |
-| `say(key: name, …, speaker: entity)` | `none` | esitys | korutiini, etualan aikajana, pelin ajan taustakohtaus |
+| `say(key: name, …, speaker: entity)` | `none` | esitys | korutiini, etualan aikajana, pelin ajan taustakohtaus; puhujan `voice` puhuu repliikin (luku [7.6](07-esitys.md#76-ääni)) |
 | `log(key: name, …, speaker: entity)` | `none` | esitys | kaikkialla |
 | `checkpoint()`, `rollback()`, `autosave()` | `none` | muuttaa | kaikkialla; tehdään toiminnon lopussa (luvut [5.3](05-aloitus-tallennus-ja-checkpointit.md#53-checkpointit), [5.4](05-aloitus-tallennus-ja-checkpointit.md#54-automaattinen-tallennus) ja [6.1.7](06-ajo.md#617-toiminto)) |
 | `delete_save(target: checkpoint\|auto\|all)` | – | muuttaa | kaikkialla; tehdään toiminnon lopussa (luku [5.5](05-aloitus-tallennus-ja-checkpointit.md#55-tallennuksen-poisto)) |
@@ -252,7 +252,12 @@ Korkeus on tavallista logiikan tietoa: moottori ei käytä sitä näössä, valo
 
 | Kutsu | Paluu | Huomiot |
 | --- | --- | --- |
-| `play(sound: name, at: alue)` | `none` |  |
+| `play(sound: name, at: alue = none, gain: percent = 100%, pitch: number = 0, by: tile)` | `handle` | soittaa äänen; `at` antaa paikan, `pitch` sävelsiirron sävelaskelina ja `by: tile` muunnelman paikan tilestä (luku [7.6](07-esitys.md#76-ääni)). Kahva toimii vain pelikerran aikana eikä tallennu |
+| `stop(h: handle, fade: time = 0ms)` | `none` | pysäyttää `play`-, `music`- tai `stinger`-kahvan äänen; kohtauskahvalle `fade` on virhe |
+| `music(song: name, fade: time = 0ms)` | `handle` | vaihtaa musiikin kartan ja `music`-kyselyn ohi; `music(none)` palauttaa ne |
+| `stinger(song: name)` | `handle` | soittaa kappaleen kerran musiikin päälle; vaimennus tulee `duck`-säännöistä |
+| `room(r: name, fade: time = 1200ms)`, `ambience(a: name, fade: time = 1200ms)` | `none` | ohittavat kartan ja alueen kaiun tai taustaäänen; `none` palauttaa ne |
+| `bus_volume(bus: number, to: percent, fade: time = 0ms)` | `none` | väylän voimakkuus esityksessä; uusi peli ja lataus palauttavat datan arvot |
 | `pan(c: camera, to: alue)` | `none` |  |
 | `shake(c: camera, strength: number)` | `none` |  |
 | `fade(v: light, to: percent)` | `none` |  |
@@ -275,7 +280,7 @@ Samalla nimellä on useampi versio vain, kun ensimmäisen parametrin tyyppi erot
 | `sees` | entiteetti · kokoelma |
 | `spawn`, `scatter` | nimi → `entity` (`spawn`) · kortti, pakka tai taulu → `collection` |
 | `from` | kolmas argumentti luku: siirtymä · kolmas argumentti suunta: suunnassa |
-| `stop` | kahva · `track:` |
+| `stop` | kohtauksen kahva · äänen kahva (`fade:`) · `track:` |
 | `rect` | kulma ja koko · kulma, leveys ja korkeus (argumenttien määrä) |
 
 Sama nimi on myös kahdessa lajissa: `at` (funktio, nimetty parametri ja `game`-kenttä), `label` ja `light` (komponentti ja funktio) sekä `repeat` (RogueScriptin silmukka ja moottorin toiminto), `join` (moottorin toiminto ja tapahtuma), `seats` (`game`-kenttä ja funktio) ja `turn` (tapahtuma, `game`-kenttä ja kartta-alueen määre). Sulut ja paikka erottavat ne, joten ne ovat sallittuja.

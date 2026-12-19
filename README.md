@@ -24,7 +24,7 @@ RLML on roguelike-pelien kuvauskieli: pelin data kirjoitetaan tekstitiedostoina 
 - [9. Ulkoasu](dataformaatit/09-ulkoasu.md)
 - [10. Tekstit](dataformaatit/10-tekstit.md)
 - [11. Käyttöliittymän data](dataformaatit/11-kayttoliittyman-data.md)
-- [12. Äänten ilmoitukset](dataformaatit/12-aanten-ilmoitukset.md)
+- [12. Äänet](dataformaatit/12-aanten-ilmoitukset.md)
 - [13. Avoimet kysymykset](dataformaatit/13-avoimet-kysymykset.md)
 - [14. Osiot ja otsikkorivit](dataformaatit/14-osiot-ja-otsikkorivit.md)
 - [Muutokset](dataformaatit/muutokset.md)

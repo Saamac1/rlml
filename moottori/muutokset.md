@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 19.12.2026 (äänipiiri):** luku [7.6](07-esitys.md#76-ääni) kuvaa äänipiirin: näytteet ja virrat, MIDI-tuki, äänet ja varastaminen, miksaus, kuullun äänen voimakkuus, panorointi ja kaukaisuus, tilat, taustaäänet ja musiikin vaihto, `music`-kysely, puhe ja useampi puhuja, istuinten äänet, ajoitus välikehyksissä ja tahdissa, äänen oma satunnaisvirta, hiljainen ulostulo ja `rlml audio`. `play` palauttaa kahvan ja saa parametrit `gain`, `pitch` ja `by`, ja uudet esitysfunktiot ovat `music`, `stinger`, `room`, `ambience` ja `bus_volume`; `stop` saa `fade`-parametrin (luku [9.3](09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot)). Ääniefekti panoroi ja hakee muunnelman tilestä (luku [6.8](06-ajo.md#68-äänet-ja-kuuleminen)). Perustelut: [RLML-äänipiiri](../RLML-aanipiiri.md).
+
 **Muutokset 10.12.2026 (Adventuren raportti):** avoimiin kysymyksiin kohtauksen odottama valikko ja `back` sekä nimi `tile` alueelle, ja esitysaikaiseen ulkoasuun huomio `palette`-funktion rajasta (luku [11](11-avoimet-kysymykset.md)). Löydökset Adventure-testin raportista ([RLML-adventure](../RLML-adventure.md)).
 
 **Muutokset 10.12.2026 (valikkonappi ilman vuoroa):** valikon avaava nappi toimii aina kuten `ALWAYS`-kontekstin näppäin, myös ilman pelaajan vuoroa (luku [7.7](07-esitys.md#77-paneelit)). Ennen puhelimen taukovalikkonappi ei toiminut nieltynä. Löydös Adventure-testistä ([RLML-adventure](../RLML-adventure.md)).

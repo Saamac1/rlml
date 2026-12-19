@@ -351,4 +351,4 @@ legend:
 
 ---
 
-← [10. Tekstit](10-tekstit.md) · [Sisällys](README.md) · [12. Äänten ilmoitukset](12-aanten-ilmoitukset.md) →
+← [10. Tekstit](10-tekstit.md) · [Sisällys](README.md) · [12. Äänet](12-aanten-ilmoitukset.md) →

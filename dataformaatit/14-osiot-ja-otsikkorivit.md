@@ -40,8 +40,16 @@
 | `keys`, `pad` | `keys KONTEKSTI [modal \| passthrough] [keyboard N]`, `pad KONTEKSTI [deadzone P%]`; rivit `- TOIMINTO näppäimet` (keys-riveillä myös hiiren nimet `click`, `rclick`, `mclick`, `wheel.up`, `wheel.down`) | 11.3 |
 | `messages`, `log` | `- AVAIN [PARAMETRIT]`, `log ALUE [history N] [merge] [more]` | 11.4 |
 | `panel` | `panel NIMI [(parametrit)]`, piirros ja `legend:` riveillä `- M text AVAIN`, `- M value LAUSEKE` ja `- M param NIMI`, kukin valinnaisella tasauksella `left`, `right` tai `center` | 11.5 |
-| `workdir`, `audioscript`, `audio`, `preload`, `render` | äänten ilmoitukset | 12.1 |
-| `bus` | `bus N volume P%` | 12.2 |
+| `workdir`, `audio`, `midi`, `preload` | `[preload] audio "polku" as NIMI [stream] [loop [from AIKA] [to AIKA]] [bus N] [gain P%]`, `midi` samoin ja alilohko `channels:` riveillä `- KANAVA SOITIN [gain P%] [pan P%] [reverb P%]` | 12.1, 12.9 |
+| `audioscript`, `render` | varattu erilliselle äänen DSL:lle | 12.1 |
+| `bus` | `bus N [volume P%] [reverb P%] [echo P%] [role sfx \| music \| speech \| ambience]` | 12.2 |
+| `duck` | `duck VÄYLÄT under VÄYLÄ \| ÄÄNI to P% [attack AIKA] [release AIKA]` | 12.2 |
+| `sfx` | `sfx NIMI [bus N] [gain P%] [max N] [gap AIKA] [priority N] [length AIKA] [loop]`, kerrokset `- LÄHDE [arvo] [kenttä arvo …]`, alilohko `events:` riveillä `- ÄÄNI every VÄLI [gain P%] [pan P%]` | 12.5, 12.8 |
+| `curve`, `wave` | `curve NIMI length AIKA` ja `wave NIMI`, piirros | 12.6 |
+| `room` | `room NIMI [reverb P%] [size P%] [damp P%] [predelay AIKA]` | 12.8 |
+| `instrument` | kuten `sfx`, kerrosten sävel on siirtymä nuotista | 12.9 |
+| `drums` | `drums NIMI`, rivit `- NUOTTI ÄÄNI` | 12.9 |
+| `voice`, `mood` | `voice NIMI [pitch TAAJUUS] [formant P%] [rate P%] [range P%] [breath P%] [language KIELI] [bus N]`, `mood NIMI` samoin, `pitch` sävelaskelina | 12.10 |
 
 ---
 
