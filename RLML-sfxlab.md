@@ -69,14 +69,14 @@ frames: 20ms
 - A 100%  B 60%  C C6 40%
 - A 70%   B 80%  C G5 30%
 - A 45%   B 50%  C E5 15%
-- A 20%   B 25%  C -
-- A 5%    B 10%
+- 60ms A 20%  B 25%  C -
+- 120ms A 5%  B 10%
 ```
 
-- **Kerroksen nimi** annetaan kerrosrivin lopussa sanalla `as` kuten nimiö (`as A`). Nimi on lohkon sisäinen.
-- **`frames: AIKA`** aloittaa taulukon, ja aika on yhden rivin kesto. Rivi on `- NIMI arvot [NIMI arvot …]`. Arvot ovat kerroksen ensimmäisten kenttien arvoja ilman kentän nimeä: voimakkuus prosenttina, sävel tai taajuus, ja nimetyt kentät kuten `cutoff 2khz` tai `pw 12%`.
+- **Kerroksen nimi** annetaan kerrosrivin lopussa sanalla `as` (`as A`), samalla sanalla kuin nimiö ja ilmoituksen nimi. Nimi on lohkon sisäinen, ja sitä tarvitaan vain, kun lohkossa on `frames:`-taulukko (päätös 19.12.2026).
+- **`frames: AIKA`** aloittaa taulukon, ja AIKA on rivin oletuskesto. Rivi on `- [KESTO] NIMI arvot [NIMI arvot …]`: rivin alussa oleva aika on sen rivin kesto, ja ilman sitä rivi kestää oletusajan (päätös 19.12.2026). Yllä kaksi viimeistä riviä kestävät 60 ja 120 ms ja muut 20 ms. Arvot ovat kerroksen ensimmäisten kenttien arvoja ilman kentän nimeä: voimakkuus prosenttina, sävel tai taajuus, ja nimetyt kentät kuten `cutoff 2khz` tai `pw 12%`.
 - **Puuttuva kerros** rivillä pitää edellisen arvonsa, ja `-` sammuttaa kerroksen rivin ajaksi. Taulukon loppu päättää tehosteen, ellei `length` ole pidempi.
-- **Siirtymä.** Arvot vaihtuvat rivin alussa askeleena, kuten trackerissa. `frames: 20ms smooth` liu'uttaa arvot rivistä seuraavaan lineaarisesti.
+- **Siirtymä.** Arvot vaihtuvat rivin alussa askeleena, kuten trackerissa. `frames: 20ms smooth` liu'uttaa arvot rivistä seuraavaan lineaarisesti rivin keston aikana.
 - **Silmukka.** `frames: 20ms loop 3` palaa lopussa riville 3. Taustaäänet voivat tehdä näin jatkuvan kuvion.
 - **Suhde muihin kenttiin.** Taulukko asettaa kerroksen perusarvon, ja kerroksen oma `env`, `vibrato` ja `lfo` vaikuttavat sen päällä. Näin taulukko voi olla karkea ja vibrato silti sileä.
 - Taulukko kelpaa myös soittimeen (`instrument`), jolloin sävel on siirtymä nuotista (`C +12st`). Se on SID-musiikin tuttu "aaltotaulukko".
@@ -128,6 +128,5 @@ Karkeistus on yksi säädin (0–7), joka kulkee uskollisesta chiptuneen. Jokain
 
 ## Avoimet kysymykset
 
-- **`frames:`-alilohkon muoto** ([D 13](dataformaatit/13-avoimet-kysymykset.md)): riittääkö yksi aika koko taulukolle, vai tarvitaanko rivikohtainen kesto (`- 40ms A 70%`)?
 - **Mallin tekijänoikeus.** Malliääni voi olla jonkun toisen äänitys. Synteesilohko ei sisällä näytettä, mutta `sample`-ehdotus sisältää, joten työkalu kysyy sen kohdalla erikseen.
 - **Selainversio.** Kartografin tapaan sama työkalu voisi olla selaimessa, jolloin ehdokkaita voi kuunnella myös puhelimella.
