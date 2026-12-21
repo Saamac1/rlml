@@ -218,7 +218,10 @@ impl<C: Circuit> SoundOut for CircuitSound<C> {
         };
         let bank = read(m)?;
         self.circuit.swap_bank(bank.clone());
+        // the player's speech mode stays
+        let speech = self.bank.speech;
         self.bank = bank;
+        self.bank.speech = speech;
         // the old handles name the old bank's sounds, which play out
         Ok(())
     }
@@ -327,6 +330,27 @@ impl<C: Circuit> SoundOut for CircuitSound<C> {
                     let v = self.bank.voices[v].clone();
                     self.ask_line(text, v, narrate);
                     self.speak_lines();
+                }
+            }
+            Cue::Speech(mode) => {
+                self.bank.speech = match mode {
+                    crate::sound::SpeechMode::Speakers => SpeechSetting::Say,
+                    crate::sound::SpeechMode::All => SpeechSetting::All,
+                    crate::sound::SpeechMode::Off => SpeechSetting::Off,
+                };
+                // what is no longer spoken stops
+                let s = &mut self.speech;
+                let keep = |narrate: bool| match mode {
+                    crate::sound::SpeechMode::Off => false,
+                    crate::sound::SpeechMode::Speakers => !narrate,
+                    crate::sound::SpeechMode::All => true,
+                };
+                s.lines.retain(|l| keep(l.narrate));
+                if let Some((h, _, narrate)) = s.speaking
+                    && !keep(narrate)
+                {
+                    self.circuit.stop(h, speech::CUT_FADE);
+                    s.speaking = None;
                 }
             }
             Cue::Hush => {

@@ -369,7 +369,7 @@ settings
 ```
 
 - `volume` on koko äänen voimakkuus, ja `volume_sfx`, `volume_music`, `volume_speech` ja `volume_ambience` kertovat väylät, joiden `role` on sama (oletus 100 %). `volume 0%` vaientaa äänen.
-- `speech` valitsee, mitä puhutaan: `off` ei mitään (repliikit näkyvät silti), `on` kohtausten `say`-repliikit (oletus) ja `all` lisäksi lokin viestit kertojan äänellä. `narrator` on kertojan `voice` (oletus `STD.VOICE.NARRATOR`).
+- `speech` valitsee, mitä puhutaan: `off` ei mitään (repliikit näkyvät silti), `on` kohtausten `say`-repliikit (oletus) ja `all` lisäksi lokin viestit kertojan äänellä. `narrator` on kertojan `voice` (oletus `STD.VOICE.NARRATOR`). Pelaaja vaihtaa tilaa moottorin toiminnolla `speech` (näppäin tai nappi, `- speech p`, `- p button speech text PAD.SPEECH`): `on` → `all` → `off` → `on`. Valinta säilyy profiilin vieressä seuraavaan istuntoon, ja peli voi antaa tiloille omat tekstinsä avaimilla `STD.SPEECH.ON`, `STD.SPEECH.ALL` ja `STD.SPEECH.OFF`.
 - Voimakkuudet ovat 0–100 %. Kun pelaaja muuttaa niitä kesken pelin, muutos liukuu yhden ohjauslohkon (0,7 ms) ajan, joten se ei naksahda. Voimakkuus kertoo väylän myös sen kaiku- ja kaiutinlähetyksissä, mutta ei väylää väistön lähteenä: musiikin hiljentäminen ei muuta sitä, miten musiikki väistää muita.
 
 ---

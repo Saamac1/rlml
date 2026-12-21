@@ -69,6 +69,7 @@
 | `repeat` | avaa toistolaskurin seuraavalle komennolle (yllä); ei käytössä tahdin aikana |
 | `stop` | tyhjentää istuimen syötepuskurin ja poistaa lukituksen tahdin aikana (yllä) |
 | `help` | näyttää ohjeen |
+| `speech` | vaihtaa puhetilan: puhujat, puhujat ja kertoja, pois (`speech on`, `all`, `off`; dataformaatit, luku [12.11](../dataformaatit/12-aanten-ilmoitukset.md#1211-piirin-ja-pelaajan-asetukset)). Tila näkyy alarivillä tekstillä `STD.SPEECH.ON`, `STD.SPEECH.ALL` tai `STD.SPEECH.OFF` ja säilyy profiilin vieressä |
 | `confirm` | kuittaa tai valitsee |
 | `back`, `close`, `resume` | valikoiden ohjaus; eivät sulje `final`-valikkoa |
 | `skip`, `restart`, `rewind` | kohtauksen ohjaus (luku [6.4](06-ajo.md#64-kohtaukset)) |

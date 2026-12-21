@@ -69,6 +69,59 @@ pub enum Cue {
     },
     /// The player confirmed the `say` window: its line is cut.
     Hush,
+    /// The player changed what is spoken (the `speech` action).
+    Speech(SpeechMode),
+}
+
+/// What is spoken (D 12.11, `speech off|on|all`): the player turns it with
+/// the engine action `speech`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum SpeechMode {
+    /// `on`: the speakers' lines (`say`, and `log` with a speaker).
+    #[default]
+    Speakers,
+    /// `all`: also the log's other messages, in the narrator's voice.
+    All,
+    /// `off`: nothing; the lines still show.
+    Off,
+}
+
+impl SpeechMode {
+    pub fn from_word(w: &str) -> Option<SpeechMode> {
+        Some(match w {
+            "on" => SpeechMode::Speakers,
+            "all" => SpeechMode::All,
+            "off" => SpeechMode::Off,
+            _ => return None,
+        })
+    }
+
+    pub fn word(self) -> &'static str {
+        match self {
+            SpeechMode::Speakers => "on",
+            SpeechMode::All => "all",
+            SpeechMode::Off => "off",
+        }
+    }
+
+    /// The next mode the `speech` action turns to.
+    pub fn next(self) -> SpeechMode {
+        match self {
+            SpeechMode::Speakers => SpeechMode::All,
+            SpeechMode::All => SpeechMode::Off,
+            SpeechMode::Off => SpeechMode::Speakers,
+        }
+    }
+
+    /// The text key that tells the player of the mode (STD 9), and the
+    /// words without it.
+    pub fn text(self) -> (&'static str, &'static str) {
+        match self {
+            SpeechMode::Speakers => ("STD.SPEECH.ON", "speech: speakers"),
+            SpeechMode::All => ("STD.SPEECH.ALL", "speech: speakers and narrator"),
+            SpeechMode::Off => ("STD.SPEECH.OFF", "speech: off"),
+        }
+    }
 }
 
 /// Plays the cues: the front end's circuit.
@@ -156,6 +209,11 @@ impl Sound {
         self.music_by_logic = None;
         self.said = None;
         self.in_say = false;
+    }
+
+    /// The player's speech mode goes to the circuit.
+    pub fn set_speech(&mut self, mode: SpeechMode) {
+        self.send(Cue::Speech(mode));
     }
 
     /// Starts speaking from the log's `n`-th entry: a new game's first
