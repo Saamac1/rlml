@@ -447,6 +447,10 @@ voice VOICE.HERO.SEAT3 pitch 95hz formant 94% breath 15%
 
    *Vielä auki:* puhe vaihetta 7, ja logiikan jatkuvat äänet (`noise … rounds`, `continuous`-lajin kuuleminen) ytimen hearing-koodia. Profiilin asetusvalikkoa voimakkuuksille ei vielä ole.
 7. **Puhe.** Ensin PCM-polku ja sitten reaaliaikainen kanava.
+
+   *Tehty (PCM-polku, 22.12.2026):* kuiskaaja-rust on git-riippuvuus (julkinen repo Saamac1/kuiskaaja-rust, lukittu committiin). Lohko `voice` (`base`-esiasetus, `pitch`, `formant`, `rate`, `breath`, `range`, `natural`, `whisper`, `language fi`, `bus`, `gain`) kuuluu pankkiin, ja ytimessä se on nimilaji *voice*. Entiteetin komponentti `- voice NIMI` ja asetus `- narrator NIMI` tarkistetaan. STD:n `lib/std/voices.rlml` antaa äänet `VOICE.MAN` … `VOICE.NARRATOR` ja väistön `duck 2 4 under 3 to 50%`. Asetus `speech` on `off`, `on` (kohtausten `say`) tai `all` (myös lokin viestit kertojan äänellä, kuten C-pelin puhetila). Sovellus lähettää vihjeet `Cue::Say` ja `Cue::Hush`: repliikki puhutaan, kun sen ikkuna aukeaa, ja kuittaus katkaisee sen 80 ms:ssa. `CircuitSound` renderöi repliikin 44,1 kHz:llä omassa säikeessään (selaimessa workerissa suoraan; repliikki vie noin 10–70 ms), ja piiri soittaa sen puheväylällä omassa paikassaan (`Engine::speak_as`, kaksi paikkaa, joista uusi häivyttää vanhan). Kertojan viestit jonoutuvat: ne odottavat repliikin ja edellisen kertojan puheen loppuun, ja odottaneet viestit luetaan yhtenä ilmauksena kuten C-pelissä. Yli 2 s odottanut viesti jää lukematta. Ratkaisut: pelin puoli pitää neljän viimeisen repliikin näytteet, joten äänisäie ei vapauta niitä; puheen loppu lasketaan piirin kellosta ja repliikin pituudesta eikä palautteesta; peli, joka ei ole vielä aloittanut ensimmäistä vuoroaan, luetaan alusta, ja ladatun pelin vanhaa lokia ei lueta.
+
+   *Vielä auki:* `mood` ja tunnetagit (`{=MOOD.X}`), istuimen äänet (`VOICE.X.SEATn` ja oletussiirrot), `preload speech` ja `render speech`, sanojen synkronointi ja `say_wait speech`, `rlml audio`-komento puheelle sekä reaaliaikainen kanava.
 8. **Web.**
 
 ## 11. Avoimet kysymykset

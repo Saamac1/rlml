@@ -326,7 +326,8 @@ sfx SFX.MENU.OK bus BUS_UI
 
 ```
 voice VOICE.VILLE pitch 105hz formant 97% rate 100% bus BUS_SPEECH
-voice VOICE.KOKKI pitch 140hz formant 108% rate 115% breath 20%
+voice VOICE.KOKKI base mies pitch 140hz formant 108% rate 115% breath 20%
+voice VOICE.HAAMU base kuiskaus_selkea gain 80%
 
 voice VOICE.HERO pitch 110hz
 voice VOICE.HERO.SEAT2 pitch 135hz formant 106%
@@ -338,7 +339,8 @@ entity CREW.VILLE extends CREW
 - voice VOICE.VILLE
 ```
 
-- **`voice NIMI`** on puhesyntetisaattorin ääni. Kentät ovat `pitch` (perussävel), `formant` (formanttien skaala, oletus 100 %), `rate` (nopeus, oletus 100 %), `range` (intonaation laajuus, oletus 100 %), `breath` (kuiskaus, oletus 0 %), `language` (oletus `fi`) ja `bus`.
+- **`voice NIMI`** on puhesyntetisaattorin (kuiskaaja) ääni. `base` valitsee pohjaksi kuiskaajan esiasetuksen (`mies`, `nainen`, `lapsi`, `kuiskaus`, `kuiskaus_selkea`, `luuranko`, `kertoja`, `robotti` ja muut; oletus `mies`), ja muut kentät muuttavat sitä kirjoitusjärjestyksestä riippumatta. Kentät ovat `pitch` (perussävel), `formant` (formanttien skaala), `rate` (nopeus), `range` (intonaation laajuus), `breath` (hengittävyys), `natural` (luonnollisuus, 0 % on vanhanaikainen konepuhe), `whisper` (pelkkä kuiskaus, ei arvoa), `language` (oletus `fi`; kuiskaaja puhuu vain suomea, joten muu kieli tekee äänestä hiljaisen ja antaa latausvaroituksen), `bus` (oletus ensimmäinen väylä, jonka `role` on `speech`) ja `gain` (oletus 100 %).
+- **Repliikit ja kertoja.** Kohtauksen `say`-repliikki puhutaan, kun sen ikkuna aukeaa, ja kuittaus katkaisee puheen 80 ms:n häivytyksellä. Ohitettua repliikkiä (RS 9.8) ei puhuta. Asetuksella `speech all` (luku [12.11](#1211-piirin-ja-pelaajan-asetukset)) myös lokin viestit luetaan kertojan äänellä. Kertojan puhe odottaa repliikin ja edellisen viestin loppuun, ja samaan aikaan odottaneet viestit luetaan yhtenä ilmauksena. Jonossa yli 2 s odottanut viesti jätetään lukematta. Repliikki katkaisee kertojan.
 - **`mood NIMI`** muuttaa ääntä tunteen mukaan: `pitch` on siirtymä sävelaskelina ja muut kertoimia äänen arvoihin.
 - **Moottorin komponentti `voice`** antaa entiteetille puheäänen (luku [5.3](05-komponentit-ja-entiteetit.md#53-moottorin-komponentit)). `say(KEY, speaker: e)` puhuu repliikin puhujan äänellä (moottoridokumentti, luku [7.6](../moottori/07-esitys.md#76-ääni)).
 - **Tunne repliikissä.** Kielitiedoston tekstin alussa oleva merkintä `{=MOOD.ANGRY}` valitsee tunteen repliikille. Merkintä ei näy tekstissä (luku [10](10-tekstit.md)).
@@ -363,9 +365,11 @@ settings
 - volume_music 100%
 - volume_speech 100%
 - speech on
+- narrator STD.VOICE.NARRATOR
 ```
 
-- `volume` on koko äänen voimakkuus, ja `volume_sfx`, `volume_music`, `volume_speech` ja `volume_ambience` kertovat väylät, joiden `role` on sama (oletus 100 %). `volume 0%` vaientaa äänen. `speech off` vaientaa puhesynteesin, ja repliikit näkyvät silti.
+- `volume` on koko äänen voimakkuus, ja `volume_sfx`, `volume_music`, `volume_speech` ja `volume_ambience` kertovat väylät, joiden `role` on sama (oletus 100 %). `volume 0%` vaientaa äänen.
+- `speech` valitsee, mitä puhutaan: `off` ei mitään (repliikit näkyvät silti), `on` kohtausten `say`-repliikit (oletus) ja `all` lisäksi lokin viestit kertojan äänellä. `narrator` on kertojan `voice` (oletus `STD.VOICE.NARRATOR`).
 - Voimakkuudet ovat 0–100 %. Kun pelaaja muuttaa niitä kesken pelin, muutos liukuu yhden ohjauslohkon (0,7 ms) ajan, joten se ei naksahda. Voimakkuus kertoo väylän myös sen kaiku- ja kaiutinlähetyksissä, mutta ei väylää väistön lähteenä: musiikin hiljentäminen ei muuta sitä, miten musiikki väistää muita.
 
 ---

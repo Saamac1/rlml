@@ -491,6 +491,11 @@ dependencies = [
 ]
 
 [[package]]
+name = "kuiskaaja"
+version = "0.1.0"
+source = "git+https://github.com/Saamac1/kuiskaaja-rust?rev=0f7597963acd405bb018b3dd2ef1dd19e62804d0#0f7597963acd405bb018b3dd2ef1dd19e62804d0"
+
+[[package]]
 name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -853,6 +858,7 @@ name = "rlml-audio"
 version = "0.1.0"
 dependencies = [
  "cpal",
+ "kuiskaaja",
  "midisidious",
  "rtrb",
  "symphonia",

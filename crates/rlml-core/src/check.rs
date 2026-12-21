@@ -103,6 +103,7 @@ const SETTINGS: &[&str] = &[
     "volume_speech",
     "volume_ambience",
     "speech",
+    "narrator",
     "targeting",
 ];
 
@@ -1046,7 +1047,9 @@ impl Checker<'_> {
                     Some("`pace` takes a factor such as `1.5x` (D 3.2)".into())
                 }
                 "latch" if !["on", "off"].contains(&v) => Some("`latch` is on or off".into()),
-                "speech" if !["on", "off"].contains(&v) => Some("`speech` is on or off".into()),
+                "speech" if !["on", "off", "all"].contains(&v) => {
+                    Some("`speech` is off, on or all".into())
+                }
                 k if k == "volume" || k.starts_with("volume_") => {
                     let ok = item.tokens.len() == 2
                         && v.strip_suffix('%')
@@ -1873,6 +1876,32 @@ impl Checker<'_> {
                         errors.push(row.err(e));
                     }
                 }
+            }
+        }
+        // a speaker's voice and the narrator's (RLML-aanipiiri 7)
+        for def in defs_of(self.m, Kind::Entity) {
+            let Some(b) = def.block() else { continue };
+            // a name that is not defined is told of with the fields
+            for row in b.items.iter().filter(|i| i.key() == "voice") {
+                if let Some(name) = row.word(1)
+                    && self.m.resolve(b.namespace.as_deref(), name).is_ok()
+                    && let Err(e) =
+                        self.m
+                            .resolve_kind(b.namespace.as_deref(), name, &[Kind::Voice])
+                {
+                    errors.push(row.err(e));
+                }
+            }
+        }
+        for (_, row) in self.m.section_rows("settings") {
+            let (_, row) = row.marker();
+            if row.key() == "narrator"
+                && let Some(name) = row.word(1)
+                && let Err(e) = self
+                    .m
+                    .resolve_kind(row.namespace.as_deref(), name, &[Kind::Voice])
+            {
+                errors.push(row.err(e));
             }
         }
         // a tile's own sound for a kind hides the name lookup's (D 12.7)

@@ -8,16 +8,19 @@
 
 entity DOROTHY extends STD.DEFAULT.PLAYER
 - render GLYPH.DOROTHY
+- voice STD.VOICE.CHILD
 
 entity OZ_HEAD
 - render GLYPH.HEAD
 - blocks move
 - OZ_MARK
+- voice VOICE.OZ
 
 entity SCARECROW
 - render GLYPH.SCARECROW
 - blocks move
 - SUSPICION
+- voice VOICE.SCARECROW
 
 entity SCREEN
 - render GLYPH.SCREEN
@@ -27,6 +30,14 @@ entity SCREEN
 entity SOLDIER
 - render GLYPH.SOLDIER
 - blocks move
+- voice STD.VOICE.MAN
+
+> Äänet (kuiskaajan esiasetukset, `lib/std/voices.rlml`): Ozin pää jylisee
+> matalalla ja hitaasti, ja Variksenpelätin puhuu kevyesti ja nopeasti.
+
+voice VOICE.OZ base mies pitch 78hz formant 90% rate 82% range 70%
+
+voice VOICE.SCARECROW base mies pitch 150hz formant 106% rate 112% breath 20%
 
 entity SPECTACLES
 - render GLYPH.SPECTACLES

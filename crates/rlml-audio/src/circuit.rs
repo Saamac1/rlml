@@ -4,7 +4,9 @@
 
 use crate::bank::{Bank, Role};
 use crate::engine::{Engine, Handle, OWN_HANDLES};
+use crate::sample::Pcm;
 use crate::voice::Play;
+use std::sync::Arc;
 
 pub trait Circuit {
     /// Plays `sfx` (M 9.3 `play`); the handle is the game's at once.
@@ -21,6 +23,11 @@ pub trait Circuit {
     fn steer(&mut self, h: Handle, gain: f32, pan: f32, far: bool);
     /// `bus_volume(bus, to, fade)`: `fade` in seconds.
     fn set_bus_volume(&mut self, bus: usize, to: f32, fade: f32);
+    /// Speaks a rendered line (RLML-aanipiiri 7); `stop` with the handle
+    /// cuts it. The caller keeps `pcm` until the line has ended.
+    fn speak(&mut self, pcm: Arc<Pcm>, bus: usize, gain: f32) -> Handle;
+    /// Frames played so far, for timing lines.
+    fn clock(&self) -> u64;
 }
 
 /// A circuit the caller renders (`render`), as the browser's worker does
@@ -109,6 +116,20 @@ impl Circuit for Local {
     fn set_bus_volume(&mut self, bus: usize, to: f32, fade: f32) {
         self.engine.set_bus_volume(bus, to, fade);
     }
+
+    fn speak(&mut self, pcm: Arc<Pcm>, bus: usize, gain: f32) -> Handle {
+        self.next = self.next.wrapping_add(1) & !OWN_HANDLES;
+        let handle = Handle(self.next | OWN_HANDLES);
+        // a line before the sound starts would speak late: it is dropped
+        if self.live {
+            self.engine.speak_as(pcm, bus, gain, Some(handle));
+        }
+        handle
+    }
+
+    fn clock(&self) -> u64 {
+        self.engine.clock()
+    }
 }
 
 /// A circuit shared with the one who renders it: the game sends to it,
@@ -146,5 +167,11 @@ impl<C: Circuit> Circuit for std::rc::Rc<std::cell::RefCell<C>> {
     }
     fn set_bus_volume(&mut self, bus: usize, to: f32, fade: f32) {
         self.borrow_mut().set_bus_volume(bus, to, fade)
+    }
+    fn speak(&mut self, pcm: Arc<Pcm>, bus: usize, gain: f32) -> Handle {
+        self.borrow_mut().speak(pcm, bus, gain)
+    }
+    fn clock(&self) -> u64 {
+        self.borrow().clock()
     }
 }

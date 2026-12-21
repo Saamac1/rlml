@@ -46,6 +46,8 @@ pub enum Command {
     Steer(Handle, f32, f32, bool),
     /// A bank read again (M 5.7), with its `gap` clock.
     Bank(Box<Bank>, Vec<Option<u64>>),
+    /// A rendered line on a bus, with its gain (RLML-aanipiiri 7).
+    Speak(Arc<crate::sample::Pcm>, usize, f32, Handle),
 }
 
 /// Counts the callback keeps for the game.
@@ -286,6 +288,15 @@ impl crate::circuit::Circuit for Device {
     fn set_bus_volume(&mut self, bus: usize, to: f32, fade: f32) {
         Device::set_bus_volume(self, bus, to, fade)
     }
+    fn speak(&mut self, pcm: Arc<crate::sample::Pcm>, bus: usize, gain: f32) -> Handle {
+        self.next = self.next.wrapping_add(1) & !OWN_HANDLES;
+        let handle = Handle(self.next | OWN_HANDLES);
+        self.send(Command::Speak(pcm, bus, gain, handle));
+        handle
+    }
+    fn clock(&self) -> u64 {
+        self.frames()
+    }
 }
 
 fn apply(e: &mut Engine, c: Command) -> Option<Swapped> {
@@ -309,6 +320,9 @@ fn apply(e: &mut Engine, c: Command) -> Option<Swapped> {
         Command::Tempo(b) => e.set_tempo(b),
         Command::BusVolume(b, to, fade) => e.set_bus_volume(b, to, fade),
         Command::Steer(h, gain, pan, far) => e.steer(h, gain, pan, far),
+        Command::Speak(pcm, bus, gain, h) => {
+            e.speak_as(pcm, bus, gain, Some(h));
+        }
     }
     None
 }

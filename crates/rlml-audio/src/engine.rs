@@ -174,6 +174,8 @@ pub struct Engine {
     music: usize,
     /// Music that is an `audio` sound (or a looping `sfx`), as a voice.
     music_sound: Option<Handle>,
+    /// The line speaking and the one fading out under it.
+    speech: [crate::speech::Speaking; 2],
 }
 
 /// What [`Engine::swap_bank`] gives back, to be dropped off the audio
@@ -228,6 +230,7 @@ impl Engine {
             ],
             music: 0,
             music_sound: None,
+            speech: Default::default(),
         };
         for (k, v) in e.voices.iter_mut().enumerate() {
             v.notes = crate::voice::Notes::new(seed ^ k as u64);
@@ -584,10 +587,54 @@ impl Engine {
                 v.stop(fade.max(STEAL_FADE));
             }
         }
+        for s in &mut self.speech {
+            if s.active() && s.handle == h.0 {
+                s.stop(fade.max(STEAL_FADE));
+            }
+        }
     }
 
     pub fn playing(&self, h: Handle) -> bool {
         self.voices.iter().any(|v| v.active && v.handle == h.0)
+            || self.speech.iter().any(|s| s.active() && s.handle == h.0)
+    }
+
+    /// Speaks a rendered line on `bus` (RLML-aanipiiri 7): the line before
+    /// fades out over [`crate::speech::CUT_FADE`]. The caller keeps the
+    /// samples too, so that the audio thread never frees them.
+    pub fn speak_as(
+        &mut self,
+        pcm: std::sync::Arc<crate::sample::Pcm>,
+        bus: usize,
+        gain: f32,
+        handle: Option<Handle>,
+    ) -> Handle {
+        let handle = match handle {
+            Some(h) => h.0,
+            None => {
+                self.handles = (self.handles + 1) & !OWN_HANDLES;
+                self.handles
+            }
+        };
+        // the slot that is free, or the one fading, or the oldest
+        let k = self
+            .speech
+            .iter()
+            .position(|s| !s.active())
+            .or_else(|| self.speech.iter().position(|s| s.fading()))
+            .unwrap_or(0);
+        for (j, s) in self.speech.iter_mut().enumerate() {
+            if j != k {
+                s.stop(crate::speech::CUT_FADE);
+            }
+        }
+        self.speech[k].start(pcm, bus.min(BUSES - 1), gain, handle);
+        Handle(handle)
+    }
+
+    /// Is a line speaking (not fading out)?
+    pub fn speaking(&self) -> bool {
+        self.speech.iter().any(|s| s.active() && !s.fading())
     }
 
     /// Renders interleaved stereo into `out` (L, R, L, R, …).
@@ -614,6 +661,10 @@ impl Engine {
             for p in &mut self.players {
                 let b = p.bus;
                 p.render(&mut self.buses[b][..n]);
+            }
+            for s in &mut self.speech {
+                let b = s.bus;
+                s.render(&mut self.buses[b][..n]);
             }
             self.glide_room(n);
             let from = self.duck_gain;

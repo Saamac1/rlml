@@ -59,6 +59,16 @@ pub enum Cue {
         to: f32,
         fade: f32,
     },
+    /// A line to speak (RLML-aanipiiri 7): a scene's `say` in the
+    /// speaker's voice (`None` when it has none), or with `narrate` a
+    /// message of the log in the narrator's.
+    Say {
+        text: String,
+        voice: Option<String>,
+        narrate: bool,
+    },
+    /// The player confirmed the `say` window: its line is cut.
+    Hush,
 }
 
 /// Plays the cues: the front end's circuit.
@@ -70,6 +80,8 @@ pub trait SoundOut {
         let _ = m;
         Ok(())
     }
+    /// Called every frame: lines rendered meanwhile start (RLML-aanipiiri 7).
+    fn tick(&mut self) {}
 }
 
 /// Keeps the cues, for tests.
@@ -103,6 +115,11 @@ pub struct Sound {
     handles: u64,
     /// Where cues go while a frame's sounds are taken: not to the circuit.
     hold: Option<Vec<Cue>>,
+    /// The log's entries already spoken or passed over; `None` until the
+    /// next [`Sound::speak`] passes over what is there.
+    said: Option<usize>,
+    /// The `say` window was open at the last [`Sound::speak`].
+    in_say: bool,
 }
 
 /// The bit of the handles the app gives continuous sounds; `play`'s have
@@ -137,6 +154,67 @@ impl Sound {
         self.room_by_logic = None;
         self.ambience_by_logic = None;
         self.music_by_logic = None;
+        self.said = None;
+        self.in_say = false;
+    }
+
+    /// Starts speaking from the log's `n`-th entry: a new game's first
+    /// messages are read, a loaded game's old ones are not.
+    pub fn said_up_to(&mut self, n: usize) {
+        self.said = Some(n);
+    }
+
+    /// Speech (RLML-aanipiiri 7), every frame: a new `say` line in its
+    /// window is spoken in the speaker's `voice`, the log's other new
+    /// messages in the narrator's (the circuit's `speech` setting decides
+    /// which it speaks), and confirming the window cuts its line. A line
+    /// skipped past (RS 9.8) is not spoken.
+    pub fn speak(&mut self, w: &World, lang: &str) {
+        if self.out.is_none() {
+            return;
+        }
+        let said = self.said.unwrap_or(w.log.len()).min(w.log.len());
+        let window = match &w.pause {
+            Some(rlml_core::rt::world::Pause::Say { key, speaker, .. }) => Some((key, *speaker)),
+            _ => None,
+        };
+        if self.in_say && window.is_none() {
+            self.send(Cue::Hush);
+        }
+        self.in_say = window.is_some();
+        for entry in &w.log[said..] {
+            let text = w.text(lang, &entry.key, &entry.args);
+            if !entry.speech {
+                self.send(Cue::Say {
+                    text,
+                    voice: None,
+                    narrate: true,
+                });
+                continue;
+            }
+            let Some((key, speaker)) = window else {
+                continue;
+            };
+            if *key != entry.key {
+                continue;
+            }
+            let voice =
+                speaker.and_then(
+                    |e| match w.s.get(e).get("voice").and_then(|c| c.get("voice")) {
+                        Some(Value::Name(n)) => Some(n.clone()),
+                        _ => None,
+                    },
+                );
+            self.send(Cue::Say {
+                text,
+                voice,
+                narrate: false,
+            });
+        }
+        self.said = Some(w.log.len());
+        if let Some(out) = &mut self.out {
+            out.tick();
+        }
     }
 
     /// Turns one presentation call into cues. Calls that are not sound

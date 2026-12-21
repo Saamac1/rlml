@@ -1176,6 +1176,10 @@ impl Reader {
             }
             "midi" => self.block = self.midi(t),
             "instrument" => self.block = self.instrument(&toks),
+            "voice" => {
+                self.voice(&toks);
+                self.block = Block::Other;
+            }
             "preload" if toks.get(1) == Some(&"midi") => {
                 self.block = self.midi(t.strip_prefix("preload").unwrap_or(t).trim_start())
             }
@@ -1272,6 +1276,101 @@ impl Reader {
             i += 2;
         }
         Some(s)
+    }
+
+    /// `voice NAME [base PRESET] [pitch HZ] [formant P%] [rate P%]
+    /// [breath P%] [range P%] [natural P%] [whisper] [language fi] [bus N]
+    /// [gain P%]`
+    /// (RLML-aanipiiri 7): a kuiskaaja voice from one of its presets
+    /// (`mies` without `base`).
+    fn voice(&mut self, toks: &[&str]) {
+        let Some(name) = toks.get(1) else {
+            self.err("a voice is `voice NAME [base PRESET] [pitch HZ] …`");
+            return;
+        };
+        let full = self.full(name);
+        let mut v = VoiceDef {
+            name: full.clone(),
+            voice: kuiskaaja::VOICES[0],
+            bus: None,
+            gain: 1.0,
+        };
+        // the preset first, whatever the fields' order
+        if let Some(b) = toks.iter().position(|t| *t == "base") {
+            let Some(preset) = toks.get(b + 1).and_then(|p| kuiskaaja::Voice::by_name(p)) else {
+                let names: Vec<&str> = kuiskaaja::VOICES.iter().map(|v| v.name).collect();
+                self.err(format!(
+                    "`voice {full}`: `base` is one of kuiskaaja's voices: {}",
+                    names.join(", ")
+                ));
+                return;
+            };
+            v.voice = preset;
+        }
+        let mut i = 2;
+        while i < toks.len() {
+            let field = toks[i];
+            if field == "whisper" {
+                v.voice.whisper = true;
+                i += 1;
+                continue;
+            }
+            let Some(&arg) = toks.get(i + 1) else {
+                self.err(format!("`voice {full}`: `{field}` needs a value"));
+                return;
+            };
+            i += 2;
+            if field == "base" {
+                continue;
+            }
+            // kuiskaaja speaks Finnish (RLML-aanipiiri 7)
+            if field == "language" {
+                if arg != "fi" {
+                    self.warn(format!(
+                        "`voice {full}`: kuiskaaja speaks only `fi`, so this voice is silent"
+                    ));
+                    return;
+                }
+                continue;
+            }
+            if field == "bus" {
+                match arg.parse::<usize>() {
+                    Ok(b) if b < BUSES => v.bus = Some(b),
+                    _ => {
+                        self.err(format!("`voice {full}`: a bus is 0–{}", BUSES - 1));
+                        return;
+                    }
+                }
+                continue;
+            }
+            let kind = if field == "pitch" {
+                Kind::Freq
+            } else {
+                Kind::Percent
+            };
+            let Some(x) = self.get(arg, &[kind]) else {
+                return;
+            };
+            if x.is_range() {
+                self.err(format!("`voice {full}`: a voice's values are not ranges"));
+                return;
+            }
+            let x = x.lo;
+            match field {
+                "pitch" => v.voice.f0 = x.clamp(40.0, 600.0),
+                "formant" => v.voice.fscale = x.clamp(0.5, 2.0),
+                "rate" => v.voice.speed = x.clamp(0.3, 3.0),
+                "breath" => v.voice.breath = x.clamp(0.0, 1.0),
+                "range" => v.voice.range = x.clamp(0.0, 3.0),
+                "natural" => v.voice.natural = x.clamp(0.0, 1.0),
+                "gain" => v.gain = x.max(0.0),
+                f => {
+                    self.err(format!("`voice {full}`: unknown field `{f}`"));
+                    return;
+                }
+            }
+        }
+        self.bank.add_voice(v);
     }
 
     fn room(&mut self, toks: &[&str]) {
@@ -1455,9 +1554,11 @@ impl Reader {
                     self.bank.volume = p;
                 }
             }
-            ["speech", "on"] => self.bank.speech = true,
-            ["speech", "off"] => self.bank.speech = false,
-            ["speech", ..] => self.err("`speech` is on or off"),
+            ["speech", "off"] => self.bank.speech = Speech::Off,
+            ["speech", "on"] => self.bank.speech = Speech::Say,
+            ["speech", "all"] => self.bank.speech = Speech::All,
+            ["speech", ..] => self.err("`speech` is off, on or all"),
+            ["narrator", n] => self.bank.narrator = n.to_string(),
             [k, v] if k.starts_with("volume_") => match Role::from_word(&k[7..]) {
                 Some(r) => {
                     if let Some(p) = percent(self, v) {
@@ -2195,7 +2296,33 @@ mod tests {
         );
         assert_eq!(b.volume, 0.8);
         assert_eq!(b.player, [1.0, 0.6, 1.0, 1.0]);
-        assert!(!b.speech);
+        assert_eq!(b.speech, Speech::Off);
+    }
+
+    #[test]
+    fn voices() {
+        let r = read(
+            "namespace A\n\nbus 3 role speech\n\n\
+             voice VOICE.KOKKI pitch 140hz base mies formant 108% rate 115% breath 20%\n\
+             voice VOICE.HAAMU base kuiskaus whisper bus 4 gain 70%\n\n\
+             settings\n- speech all\n- narrator VOICE.HAAMU\n",
+            false,
+        );
+        assert!(r.errors.is_empty(), "{:?}", r.errors);
+        let b = &r.bank;
+        let k = &b.voices[b.find_voice("VOICE.KOKKI").unwrap()];
+        assert_eq!(k.name, "A.VOICE.KOKKI");
+        // the preset comes first, whatever the fields' order
+        assert_eq!((k.voice.f0, k.voice.fscale), (140.0, 1.08));
+        assert_eq!((k.voice.speed, k.voice.breath), (1.15, 0.2));
+        assert_eq!(b.voice_bus(k), 3);
+        let h = &b.voices[b.find_voice(&b.narrator).unwrap()];
+        assert!(h.voice.whisper);
+        assert_eq!((b.voice_bus(h), h.gain), (4, 0.7));
+        assert_eq!(b.speech, Speech::All);
+        let r = read("voice V base tenori\nvoice W pitch\nvoice X kuu 3\n", false);
+        assert_eq!(r.errors.len(), 3, "{:?}", r.errors);
+        assert!(r.errors[0].text.contains("mies, nainen"), "{:?}", r.errors);
     }
 
     #[test]

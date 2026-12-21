@@ -2671,6 +2671,66 @@ fn a_scene_shows_its_lines_and_takes_confirm_tap_and_skip() {
     replays_the_same(&m, &app);
 }
 
+#[test]
+fn a_scene_speaks_its_lines_in_the_speakers_voice() {
+    use rlml_app::sound::{Cue, Recorder};
+    let mut f = scene_game();
+    let g = f.game.get_mut("game.rlml").unwrap();
+    *g = g.replace(
+        "entity HERO extends STD.DEFAULT.PLAYER\n",
+        "entity HERO extends STD.DEFAULT.PLAYER\n- voice VOICE.MAN\n",
+    );
+    g.push_str("\nsettings\n- speech all\n");
+    let m = model(&f);
+    let mut app = App::new(&m, 7, (40, 16)).unwrap();
+    let cues = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
+    app.set_sound(Some(Box::new(Recorder(cues.clone()))));
+    app.draw();
+    app.tick(ms(5)).unwrap();
+    let said = |c: &[Cue]| -> Vec<(String, Option<String>, bool)> {
+        c.iter()
+            .filter_map(|c| match c {
+                Cue::Say {
+                    text,
+                    voice,
+                    narrate,
+                } => Some((text.clone(), voice.clone(), *narrate)),
+                _ => None,
+            })
+            .collect()
+    };
+    assert_eq!(
+        said(&cues.borrow()),
+        [(
+            "Tervetuloa luolaan, matkalainen.".to_string(),
+            Some("STD.VOICE.MAN".to_string()),
+            false
+        )],
+        "the line in the speaker's voice"
+    );
+    cues.borrow_mut().clear();
+    press(&mut app, "enter");
+    app.tick(ms(10)).unwrap();
+    assert!(
+        cues.borrow().contains(&Cue::Hush),
+        "confirming cuts the line: {:?}",
+        cues.borrow()
+    );
+    app.mouse_press(click(), 5, 5, ms(15)).unwrap();
+    app.tick(ms(20)).unwrap();
+    cues.borrow_mut().clear();
+    press(&mut app, "tab");
+    app.tick(ms(25)).unwrap();
+    assert!(
+        !said(&cues.borrow())
+            .iter()
+            .any(|(t, ..)| t.contains("Onnea")),
+        "a line skipped past is not spoken (RS 9.8): {:?}",
+        cues.borrow()
+    );
+    assert!(cues.borrow().contains(&Cue::Hush));
+}
+
 // ---- dialogues: the Oz example (RS 9.7, RLML-kohtaukset.md step 2) ----
 
 fn oz() -> MemFiles {
