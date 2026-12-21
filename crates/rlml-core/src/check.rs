@@ -18,6 +18,8 @@ pub const ENGINE_ACTIONS: &[&str] = &[
     "save",
     "quit",
     "pass",
+    // the speech mode: the speakers, also the narrator, or none (D 12.11)
+    "speech",
     "repeat",
     "help",
     "confirm",

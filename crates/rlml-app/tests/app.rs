@@ -2750,6 +2750,39 @@ fn a_scene_speaks_its_lines_in_the_speakers_voice() {
     assert!(cues.borrow().contains(&Cue::Hush));
 }
 
+#[test]
+fn the_speech_action_turns_the_mode_and_the_profile_keeps_it() {
+    use rlml_app::sound::{Cue, Recorder, SpeechMode};
+    use rlml_core::rt::store::{MemStore, Store};
+    let f = mini_with(|g| g.push_str("\nkeys ALWAYS\n- speech p\n"));
+    let m = model(&f);
+    let mut app = App::new(&m, 7, (40, 16)).unwrap();
+    assert_eq!(app.speech, SpeechMode::Speakers, "the game's default: `on`");
+    app.set_profile_store(Box::new(MemStore::default()), false)
+        .unwrap();
+    let cues = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
+    app.set_sound(Some(Box::new(Recorder(cues.clone()))));
+    assert!(cues.borrow().contains(&Cue::Speech(SpeechMode::Speakers)));
+    press(&mut app, "p");
+    assert_eq!(app.speech, SpeechMode::All);
+    assert_eq!(app.note.as_deref(), Some("Puhe: hahmot ja kertoja."));
+    assert_eq!(cues.borrow().last(), Some(&Cue::Speech(SpeechMode::All)));
+    press(&mut app, "p");
+    assert_eq!(app.speech, SpeechMode::Off);
+    assert_eq!(app.note.as_deref(), Some("Puhe pois."));
+    let kept = app.profile.as_ref().unwrap().store.read("speech");
+    assert_eq!(kept.as_deref(), Some("off"));
+    // the next session starts with the player's mode
+    let mut store = MemStore::default();
+    store.write("speech", "off").unwrap();
+    let mut again = App::new(&m, 7, (40, 16)).unwrap();
+    again.set_profile_store(Box::new(store), false).unwrap();
+    assert_eq!(again.speech, SpeechMode::Off);
+    press(&mut again, "p");
+    assert_eq!(again.speech, SpeechMode::Speakers, "round: off, speakers");
+    assert_eq!(again.note.as_deref(), Some("Puhe: hahmot."));
+}
+
 // ---- dialogues: the Oz example (RS 9.7, RLML-kohtaukset.md step 2) ----
 
 fn oz() -> MemFiles {
