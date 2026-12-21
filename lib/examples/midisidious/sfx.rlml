@@ -66,9 +66,15 @@ sfx SFX.BUMP bus 1 gap 60ms gain 84%
 - noise low 2500hz q 1 sweep 180hz 60ms drive 40% env 0ms 110ms gain 40..52%
 - note INSTR.KNOCK 88..102hz vel 90..115 glide -5st 90ms hold 220ms gain 22% with fm_ratio 1.5 fm_env 0.5..1.2 decay 0.16..0.2 drive 0.2
 
-sfx SFX.TRAVEL bus 1 gain 96%
-- noise band 380hz q 0.8 sweep 1400hz 420ms env 140ms 420ms gain 26%
-- note INSTR.TABLE 160hz hold 260ms glide +12st 500ms low 900hz sweep 3khz 420ms gain 10% with attack 0.14 decay 0.5 sustain 0.6 release 0.35 table vocal morph 0.2 morph_env 0.6 morph_decay 0.6 unison 3 unison_detune 18 unison_width 0.8
+> Siirtymä: kaksinuottinen "ta-daa" harpulla, G ja sen yllä C-duuri.
+
+sfx SFX.TRAVEL bus 1 gain 134%
+- note GM 47 G4 vel 95 hold 200ms gain 20%
+- note GM 47 D4 vel 85 hold 200ms gain 12%
+- note GM 47 C5 vel 115 hold 700ms delay 170ms gain 22% with release 0.6
+- note GM 47 G4 vel 100 hold 700ms delay 170ms gain 14% with release 0.6
+- note GM 47 C4 vel 105 hold 700ms delay 170ms gain 16% with release 0.6
+- note GM 12 C6 vel 80 hold 500ms delay 170ms gain 6% with release 0.5
 
 ## Taistelu
 
