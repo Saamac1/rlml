@@ -118,6 +118,7 @@ sfx SFX.DOOR bus BUS_SFX priority 3
 | --- | --- | --- | --- |
 | `bus` | väylä | `0` | väylä (luku [12.2](#122-väylät)) |
 | `gain` | prosentti | `100%` | koko tehosteen voimakkuus |
+| `pitch` | sävelaskel tai sentti | `0st` | siirtää kaikkia kerroksia yhdessä; väli (`-4..4st`) arvotaan kerran soittoa kohti, joten kerrosten väliset intervallit säilyvät. Kohina ilman omaa taajuutta ja suotimet eivät siirry |
 | `max` | luku | rajaton | samaa tehostetta soi enintään näin monta, ja uusi korvaa vanhimman |
 | `gap` | aika | `0ms` | lyhin väli kahden soiton välillä; liian aikainen soitto jää pois |
 | `priority` | luku 0–9 | `5` | kun ääniä on liikaa, moottori vaientaa matalimman prioriteetin vanhimman äänen |

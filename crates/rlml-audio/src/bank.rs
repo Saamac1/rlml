@@ -229,6 +229,9 @@ pub struct Sfx {
     pub name: String,
     pub bus: usize,
     pub gain: Var,
+    /// `pitch -4..4st`: moves every layer together, in semitones, drawn
+    /// once a play, so the layers keep their intervals.
+    pub pitch: Var,
     pub max: Option<u32>,
     pub gap: f32,
     pub priority: u8,

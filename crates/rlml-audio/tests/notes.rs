@@ -168,6 +168,29 @@ fn with_sets_the_instrument_and_ranges_are_drawn() {
 }
 
 #[test]
+fn a_sounds_pitch_keeps_its_intervals() {
+    let src = format!(
+        "{SINE}sfx SFX.L pitch -6..6st\n- note INSTR.S 400hz hold 500ms pan -100%\n\
+         - note INSTR.S 600hz hold 500ms pan 100%\n"
+    );
+    let r = read(&src);
+    assert!(r.errors.is_empty(), "{:?}", r.errors);
+    let mut lows = vec![];
+    for seed in 1..6 {
+        let x = Engine::new(r.bank.clone(), seed).render_one(0, 1.0);
+        let x = &x[8000..38000];
+        let right: Vec<f32> = x[1..].to_vec();
+        let (l, h) = (hz(x), hz(&right));
+        assert!((h / l - 1.5).abs() < 0.03, "{l} {h}");
+        lows.push(l);
+    }
+    let (a, b) = lows
+        .iter()
+        .fold((f32::MAX, 0.0f32), |(a, b), &x| (a.min(x), b.max(x)));
+    assert!(b / a > 1.1, "{lows:?}");
+}
+
+#[test]
 fn a_note_holds_as_long_as_its_loop() {
     let r = read(&format!("{SINE}sfx AMB.X loop\n- note INSTR.S A3\n"));
     let i = r.bank.find("AMB.X").unwrap();

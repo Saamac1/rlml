@@ -561,6 +561,7 @@ impl Reader {
             gap: 0.0,
             priority: 5,
             length: None,
+            pitch: Var::fixed(Kind::Semis, 0.0),
             looped: false,
             layers: vec![],
             events: vec![],
@@ -1240,6 +1241,7 @@ impl Reader {
             gap: 0.0,
             priority: 5,
             length: None,
+            pitch: Var::fixed(Kind::Semis, 0.0),
             looped: false,
             layers: vec![],
             events: vec![],
@@ -1255,6 +1257,15 @@ impl Reader {
                 }
                 "bus" => s.bus = self.get_bus(arg)?,
                 "gain" => s.gain = self.get(arg, &[Kind::Percent])?,
+                "pitch" => {
+                    let v = self.get(arg, &[Kind::Semis, Kind::Cents])?;
+                    let k = if v.kind == Kind::Cents { 0.01 } else { 1.0 };
+                    s.pitch = Var {
+                        kind: Kind::Semis,
+                        lo: v.lo * k,
+                        hi: v.hi * k,
+                    };
+                }
                 "max" => s.max = Some(self.get(arg, &[Kind::Int])?.lo.max(1.0) as u32),
                 "gap" => s.gap = self.get(arg, &[Kind::Time])?.lo,
                 "priority" => {

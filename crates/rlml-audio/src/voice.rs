@@ -453,6 +453,12 @@ impl Voice {
         self.steer_to = self.steer;
         self.looped = sfx.looped;
         self.args = args;
+        // drawn only for a range: other sounds keep their random stream
+        self.args.pitch += if sfx.pitch.is_range() {
+            sfx.pitch.at(rng.unit())
+        } else {
+            sfx.pitch.lo
+        };
         self.played = 0;
         let length = sfx.length.map(|l| l.at(rng.unit()));
         self.period = if sfx.looped {
