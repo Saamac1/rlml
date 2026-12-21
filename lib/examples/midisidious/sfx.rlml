@@ -348,9 +348,16 @@ sfx SFX.HEAL bus 1 gain 136%
 - sine 3800..4900hz delay 640..720ms env 4ms 400ms pan -20% gain 1% reverb 220%
 - sine 4200..5400hz delay 750..830ms env 4ms 400ms pan 70% gain 1% reverb 220%
 
-sfx SFX.CURSE bus 1 priority 7 gain 94%
-- note INSTR.TABLE 98hz hold 700ms glide -5st 1100ms low 1800hz q 2 sweep 250hz 1100ms drive 30% gain 17% with table metal attack 0.06 sustain 0.8 decay 1 release 0.7 ring 1.41 ring_mix 0.5 unison 3 unison_detune 40 unison_width 1 morph_lfo 0.5 mod_rate 5 mod_shape random
-- note INSTR.TABLE 139hz hold 700ms glide -6st 1100ms lfo gain 6.5hz 60% gain 9% with table vocal attack 0.2 sustain 0.8 decay 1 release 0.7 detune 30
+> Kirous: kolme kuiskausta eri tahtiin, vajoava kuoro ja lopuksi harpun tritonus.
+
+sfx SFX.CURSE bus 1 priority 7 gain 147%
+- noise band 1800hz q 3 lfo gain 7hz 90% env 250ms 1100ms gain 14% reverb 80%
+- noise band 3200hz q 4 lfo gain 9.3hz 95% env 300ms 900ms pan -50% gain 10% reverb 80%
+- noise band 2500hz q 4 lfo gain 5.7hz 95% env 350ms 1000ms pan 50% gain 10% reverb 80%
+- note INSTR.TABLE Eb3 hold 1100ms glide -1st 1200ms low 900hz q 2 gain 8% reverb 80% with table vocal morph 0.5 morph_lfo 0.4 mod_rate 1.1 attack 0.4 sustain 1 decay 1 release 1 drift 18 unison 3 unison_detune 28 unison_width 1
+- note INSTR.TABLE A3 hold 1100ms glide -2st 1200ms low 900hz q 2 gain 7% reverb 80% with table vocal morph 0.5 morph_lfo 0.4 mod_rate 1.1 attack 0.4 sustain 1 decay 1 release 1 drift 18 unison 3 unison_detune 28 unison_width 1
+- note GM 47 C3 delay 900ms hold 900ms gain 16% with release 0.7
+- note GM 47 F#3 delay 900ms hold 900ms gain 12% with release 0.7
 
 sfx SFX.GHOST bus 1 gain 145%
 - note INSTR.TABLE 392..440hz hold 900ms glide -7st 1500ms vibrato 5..6hz 45c after 200ms gain 9% pan -40..40% with table vocal morph 0.6 morph_lfo 0.4 mod_rate 1.3 attack 0.35 sustain 0.9 decay 1 release 0.8 noise 0.12 unison 2 unison_detune 22 unison_width 0.8 filter low cutoff 2200
