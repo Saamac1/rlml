@@ -76,6 +76,18 @@ sfx SFX.TRAVEL bus 1 gain 134%
 - note GM 47 C4 vel 105 hold 700ms delay 170ms gain 16% with release 0.6
 - note GM 12 C6 vel 80 hold 500ms delay 170ms gain 6% with release 0.5
 
+> Siirtymä alaspäin: edellisen peilikuva, ja loppusoinnun alla basso.
+
+sfx SFX.TRAVEL.DOWN bus 1 gain 163%
+- note GM 47 C5 vel 95 hold 200ms gain 20%
+- note GM 47 G4 vel 85 hold 200ms gain 13%
+- note GM 47 C4 vel 90 hold 200ms gain 14%
+- note GM 12 C6 vel 65 hold 150ms gain 5% with release 0.3
+- note GM 47 G4 vel 115 hold 700ms delay 170ms gain 22% with release 0.6
+- note GM 47 D4 vel 100 hold 700ms delay 170ms gain 15% with release 0.6
+- note GM 47 G3 vel 105 hold 700ms delay 170ms gain 16% with release 0.6
+- note GM 12 G5 vel 75 hold 500ms delay 170ms gain 6% with release 0.5
+
 ## Taistelu
 
 sfx SFX.HIT bus 1 max 3 gain 49%
