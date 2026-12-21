@@ -1,0 +1,22 @@
+# STD: Puheäänet
+
+> Kuiskaajan ääniprofiilit (RLML-aanipiiri 7). Kohtauksen `say`-repliikki
+> puhutaan puhujan `voice`-komponentin äänellä (`- voice VOICE.MAN`), ja
+> asetuksella `- speech all` lokin viestit luetaan kertojan äänellä
+> (`VOICE.NARRATOR`, vaihdettavissa rivillä `- narrator NIMI`). Pohjana ovat
+> kuiskaajan esiasetukset (`base`), ja peli tekee omansa samoin:
+> `voice VOICE.KOKKI base mies pitch 140hz formant 108% rate 115%`.
+>
+> Puhe soi väylällä 3, ja musiikki ja taustaäänet väistävät sitä.
+
+namespace STD
+
+voice VOICE.MAN base mies
+voice VOICE.WOMAN base nainen
+voice VOICE.CHILD base lapsi
+voice VOICE.WHISPER base kuiskaus_selkea
+voice VOICE.SKELETON base luuranko
+voice VOICE.ROBOT base robotti
+voice VOICE.NARRATOR base kertoja
+
+duck 2 4 under 3 to 50% attack 40ms release 400ms

@@ -74,7 +74,7 @@ impl Game {
     /// Gives the game its sound (D 12). The circuit is silent until the
     /// worker renders it, which it does once the page may sound.
     pub fn set_sound(&mut self, bank: rlml_audio::bank::Bank) {
-        if bank.sfx.is_empty() && bank.songs.is_empty() {
+        if bank.sfx.is_empty() && bank.songs.is_empty() && bank.voices.is_empty() {
             return;
         }
         let circuit = Rc::new(RefCell::new(rlml_audio::circuit::Local::new(

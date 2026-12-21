@@ -827,6 +827,8 @@ impl<'m> App<'m> {
         self.paced_frames.clear();
         self.shown_paced = None;
         self.sound.reset();
+        // a loaded game's log is not read again
+        self.sound.said_up_to(self.r.w.log.len());
         self.status = Status::NoPlayer { rounds: 0 };
         self.playing = true;
         self.assign_devices();
@@ -3146,6 +3148,7 @@ impl<'m> App<'m> {
             self.sound
                 .place(self.m, &self.r.w, ear.map(|e| e.at), music);
             self.sound.follow(self.m, &self.r.w, ear);
+            self.sound.speak(&self.r.w, &self.lang);
         }
         if !self.r.in_scene() {
             self.pan = None;
@@ -3178,6 +3181,14 @@ impl<'m> App<'m> {
     pub fn set_sound(&mut self, out: Option<Box<dyn crate::sound::SoundOut>>) {
         self.sound.out = out;
         self.sound.reset();
+        // a game that has not begun its first turn yet is read from its
+        // start, a game that has played on from where it is
+        let from = if self.r.w.s.game.time == 0 {
+            0
+        } else {
+            self.r.w.log.len()
+        };
+        self.sound.said_up_to(from);
         self.r.w.hear_sounds = self.sound.out.is_some();
     }
 
