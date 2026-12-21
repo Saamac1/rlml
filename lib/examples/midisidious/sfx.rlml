@@ -135,9 +135,12 @@ sfx SFX.SHOT bus 1 max 3 pitch -2..2st gain 45%
 
 ## Esineet
 
-sfx SFX.PICKUP bus 1 gap 40ms gain 191%
-- note INSTR.FM E6 hold 90ms gain 9% with fm_ratio 2 fm_env 1.2 decay 0.12
-- note INSTR.FM B6 hold 300ms delay 45ms gain 9% with fm_ratio 2 fm_env 1.2 decay 0.28
+> Poiminta: kaksi nopeaa harpun näppäystä, G ja C, siirtymän sukua.
+
+sfx SFX.PICKUP bus 1 gap 40ms gain 175%
+- noise low 4khz q 1.1 sweep 600hz 20ms env 0ms 30ms gain 6..9%
+- note GM 47 G5 vel 90 hold 120ms gain 16%
+- note GM 47 C6 vel 105 hold 300ms delay 75ms gain 18% with release 0.4
 
 > Kolikot: jokainen kilahdus on oma epäharmoninen FM-kellonsa, joka
 > saa joka kerralla uuden sävelen, suhteen ja paikan.
