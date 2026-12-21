@@ -2047,11 +2047,11 @@ fn is_joining(c: char) -> bool {
 }
 
 /// `{NAME}`, `{NAME:SUFFIX}` and `{NAME.DESC}` placeholders; `{@KEY}`,
-/// `{^ACTION}` and `{#TILE}` are not parameters.
+/// `{^ACTION}`, `{#TILE}` and the speech mark `{>}` are not parameters.
 pub(crate) fn placeholders(text: &str) -> Vec<String> {
     braces(text)
         .into_iter()
-        .filter(|p| !p.starts_with('@') && !p.starts_with('^') && !p.starts_with('#'))
+        .filter(|p| !p.starts_with('@') && !p.starts_with('^') && !p.starts_with('#') && p != ">")
         .collect()
 }
 

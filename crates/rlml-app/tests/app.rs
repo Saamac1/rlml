@@ -2680,7 +2680,16 @@ fn a_scene_speaks_its_lines_in_the_speakers_voice() {
         "entity HERO extends STD.DEFAULT.PLAYER\n",
         "entity HERO extends STD.DEFAULT.PLAYER\n- voice VOICE.MAN\n",
     );
-    g.push_str("\nsettings\n- speech all\n");
+    g.push_str("\nsettings\n- speech all\n\nmessages\n- MESSAGE.SHOUT\n");
+    // a message logged with a speaker: the speaker says it from `{>}` on
+    *g = g.replace(
+        "    start(GREETING(player))",
+        "    log(MESSAGE.SHOUT, speaker: player)\n    start(GREETING(player))",
+    );
+    f.game
+        .get_mut("text/fi.rlml")
+        .unwrap()
+        .push_str("\nMESSAGE.SHOUT Sinä huudat: {>}Hoi!\n");
     let m = model(&f);
     let mut app = App::new(&m, 7, (40, 16)).unwrap();
     let cues = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
@@ -2701,12 +2710,22 @@ fn a_scene_speaks_its_lines_in_the_speakers_voice() {
     };
     assert_eq!(
         said(&cues.borrow()),
-        [(
-            "Tervetuloa luolaan, matkalainen.".to_string(),
-            Some("STD.VOICE.MAN".to_string()),
-            false
-        )],
-        "the line in the speaker's voice"
+        [
+            ("Hoi!".to_string(), Some("STD.VOICE.MAN".to_string()), false),
+            (
+                "Tervetuloa luolaan, matkalainen.".to_string(),
+                Some("STD.VOICE.MAN".to_string()),
+                false
+            )
+        ],
+        "the lines in the speaker's voice, the message from its speech mark"
+    );
+    assert!(
+        app.r
+            .w
+            .text("fi", "MESSAGE.SHOUT", &[])
+            .starts_with("Sinä huudat: Hoi!"),
+        "the mark shows nothing"
     );
     cues.borrow_mut().clear();
     press(&mut app, "enter");

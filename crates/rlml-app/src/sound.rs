@@ -165,10 +165,11 @@ impl Sound {
     }
 
     /// Speech (RLML-aanipiiri 7), every frame: a new `say` line in its
-    /// window is spoken in the speaker's `voice`, the log's other new
-    /// messages in the narrator's (the circuit's `speech` setting decides
-    /// which it speaks), and confirming the window cuts its line. A line
-    /// skipped past (RS 9.8) is not spoken.
+    /// window, and a new message logged with a `speaker`, are spoken in the
+    /// speaker's `voice`; the log's other new messages in the narrator's
+    /// (the circuit's `speech` setting decides which it speaks).
+    /// Confirming the window cuts its line, and a line skipped past
+    /// (RS 9.8) is not spoken.
     pub fn speak(&mut self, w: &World, lang: &str) {
         if self.out.is_none() {
             return;
@@ -182,14 +183,30 @@ impl Sound {
             self.send(Cue::Hush);
         }
         self.in_say = window.is_some();
+        let voice_of = |e: EntityId| match w.s.get(e).get("voice").and_then(|c| c.get("voice")) {
+            Some(Value::Name(n)) => Some(n.clone()),
+            _ => None,
+        };
         for entry in &w.log[said..] {
-            let text = w.text(lang, &entry.key, &entry.args);
             if !entry.speech {
-                self.send(Cue::Say {
-                    text,
-                    voice: None,
-                    narrate: true,
+                // `log(…, speaker: e)`: a speaker with a voice says it, from
+                // the text's speech mark on; the others the narrator reads
+                let speaker = entry.args.iter().find_map(|(n, v)| match v {
+                    Value::Entity(e) if n == "speaker" => Some(*e),
+                    _ => None,
                 });
+                match speaker.and_then(voice_of) {
+                    Some(voice) => self.send(Cue::Say {
+                        text: w.spoken_text(lang, &entry.key, &entry.args),
+                        voice: Some(voice),
+                        narrate: false,
+                    }),
+                    None => self.send(Cue::Say {
+                        text: w.text(lang, &entry.key, &entry.args),
+                        voice: None,
+                        narrate: true,
+                    }),
+                }
                 continue;
             }
             let Some((key, speaker)) = window else {
@@ -198,16 +215,9 @@ impl Sound {
             if *key != entry.key {
                 continue;
             }
-            let voice =
-                speaker.and_then(
-                    |e| match w.s.get(e).get("voice").and_then(|c| c.get("voice")) {
-                        Some(Value::Name(n)) => Some(n.clone()),
-                        _ => None,
-                    },
-                );
             self.send(Cue::Say {
-                text,
-                voice,
+                text: w.spoken_text(lang, &entry.key, &entry.args),
+                voice: speaker.and_then(voice_of),
                 narrate: false,
             });
         }
