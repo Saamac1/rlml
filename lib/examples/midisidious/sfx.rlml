@@ -359,8 +359,13 @@ sfx SFX.CURSE bus 1 priority 7 gain 147%
 - note GM 47 C3 delay 900ms hold 900ms gain 16% with release 0.7
 - note GM 47 F#3 delay 900ms hold 900ms gain 12% with release 0.7
 
-sfx SFX.GHOST bus 1 gain 145%
-- note INSTR.TABLE 392..440hz hold 900ms glide -7st 1500ms vibrato 5..6hz 45c after 200ms gain 9% pan -40..40% with table vocal morph 0.6 morph_lfo 0.4 mod_rate 1.3 attack 0.35 sustain 0.9 decay 1 release 0.8 noise 0.12 unison 2 unison_detune 22 unison_width 0.8 filter low cutoff 2200
+> Aave: kaksi vahvasti huojuvaa siniaaltoa risteää kaiussa.
+
+sfx SFX.GHOST bus 1 pitch -2..2st gain 39%
+- sine 620..700hz glide +7st 700ms vibrato 5hz 60c after 250ms env 500ms 700ms pan -40% gain 5% reverb 160%
+- sine 930..1040hz delay 550ms glide -12st 1400ms vibrato 5.6hz 70c after 200ms env 250ms 1400ms pan 40% gain 5% reverb 160%
+- sine 311hz delay 200ms glide -2st 1500ms vibrato 0.9hz 40c env 700ms 1300ms gain 4% reverb 120%
+- noise band 900hz q 2 lfo gain 1.6hz 70% env 600ms 1300ms gain 8% reverb 90%
 
 sfx SFX.FIREBALL bus 1 priority 6 gain 58%
 - noise band 400hz q 0.9 sweep 1800hz 160ms drive 40% env 90ms 260ms gain 32%
