@@ -287,11 +287,17 @@ sfx SFX.DOOR_CLOSE bus 1 gain 73%
 - note INSTR.FM 1500..1700hz delay 520ms gain 6% with fm_ratio 1.71 fm_env 5 fm_decay 0.02 decay 0.05
 - note INSTR.KNOCK 330..380hz delay 520ms vel 80..100 gain 12% with fm_ratio 2.3 fm_env 2 decay 0.05
 
-sfx SFX.UNLOCK bus 1 gain 131%
-- note INSTR.FM 2100..2400hz gain 7% with fm_ratio 2.76 fm_env 5 fm_decay 0.02 decay 0.05
-- note INSTR.FM 1500..1700hz delay 70..90ms gain 8% with fm_ratio 1.71 fm_env 5 fm_decay 0.02 decay 0.06
-- note INSTR.KNOCK 240..280hz delay 190ms vel 110 gain 20% with fm_ratio 2.3 fm_env 4 decay 0.09
-- note INSTR.FM 1150hz delay 190ms gain 7% with fm_ratio 2.41 fm_env 4 fm_decay 0.03 decay 0.12
+> Lukko aukeaa: kaksi naksausta, salpa ja poiminnan harppu, G ja C.
+
+sfx SFX.UNLOCK bus 1 gain 86%
+- note INSTR.FM 1700..2100hz delay 0..8ms gain 6% with fm_ratio 1.71 fm_env 5 fm_decay 0.015 decay 0.04
+- note INSTR.FM 1400..1600hz delay 110..125ms gain 6% with fm_ratio 1.71 fm_env 5 fm_decay 0.015 decay 0.04
+- noise low 5khz q 1.1 sweep 400hz 25ms drive 40% delay 230ms env 0ms 45ms gain 24%
+- note INSTR.KNOCK 200..230hz delay 230ms glide -3st 40ms hold 140ms gain 24% with fm_ratio 2.3 fm_env 2.5 fm_decay 0.03 decay 0.1
+- note INSTR.FM 940hz tune -60..60c delay 230ms hold 160ms gain 6% with fm_ratio 1.41 fm_env 3 fm_decay 0.04 decay 0.15 detune 14
+- note GM 47 G4 vel 90 delay 330ms hold 150ms gain 22%
+- note GM 47 C5 vel 105 delay 420ms hold 500ms gain 25% with release 0.5
+- sine G5 delay 430ms env 60ms 900ms gain 2% reverb 100%
 
 ## Ruuti
 
