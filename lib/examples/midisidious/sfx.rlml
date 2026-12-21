@@ -367,10 +367,20 @@ sfx SFX.GHOST bus 1 pitch -2..2st gain 39%
 - sine 311hz delay 200ms glide -2st 1500ms vibrato 0.9hz 40c env 700ms 1300ms gain 4% reverb 120%
 - noise band 900hz q 2 lfo gain 1.6hz 70% env 600ms 1300ms gain 8% reverb 90%
 
-sfx SFX.FIREBALL bus 1 priority 6 gain 58%
-- noise band 400hz q 0.9 sweep 1800hz 160ms drive 40% env 90ms 260ms gain 32%
-- noise low 1500hz q 0.8 sweep 200hz 600ms drive 60% delay 180ms lfo gain 23hz 45% env 4ms 750ms gain 42%
-- note INSTR.FM 160hz hold 600ms delay 180ms glide -16st 400ms drive 30% gain 24% with fm_ratio 0.71 fm_env 7 fm_decay 0.3 fm_feedback 0.6 decay 0.6
+> Tulipallo: putoava, voimistuva ujellus liekin kanssa ja leimahdus 0,75 s
+> kohdalla.
+
+sfx SFX.FIREBALL bus 1 priority 6 pitch -2..2st gain 85%
+- note INSTR.TABLE D7 hold 740ms glide -21st 750ms gain 9% reverb 60% with table flute attack 0.3 sustain 1 decay 1 release 0.05 noise 0.3 vibrato 30 vibrato_rate 9 vibrato_delay 0.2 unison 2 unison_detune 10 unison_width 0.6
+- noise low 700hz q 1.8 sweep 1800hz 740ms drive 40% lfo gain 27hz 40% env 700ms 120ms gain 22%
+- noise low 1200hz q 1.4 sweep 3200hz 60ms drive 60% env 25ms 320ms lfo gain 31hz 45% delay 750ms gain 40%
+- noise low 800hz q 1.6 sweep 300hz 600ms drive 50% delay 810ms lfo gain 23hz 50% env 60ms 700ms gain 36%
+- note INSTR.KNOCK 95hz glide -9st 200ms hold 300ms drive 40% delay 750ms gain 20% with fm_ratio 1.41 fm_env 3 decay 0.28
+- noise high 3000hz q 1 delay 900..990ms env 0ms 8ms pan -50% gain 24%
+- noise high 3500hz q 1 delay 990..1080ms env 0ms 12ms pan 40% gain 22%
+- noise high 4000hz q 1 delay 1080..1170ms env 0ms 16ms pan -20% gain 20%
+- noise high 3000hz q 1 delay 1170..1260ms env 0ms 8ms pan 60% gain 18%
+- noise high 3500hz q 1 delay 1260..1350ms env 0ms 12ms pan -65% gain 16%
 
 ## Taustaäänet
 
