@@ -885,6 +885,8 @@ impl LayerState {
                 c += self.lfo_cut_depth * dsp::sine(ph - ph.floor());
             }
             self.svf.set(c, self.q);
+            // the right channel of a note or a stereo file has its own filter
+            self.svf_r.set(c, self.q);
         }
     }
 

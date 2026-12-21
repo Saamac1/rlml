@@ -209,6 +209,17 @@ fn a_layers_reverb_rings_in_a_dry_room() {
 }
 
 #[test]
+fn a_filtered_note_stays_in_the_centre() {
+    let src = format!(
+        "{SINE}sfx SFX.C\n- note INSTR.S 900hz hold 300ms band 700hz q 3 sweep 1200hz 200ms\n"
+    );
+    let x = render(&src, "SFX.C");
+    let side = |k: usize| rms(&x.iter().skip(k).step_by(2).copied().collect::<Vec<_>>());
+    let (l, r) = (side(0), side(1));
+    assert!(l > 0.01 && (l / r - 1.0).abs() < 1e-3, "{l} {r}");
+}
+
+#[test]
 fn a_note_holds_as_long_as_its_loop() {
     let r = read(&format!("{SINE}sfx AMB.X loop\n- note INSTR.S A3\n"));
     let i = r.bank.find("AMB.X").unwrap();
