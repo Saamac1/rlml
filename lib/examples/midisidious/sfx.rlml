@@ -60,10 +60,11 @@ sfx SFX.STEP.STONE bus 1 max 2 gap 40ms gain 64%
 - note INSTR.KNOCK 820..980hz vel 80..110 gain 5% with fm_ratio 2.3..2.9 fm_env 2..4 fm_decay 0.012 decay 0.03..0.045
 - note INSTR.KNOCK 150..170hz glide -5st 30ms gain 9% with fm_env 0.5 decay 0.05
 
-sfx SFX.BUMP bus 1 gap 60ms gain 90%
-- noise low 320hz q 1 env 2ms 90ms gain 40%
-- note DRUMS 36 vel 90..110 tune -2..2st gain 22%
-- note INSTR.KNOCK 150..180hz glide -7st 90ms gain 18% with fm_ratio 1.5 decay 0.14 drive 0.3
+> Törmäys: tumma tömähdys, jossa seinän materiaali ei kuulu.
+
+sfx SFX.BUMP bus 1 gap 60ms gain 84%
+- noise low 2500hz q 1 sweep 180hz 60ms drive 40% env 0ms 110ms gain 40..52%
+- note INSTR.KNOCK 88..102hz vel 90..115 glide -5st 90ms hold 220ms gain 22% with fm_ratio 1.5 fm_env 0.5..1.2 decay 0.16..0.2 drive 0.2
 
 sfx SFX.TRAVEL bus 1 gain 96%
 - noise band 380hz q 0.8 sweep 1400hz 420ms env 140ms 420ms gain 26%
