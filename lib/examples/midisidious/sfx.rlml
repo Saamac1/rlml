@@ -402,9 +402,14 @@ sfx SFX.DRIP bus 1 pitch -4..7st gain 112%
 
 > Luolan henki: vaeltava aaltotaulu vedon alla.
 
-sfx AMB.CAVE bus 4 loop gain 50%
-- noise low 140hz q 0.7 gain 14% lfo gain 0.03hz 50%
-- note INSTR.TABLE 55hz gain 7% with table digi morph 0.2 morph_lfo 0.25 mod_rate 0.09 mod_shape random attack 3 sustain 1 release 2 filter low cutoff 420 filter_lfo 0.8 unison 4 unison_detune 16 unison_width 1
-- note INSTR.TABLE 82.5hz lfo gain 0.05hz 70% gain 3% with table vocal morph 0.7 morph_lfo 0.3 mod_rate 0.07 mod_shape random attack 4 sustain 1 release 2 filter low cutoff 600 noise 0.2 unison 3 unison_detune 20 unison_width 1
+> Hengittävä luola: hiljainen, hitaasti elävä drone (A ja E), kaksi hentoa
+> siniaaltoa ja pisaroita.
+
+sfx AMB.CAVE bus 4 loop gain 20%
+- noise low 150hz q 0.7 gain 36% lfo gain 0.05hz 50%
+- note INSTR.TABLE A1 gain 15% with table digi morph 0.2 morph_lfo 0.25 mod_rate 0.08 mod_shape random attack 3 sustain 1 release 2 filter low cutoff 420 filter_lfo 0.8 unison 4 unison_detune 14 unison_width 1
+- note INSTR.TABLE E2 lfo gain 0.06hz 80% gain 8% with table vocal morph 0.7 morph_lfo 0.3 mod_rate 0.08 mod_shape random attack 4 sustain 1 release 2 filter low cutoff 600 filter_lfo 0.8 unison 4 unison_detune 14 unison_width 1
+- sine 466hz lfo gain 0.09hz 100% vibrato 0.2hz 20c gain 1% reverb 150%
+- sine 659hz lfo gain 0.063hz 100% vibrato 0.17hz 20c gain 1% reverb 150%
 events:
 - SFX.DRIP every 1500ms..5500ms pan -70..70%
