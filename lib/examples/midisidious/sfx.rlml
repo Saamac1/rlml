@@ -334,9 +334,19 @@ sfx SFX.TELEPORT bus 1 priority 7 gain 48%
 - note INSTR.SYNC A3 hold 900ms gain 15% with sync 0 sync_env 0 sustain 1 decay 0.1 attack 0.7 release 2.0
 - note INSTR.SYNC E4 hold 900ms gain 13% with sync 0 sync_env 0 sustain 1 decay 0.1 attack 0.7 release 2.0
 
-sfx SFX.HEAL bus 1 gain 126%
-- note INSTR.TABLE F4 steps 90ms 0 4 7 12 hold 250ms gain 6% with table vocal attack 0.05 sustain 0.7 decay 0.6 release 0.7 morph_env 0.4 morph_decay 0.5 unison 3 unison_detune 14 unison_width 0.9 vibrato 14 vibrato_rate 5
-- note GM 11 F5 steps 90ms 0 4 7 12 hold 150ms delay 30ms gain 11% with release 0.6
+> Parannus: harppu nousee F-duurissa kahden huilun päällä, ja lopussa on hohto
+> ja tähtipölyä.
+
+sfx SFX.HEAL bus 1 gain 136%
+- note GM 47 F4 steps 90ms 0 4 7 12 hold 500ms gain 17% with release 0.6
+- note INSTR.TABLE F4 hold 970ms gain 7% reverb 40% with table flute attack 0.06 sustain 1 decay 1 release 0.8 noise 0.12 vibrato 14 vibrato_rate 5 vibrato_delay 0.4 unison 2 unison_detune 9 unison_width 0.6
+- note INSTR.TABLE C5 hold 970ms gain 6% reverb 40% with table flute attack 0.09 sustain 1 decay 1 release 0.8 noise 0.12 vibrato 14 vibrato_rate 5 vibrato_delay 0.4 unison 2 unison_detune 9 unison_width 0.6
+- sine A5 delay 300ms env 150ms 1300ms pan -30% gain 2% reverb 120%
+- sine F6 delay 360ms env 150ms 1300ms pan 30% gain 1% reverb 120%
+- sine 3000..3900hz delay 420..500ms env 4ms 400ms pan -60% gain 2% reverb 220%
+- sine 3400..4400hz delay 530..610ms env 4ms 400ms pan 50% gain 2% reverb 220%
+- sine 3800..4900hz delay 640..720ms env 4ms 400ms pan -20% gain 1% reverb 220%
+- sine 4200..5400hz delay 750..830ms env 4ms 400ms pan 70% gain 1% reverb 220%
 
 sfx SFX.CURSE bus 1 priority 7 gain 94%
 - note INSTR.TABLE 98hz hold 700ms glide -5st 1100ms low 1800hz q 2 sweep 250hz 1100ms drive 30% gain 17% with table metal attack 0.06 sustain 0.8 decay 1 release 0.7 ring 1.41 ring_mix 0.5 unison 3 unison_detune 40 unison_width 1 morph_lfo 0.5 mod_rate 5 mod_shape random
