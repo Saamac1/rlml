@@ -38,9 +38,10 @@ jobs:
         with:
           tool: wasm-bindgen@0.2.130
 
-      # gilrs, the terminal's pad reader, needs udev to build natively
+      # gilrs, the terminal's pad reader, needs udev and cpal, the sound
+      # device, needs ALSA to build natively
       - name: System libraries
-        run: sudo apt-get update && sudo apt-get install -y libudev-dev
+        run: sudo apt-get update && sudo apt-get install -y libudev-dev libasound2-dev
 
       # the code is in rustfmt's default style (cargo fmt --all)
       - name: Formatting
