@@ -301,12 +301,20 @@ sfx SFX.UNLOCK bus 1 gain 86%
 
 ## Ruuti
 
-sfx SFX.BOOM bus 1 priority 9 gain 32%
-- noise high 700hz q 0.7 drive 50% env 1ms 60ms gain 24%
-- noise low 2400hz q 0.8 sweep 90hz 700ms drive 60% env 2ms 1300ms gain 46%
-- note DRUMS.ORCHESTRA 36 vel 127 tune -3..0st drive 40% gain 34%
-- note INSTR.FM 74hz hold 1100ms glide -14st 600ms drive 40% gain 30% with fm_ratio 0.5 fm_env 5 fm_decay 0.25 fm_feedback 0.4 decay 1.1
-- noise brown low 160hz q 0.7 delay 120ms lfo gain 9hz 50% env 150ms 1500ms gain 40%
+> Räjähdys: särötetty pamaus, tritonus ja yli kolmen sekunnin leveä jyrinä.
+> Joukon kovin ääni, tarkoituksella lähellä ylärajaa.
+
+sfx SFX.BOOM bus 1 priority 9 pitch -2..2st gain 45%
+- noise high 1200hz q 0.7 drive 80% env 0ms 60ms gain 50%
+- noise low 8khz q 1 sweep 160hz 350ms drive 90% env 0ms 700ms gain 95%
+- noise band 450..650hz q 1 drive 90% env 2ms 380ms gain 90%
+- note INSTR.KNOCK 110hz glide -17st 260ms hold 600ms drive 70% gain 34% with fm_ratio 1.41 fm_env 7 fm_decay 0.1 decay 0.55
+- note INSTR.FM 52hz delay 10ms glide -8st 700ms hold 1100ms drive 50% gain 24% with fm_ratio 0.5 fm_env 5 fm_decay 0.3 fm_feedback 0.5 decay 1.1
+- noise low 1100hz q 0.8 sweep 130hz 3200ms drive 60% delay 60ms env 60ms 3200ms pan -40% gain 80%
+- noise low 850hz q 0.8 sweep 110hz 4200ms drive 60% delay 110ms env 80ms 4200ms pan 40% gain 80%
+- noise brown low 170hz q 0.8 delay 150ms lfo gain 7hz 50% env 200ms 4200ms gain 80%
+- note INSTR.FM 185hz tune -80..80c glide -12st 500ms hold 700ms drive 80% gain 20% with fm_ratio 1.41 fm_index 2 fm_env 8 fm_decay 0.3 fm_feedback 0.8 decay 0.7
+- note INSTR.FM 262hz tune -80..80c glide -12st 500ms hold 700ms drive 80% gain 16% with fm_ratio 0.71 fm_index 2 fm_env 7 fm_decay 0.25 fm_feedback 0.7 decay 0.6
 
 ## Taikuus
 
