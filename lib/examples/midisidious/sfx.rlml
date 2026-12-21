@@ -386,10 +386,13 @@ sfx SFX.FIREBALL bus 1 priority 6 pitch -2..2st gain 85%
 
 > Kissalokki huutaa kolmesti: vokaalitaulu liukuu a:sta u:hun.
 
-sfx SFX.GULL bus 4 gain 94%
-- note INSTR.TABLE 1150..1450hz hold 170ms glide -6st 230ms gain 3% with table vocal morph 0.5 morph_env -0.5 morph_decay 0.2 attack 0.03 sustain 0.8 decay 0.2 release 0.08 noise 0.08 fm_index 0.8 fm_ratio 0.5
-- note INSTR.TABLE 1150..1450hz hold 170ms delay 290..380ms glide -6st 230ms gain 3% with table vocal morph 0.5 morph_env -0.5 morph_decay 0.2 attack 0.03 sustain 0.8 decay 0.2 release 0.08 noise 0.08 fm_index 0.8 fm_ratio 0.5
-- note INSTR.TABLE 1100..1350hz hold 260ms delay 600..760ms glide -8st 330ms gain 3% with table vocal morph 0.5 morph_env -0.5 morph_decay 0.3 attack 0.03 sustain 0.8 decay 0.3 release 0.12 noise 0.08 fm_index 0.8 fm_ratio 0.5
+> Lokki: neljä epäsäännöllistä kiljahdusta, vokaaliaalto ja nopea värinä.
+
+sfx SFX.GULL bus 4 pitch 9..13st gain 8%
+- note INSTR.TABLE 1039..1081hz hold 300ms glide -6st 390ms band 2300hz q 1.3 sweep 1500hz 390ms drive 35% gain 14% reverb 40% with table vocal morph 0.25 morph_env -0.25 morph_decay 0.12 attack 0.02 sustain 0.85 decay 0.3 release 0.07 scoop 100 scoop_time 0.05 fm_index 0.9 fm_ratio 0.5 vibrato 45 vibrato_rate 23 noise 0.12
+- note INSTR.TABLE 1088..1132hz delay 500..620ms hold 220ms glide -5st 286ms band 2300hz q 1.3 sweep 1500hz 286ms drive 35% gain 12% reverb 40% with table vocal morph 0.25 morph_env -0.25 morph_decay 0.12 attack 0.02 sustain 0.85 decay 0.3 release 0.07 scoop 100 scoop_time 0.05 fm_index 0.9 fm_ratio 0.5 vibrato 45 vibrato_rate 23 noise 0.12
+- note INSTR.TABLE 1058..1102hz delay 840..960ms hold 340ms glide -7st 442ms band 2300hz q 1.3 sweep 1500hz 442ms drive 35% gain 14% reverb 40% with table vocal morph 0.25 morph_env -0.25 morph_decay 0.12 attack 0.02 sustain 0.85 decay 0.3 release 0.07 scoop 100 scoop_time 0.05 fm_index 0.9 fm_ratio 0.5 vibrato 45 vibrato_rate 23 noise 0.12
+- note INSTR.TABLE 1000..1040hz delay 1560..1680ms hold 260ms glide -7st 338ms band 2300hz q 1.3 sweep 1500hz 338ms drive 35% gain 9% reverb 40% with table vocal morph 0.25 morph_env -0.25 morph_decay 0.12 attack 0.02 sustain 0.85 decay 0.3 release 0.07 scoop 100 scoop_time 0.05 fm_index 0.9 fm_ratio 0.5 vibrato 45 vibrato_rate 23 noise 0.12
 
 sfx SFX.DRIP bus 1 gain 246%
 - note INSTR.FM 700..1500hz glide +9st 70ms gain 7% with fm_ratio 1 fm_env 0.5 fm_decay 0.02 decay 0.09..0.16
