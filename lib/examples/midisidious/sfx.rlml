@@ -240,8 +240,19 @@ sfx SFX.BELL bus 1 gain 69%
 - sine A4 delay 40ms vibrato 4.3hz 6c env 60ms 4500ms gain 3% reverb 100%
 - sine 441.3hz delay 40ms vibrato 4.3hz 6c env 60ms 4500ms gain 3% reverb 100%
 
-sfx SFX.BELL.CHURCH bus 1
-- sine 100hz env 1ms 9ms
+> Kirkonkello: valetun kellon osasävelet, humina 1:2 ja mollissa soiva terssi.
+
+sfx SFX.BELL.CHURCH bus 1 gain 67%
+- sine 110.0hz env 2ms 5000ms vibrato 1.4hz 3c gain 13% reverb 40%
+- sine 220hz env 2ms 3750ms vibrato 1.7hz 3c gain 14% reverb 40%
+- sine 264.0hz env 2ms 3000ms vibrato 1.8hz 3c gain 10% reverb 40%
+- sine 330.0hz env 2ms 2500ms vibrato 2.0hz 3c gain 6% reverb 40%
+- sine 440hz env 2ms 2250ms vibrato 2.3hz 3c gain 13% reverb 40%
+- sine 572.0hz env 2ms 1500ms vibrato 2.7hz 3c gain 5% reverb 40%
+- sine 660hz env 2ms 1250ms vibrato 1.2hz 3c gain 4% reverb 40%
+- sine 902.0hz env 2ms 800ms vibrato 1.9hz 3c gain 4% reverb 40%
+- note INSTR.FM 1760hz hold 300ms gain 5% with fm_ratio 1.41 fm_env 4 fm_decay 0.05 decay 0.25
+- noise band 2500hz q 1 env 0ms 30ms gain 10%
 
 sfx SFX.BELL.SMALL bus 1
 - sine 100hz env 1ms 9ms
