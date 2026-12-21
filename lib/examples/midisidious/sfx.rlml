@@ -318,10 +318,21 @@ sfx SFX.BOOM bus 1 priority 9 pitch -2..2st gain 45%
 
 ## Taikuus
 
-sfx SFX.TELEPORT bus 1 priority 7 gain 98%
-- note INSTR.SYNC 220hz hold 300ms glide +24st 380ms low 5khz gain 9% with sustain 1 decay 0.6 release 0.06 sync 1.5 sync_env 2.5 sync_decay 0.4 unison 3 unison_detune 25 unison_width 1
-- note INSTR.TABLE 1760hz hold 60ms delay 330ms glide -24st 600ms gain 9% with table digi morph 1 morph_env -1 morph_decay 0.6 decay 0.8 unison 3 unison_detune 20 unison_width 1
-- noise band 600hz q 2 sweep 7khz 340ms env 320ms 60ms gain 16%
+> Teleportti: säröinen nousu ja repeämä 0,4 s kohdalla. Alla kasvaa hitaasti
+> kaksi suoraa SID-sahaa kvintissä, jotka jäävät soimaan pisimpään.
+
+sfx SFX.TELEPORT bus 1 priority 7 gain 48%
+- note INSTR.SYNC C3 hold 420ms glide +19st 400ms drive 40% low 400hz q 2 sweep 5khz 400ms env 380ms 40ms gain 9% reverb 40% with sustain 1 sync 2 sync_env 1 sync_decay 0.4 drift 15 unison 3 unison_detune 25 unison_width 1
+- sine F#5 glide +12st 400ms vibrato 9hz 40c env 380ms 60ms gain 3% reverb 150%
+- noise low 7khz q 1 sweep 250hz 140ms drive 60% delay 410ms env 0ms 220ms gain 22% reverb 60%
+- note INSTR.KNOCK 120hz delay 410ms glide -17st 200ms hold 300ms drive 40% gain 20% with fm_ratio 1.41 fm_env 4 decay 0.28
+- sine 3000..4200hz delay 480..550ms env 4ms 350ms pan -60% gain 2% reverb 220%
+- sine 3400..4700hz delay 570..640ms env 4ms 350ms pan 50% gain 2% reverb 220%
+- sine 3800..5200hz delay 660..730ms env 4ms 350ms pan -20% gain 2% reverb 220%
+- sine 4200..5700hz delay 750..820ms env 4ms 350ms pan 70% gain 2% reverb 220%
+- sine 3000..4200hz delay 840..910ms env 4ms 350ms pan -70% gain 2% reverb 220%
+- note INSTR.SYNC A3 hold 900ms gain 15% with sync 0 sync_env 0 sustain 1 decay 0.1 attack 0.7 release 2.0
+- note INSTR.SYNC E4 hold 900ms gain 13% with sync 0 sync_env 0 sustain 1 decay 0.1 attack 0.7 release 2.0
 
 sfx SFX.HEAL bus 1 gain 126%
 - note INSTR.TABLE F4 steps 90ms 0 4 7 12 hold 250ms gain 6% with table vocal attack 0.05 sustain 0.7 decay 0.6 release 0.7 morph_env 0.4 morph_decay 0.5 unison 3 unison_detune 14 unison_width 0.9 vibrato 14 vibrato_rate 5
