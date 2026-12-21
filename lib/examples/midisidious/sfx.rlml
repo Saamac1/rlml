@@ -53,10 +53,12 @@ sfx SFX.STEP bus 1 max 2 gap 40ms gain 47%
 - note INSTR.KNOCK 550..605hz vel 60..105 hold 160ms gain 2% with decay 0.09..0.13 fm_env 0.3..0.8
 - note INSTR.KNOCK 52..56hz hold 220ms glide -2st 60ms gain 5% with decay 0.18 fm_env 0.4
 
-sfx SFX.STEP.STONE bus 1 max 2 gap 40ms gain 148%
-- noise band 1700..2600hz q 1.2 env 1ms 35ms gain 34%
-- note INSTR.KNOCK 480..640hz vel 60..105 gain 9% with fm_ratio 2.3..3.1 fm_env 2..4 decay 0.03..0.05
-- note INSTR.KNOCK 90..110hz glide -6st 40ms gain 15% with fm_env 0..1 decay 0.06
+> Kivi: sama isku kirkkaampana ja lyhyempänä, ilman jälkisointia.
+
+sfx SFX.STEP.STONE bus 1 max 2 gap 40ms gain 64%
+- noise low 9khz q 1.2 sweep 1200hz 22ms drive 50% env 0ms 38ms gain 34..46%
+- note INSTR.KNOCK 820..980hz vel 80..110 gain 5% with fm_ratio 2.3..2.9 fm_env 2..4 fm_decay 0.012 decay 0.03..0.045
+- note INSTR.KNOCK 150..170hz glide -5st 30ms gain 9% with fm_env 0.5 decay 0.05
 
 sfx SFX.BUMP bus 1 gap 60ms gain 90%
 - noise low 320hz q 1 env 2ms 90ms gain 40%
