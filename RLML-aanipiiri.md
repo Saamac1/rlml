@@ -403,7 +403,7 @@ voice VOICE.HERO.SEAT3 pitch 95hz formant 94% breath 15%
 | `engine` | komennot ja tapahtumat, väylät, ducking, tilat, master |
 | `out` | cpal-ulostulo, hiljainen taustajärjestelmä, WAV-renderöijä |
 
-**Riippuvuudet:** cpal (äänilaite), rtrb (komento- ja tapahtumajonot), midisidious (MIDI, polkuriippuvuus `../midisidious/rust`), symphonia ominaisuuksin `wav`, `ogg`, `vorbis` ja `mp3` (näytteet; puhdas Rust, toimii myös wasmissa), kuiskaaja (puhe, polku- tai git-riippuvuus), hound (vain testeissä).
+**Riippuvuudet:** cpal (äänilaite), rtrb (komento- ja tapahtumajonot), midisidious (MIDI, git-riippuvuus julkisesta reposta Saamac1/midisidious, lukittu committiin; paikallista kehitystä varten `[patch]` polkuun `../midisidious/rust`), symphonia ominaisuuksin `wav`, `ogg`, `vorbis` ja `mp3` (näytteet; puhdas Rust, toimii myös wasmissa), kuiskaaja (puhe, polku- tai git-riippuvuus), hound (vain testeissä).
 
 **Säikeet:**
 
