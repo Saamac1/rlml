@@ -217,6 +217,20 @@ sfx SFX.CHEST bus 1 gain 78%
 - sine 3000..3700hz delay 760..840ms env 4ms 400ms gain 1% reverb 220%
 - sine 4200..5200hz delay 900..1000ms env 4ms 400ms gain 1% reverb 220%
 
+> Tyhjä arkku: sama avaus ilman hohtoa, ja lopuksi yksi matala harpun nuotti,
+> jossa on tritonus.
+
+sfx SFX.CHEST.EMPTY bus 1 gain 78%
+- note INSTR.FM 1500..1750hz gain 6% with fm_ratio 1.71 fm_env 5 fm_decay 0.02 decay 0.05
+- note INSTR.KNOCK 260..300hz vel 90..110 gain 13% with fm_ratio 2.3 fm_env 3 decay 0.07
+- note INSTR.SYNC 62..72hz delay 110ms hold 520ms glide +5st 520ms band 900hz q 3 sweep 1260hz 520ms env 40ms 90ms 75% 80ms gain 30% with sustain 1 sync 3..4 sync_env 0 drift 50 noise 0.15 vibrato 200 vibrato_rate 12..15 vibrato_delay 0.52 vibrato_tone 1.6 filter band cutoff 900 resonance 2 filter_env 0 filter_key 0 filter_vel 0
+- note INSTR.SYNC 62..72hz delay 110ms hold 520ms glide +5st 520ms band 2160hz q 4 env 70ms 90ms 70% 70ms gain 10% with sustain 1 sync 5 sync_env 0 drift 50 vibrato 200 vibrato_rate 12..15 vibrato_delay 0.52 vibrato_tone 1.6 filter band cutoff 2160 resonance 2 filter_env 0 filter_key 0 filter_vel 0
+- noise low 2500hz q 1 sweep 180hz 60ms drive 40% delay 640ms env 0ms 110ms gain 24..30%
+- note INSTR.KNOCK 95hz delay 640ms glide -5st 90ms hold 200ms gain 16% with fm_ratio 1.5 fm_env 0.8 decay 0.18
+- note GM 47 C4 vel 95 delay 820ms hold 800ms gain 24% with release 0.6
+- note GM 47 F#3 vel 85 delay 820ms hold 800ms gain 16% with release 0.6
+- note GM 47 C3 vel 90 delay 820ms hold 800ms gain 14% with release 0.6
+
 sfx SFX.BELL bus 1 gain 96%
 - note GM 15 A3 hold 1500ms gain 20% with release 2.5
 - note INSTR.FM A3 hold 3500ms gain 9% with fm_ratio 1.4 fm_index 0.4 fm_env 3 fm_decay 0.9 decay 3.5 detune 5
