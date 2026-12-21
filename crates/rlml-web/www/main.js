@@ -5,7 +5,8 @@
 // the pads' raw events, which only the page can read.
 //
 // URL parameters: `seed=N`, `stats` shows the times of draw and the steps
-// in the corner. Without a seed the page takes a new one (M 5.1) and writes
+// in the corner, `mute` plays without sound. The sound starts with the
+// first key or touch, as a page may not sound before (startSound). Without a seed the page takes a new one (M 5.1) and writes
 // it in the address, so a reload or a shared link plays the same game.
 
 import init, { key_binding, mouse_binding, wheel_binding, Pads } from './pkg/rlml_web.js';
@@ -375,6 +376,46 @@ function pollPads(pads) {
   requestAnimationFrame(() => pollPads(pads));
 }
 
+// the game's sound: an AudioWorklet (audio.js) that plays what the
+// worker renders, through a port of their own. The context is made in
+// the first key's or touch's handler, as browsers ask.
+let hasSound = false;
+let sound = null;
+
+function startSound() {
+  if (sound || !hasSound || !worker || params.has('mute')) return;
+  let ctx;
+  try {
+    ctx = new AudioContext({ sampleRate: 44100, latencyHint: 'interactive' });
+  } catch (e) {
+    // a browser that will not run at 44.1 kHz: the worklet resamples
+    ctx = new AudioContext({ latencyHint: 'interactive' });
+  }
+  sound = ctx;
+  ctx.resume();
+  ctx.audioWorklet
+    .addModule('audio.js')
+    .then(() => {
+      const node = new AudioWorkletNode(ctx, 'rlml-sound', { numberOfInputs: 0, outputChannelCount: [2] });
+      node.connect(ctx.destination);
+      // for the console: `rlmlSound.ctx.state`, an analyser on `node`
+      globalThis.rlmlSound = { ctx, node };
+      const ch = new MessageChannel();
+      node.port.postMessage({ port: ch.port1 }, [ch.port1]);
+      worker.postMessage({ t: 'audio', port: ch.port2 }, [ch.port2]);
+    })
+    .catch((e) => console.warn('rlml-web: no sound:', e));
+}
+
+addEventListener('keydown', startSound, { capture: true });
+addEventListener('pointerdown', startSound, { capture: true });
+// a hidden page is silent, and its worker renders nothing ahead
+document.addEventListener('visibilitychange', () => {
+  if (!sound) return;
+  if (document.hidden) sound.suspend();
+  else sound.resume();
+});
+
 async function start() {
   await init();
   const res = await fetch('game.json');
@@ -387,6 +428,7 @@ async function start() {
     switch (m.t) {
       case 'ready':
         bound = new Set(m.keys);
+        hasSound = !!m.sound;
         message.hidden = true;
         statsBox.hidden = !params.has('stats');
         try {

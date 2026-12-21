@@ -170,7 +170,11 @@ struct Source {
 
 fn open(path: &Path) -> Result<Source, String> {
     let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
-    let mss = MediaSourceStream::new(Box::new(file), Default::default());
+    open_source(Box::new(file))
+}
+
+fn open_source(media: Box<dyn symphonia::core::io::MediaSource>) -> Result<Source, String> {
+    let mss = MediaSourceStream::new(media, Default::default());
     // the format is told from the content, not the file's extension
     let probed = symphonia::default::get_probe()
         .format(
@@ -269,6 +273,15 @@ fn decode(mut src: Source, pcm: &Pcm) -> Result<(), String> {
 /// Decodes a whole file.
 pub fn load(path: &Path) -> Result<Pcm, String> {
     let src = open(path)?;
+    let pcm = Pcm::empty(src.rate, src.channels);
+    decode(src, &pcm)?;
+    Ok(pcm)
+}
+
+/// Decodes a whole file from its bytes (the browser's game holds its
+/// files in memory).
+pub fn load_bytes(data: Vec<u8>) -> Result<Pcm, String> {
+    let src = open_source(Box::new(std::io::Cursor::new(data)))?;
     let pcm = Pcm::empty(src.rate, src.channels);
     decode(src, &pcm)?;
     Ok(pcm)

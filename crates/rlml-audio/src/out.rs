@@ -252,6 +252,42 @@ impl Device {
     }
 }
 
+impl crate::circuit::Circuit for Device {
+    fn play(&mut self, sfx: usize, args: Play, delay: u32) -> Handle {
+        Device::play(self, sfx, args, delay)
+    }
+    fn stop(&mut self, h: Handle, fade: u32) {
+        Device::stop(self, h, fade)
+    }
+    fn set_room(&mut self, room: Option<usize>, fade: u32) {
+        Device::set_room(self, room, fade)
+    }
+    fn set_ambience(&mut self, sfx: Option<usize>, fade: u32) {
+        Device::set_ambience(self, sfx, fade)
+    }
+    fn set_music(&mut self, song: Option<usize>, fade: u32, from_ms: u32) {
+        Device::set_music(self, song, fade, from_ms)
+    }
+    fn set_music_sound(&mut self, sfx: Option<usize>, fade: u32) {
+        Device::set_music_sound(self, sfx, fade)
+    }
+    fn stinger(&mut self, song: usize) {
+        Device::stinger(self, song)
+    }
+    fn set_volume(&mut self, role: Option<Role>, volume: f32) {
+        Device::set_volume(self, role, volume)
+    }
+    fn swap_bank(&mut self, bank: Bank) {
+        Device::swap_bank(self, bank)
+    }
+    fn steer(&mut self, h: Handle, gain: f32, pan: f32, far: bool) {
+        Device::steer(self, h, gain, pan, far)
+    }
+    fn set_bus_volume(&mut self, bus: usize, to: f32, fade: f32) {
+        Device::set_bus_volume(self, bus, to, fade)
+    }
+}
+
 fn apply(e: &mut Engine, c: Command) -> Option<Swapped> {
     match c {
         Command::Bank(bank, last) => return Some(e.swap_bank(bank, last)),

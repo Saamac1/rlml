@@ -15,7 +15,7 @@ Tämä on alun perin luonnos speksin laajennukseksi ja ohje Claude Codelle. Siin
 ## Päätökset (ehdotus)
 
 - **Pico-kohde jää taka-alalle.** Ydin on tavallinen `std`-Rust, mutta renderöinti ei varaa muistia eikä lukitse. Siirto `no_std`:hen on myöhemmin mahdollinen, mutta sitä ei suunnitella nyt.
-- **Uusi crate `crates/rlml-audio`.** Se sisältää piirin, datan latauksen moottorin mallista, MIDI-soittimen, näytteiden purun ja puhekanavan. `rlml-app` ja `rlml-tui` avaavat äänilaitteen cpalilla. `rlml-web` saa äänen myöhemmin AudioWorkletin kautta (luku 9).
+- **Uusi crate `crates/rlml-audio`.** Se sisältää piirin, datan latauksen moottorin mallista, MIDI-soittimen, näytteiden purun ja puhekanavan. `rlml-app` ja `rlml-tui` avaavat äänilaitteen cpalilla. `rlml-web` soittaa saman piirin selaimessa AudioWorkletin kautta (luku 9).
 - **Ydin ei tunne ääniä.** `rlml-core` tuottaa esitystapahtumia (`play`, `say`, kuullut äänet, `music`), ja `rlml-app` välittää ne piirille välikehyksen aikaleimalla. Core pysyy ilman ääniriippuvuuksia.
 - **MIDI midisidiouksella** (päätös 20.12.2026). Kappaleet ja tehosteiden `note`-kerrokset soittaa midisidiouksen Rust-versio, ja soittimet kirjoitetaan sen avaimilla. Lohko `drums` ja alilohko `channels:` jäävät pois (luku 5).
 - **Lohkon nimi on `sfx`** (päätös 18.12.2026). Se ei sekoitu pelimaailman äänen komponenttiin `- sound LAJI` eikä osioon `sounds` (D 12.3). Uudet sanat `sfx`, `instrument`, `curve`, `wave`, `room`, `voice` ja `mood` ovat sanastoa ja kirjoitetaan pienillä, ja kerrosten kentät (`glide`, `steps`, …) ovat moottorin sanastoa.
@@ -414,7 +414,15 @@ voice VOICE.HERO.SEAT3 pitch 95hz formant 94% breath 15%
 
 **Reaaliaikasäännöt:** renderöinnissä ei ole muistinvarausta, lukkoja, tiedosto-operaatioita eikä tulostusta. Testissä laskeva allokaattori kaatuu, jos `render` varaa muistia. Denormaalit vältetään asettamalla FTZ/DAZ callbackin alussa ja lisäksi nollaamalla takaisinkytkettyjen tilojen pienet arvot (|x| < 1e-20).
 
-**Web.** `rlml-web` ajaa saman piirin wasmina AudioWorkletProcessorissa, ja komennot kulkevat MessagePortilla. Virrat puretaan pääsäikeessä, ja puhe-etupää ajetaan Web Workerissa. Tämä on myöhempi vaihe, eikä ydin riipu siitä.
+**Web (tehty 21.12.2026).** Piiri ajetaan wasmina pelin Web Workerissa, samassa säikeessä kuin peli, joten komennot menevät suoraan moottorille (`rlml_audio::circuit::Local`).
+- Worker renderöi 1024 kehyksen palan kerrallaan noin 0,1 s edelle ja lähettää palat AudioWorkletille (`www/audio.js`) omalla MessagePortillaan.
+- Worklet soittaa palat järjestyksessä ja kertoo workerille, montako kehystä se on soittanut.
+- Konteksti avataan 44,1 kHz:llä. Jos selain ei suostu siihen, worklet uudelleennäytteistää lineaarisesti.
+- Selain sallii äänen vasta ensimmäisen näppäimen tai kosketuksen jälkeen. Sitä ennen piiri pudottaa kertaäänet ja stingerit, koska ne soisivat myöhässä kaikki kerralla. Tila, taustaääni ja musiikki pysyvät voimassa ja alkavat äänen mukana.
+- Piilotettu välilehti on hiljaa. Osoitteen `?mute` soittaa pelin ilman ääntä.
+- `bundle.sh` vie pelin äänitiedostot (MIDI, `.himmeli.cfg`, WAV, OGG, MP3) `game.json`iin base64:nä (`blobs`). Pankki lukee ne muistista (`parse::read_game_from`), ja `stream` puretaan kokonaan, koska selaimessa ei ole purkusäiettä.
+- Äänikäskyjen silta on yhteinen päätteen kanssa (`rlml_app::circuit`, ominaisuus `audio`).
+- Puhe ei ole vielä selaimessa.
 
 ## 10. Siirtymä ja hyväksyntä
 

@@ -4,6 +4,8 @@
 //! (`rlml-web`) share it.
 
 pub mod app;
+#[cfg(feature = "audio")]
+pub mod circuit;
 pub mod cursor;
 pub mod debug;
 pub mod draw;

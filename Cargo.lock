@@ -843,6 +843,7 @@ name = "rlml-app"
 version = "0.1.0"
 dependencies = [
  "gilrs",
+ "rlml-audio",
  "rlml-core",
  "termplate-core",
 ]
@@ -885,6 +886,7 @@ dependencies = [
  "gilrs",
  "js-sys",
  "rlml-app",
+ "rlml-audio",
  "rlml-core",
  "termplate-core",
  "wasm-bindgen",
