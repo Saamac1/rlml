@@ -231,10 +231,20 @@ sfx SFX.CHEST.EMPTY bus 1 gain 78%
 - note GM 47 F#3 vel 85 delay 820ms hold 800ms gain 16% with release 0.6
 - note GM 47 C3 vel 90 delay 820ms hold 800ms gain 14% with release 0.6
 
-sfx SFX.BELL bus 1 gain 96%
-- note GM 15 A3 hold 1500ms gain 20% with release 2.5
-- note INSTR.FM A3 hold 3500ms gain 9% with fm_ratio 1.4 fm_index 0.4 fm_env 3 fm_decay 0.9 decay 3.5 detune 5
-- note INSTR.FM 1056hz hold 600ms gain 3% with fm_ratio 2.41 fm_env 3 fm_decay 0.1 decay 0.6
+> Temppelikello: pehmeä isku ja pitkä, hitaasti huojuva sointi.
+
+sfx SFX.BELL bus 1 gain 69%
+- note INSTR.FM A3 hold 4s gain 14% reverb 40% with fm_ratio 3.5 fm_index 0.6 fm_env 3 fm_decay 0.7 decay 4 detune 4
+- note INSTR.FM E4 hold 3s gain 6% reverb 40% with fm_ratio 1.41 fm_index 0.3 fm_env 2 fm_decay 0.5 decay 3 detune 5
+- note GM 15 A3 hold 1500ms gain 10% with release 2
+- sine A4 delay 40ms vibrato 4.3hz 6c env 60ms 4500ms gain 3% reverb 100%
+- sine 441.3hz delay 40ms vibrato 4.3hz 6c env 60ms 4500ms gain 3% reverb 100%
+
+sfx SFX.BELL.CHURCH bus 1
+- sine 100hz env 1ms 9ms
+
+sfx SFX.BELL.SMALL bus 1
+- sine 100hz env 1ms 9ms
 
 ## Ovet
 
