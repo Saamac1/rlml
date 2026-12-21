@@ -11,11 +11,14 @@ component LISTENER
 game
 - LISTENER
 
+> Jokaisella lajilla on efektikirjaston ääni (std/sfx.rlml). Askel valitsee
+> äänensä lattian tilestä.
+
 sounds
-- SOUND.STEP level 3
-- SOUND.SNEAK level 1
-- SOUND.FIGHT level 6
-- SOUND.SHOT level 4
+- SOUND.STEP level 3 effect SFX.STEP by tile
+- SOUND.SNEAK level 1 effect SFX.SNEAK
+- SOUND.FIGHT level 6 effect SFX.HIT
+- SOUND.SHOT level 4 effect SFX.SHOT
 
 messages
 - MESSAGE.SENSE.HEARD SOUND

@@ -213,7 +213,7 @@ changes name_area(a: area, n: label, [exact: bool], [text: text]) -> none genera
 
 # Kohtaukset ja tallennus
 changes start(k: scene, [scope: name], [bind: entity|collection]) -> handle
-changes stop(h: handle) -> none
+changes stop(h: handle, [fade: time]) -> none
 changes stop(track: name) -> none coroutine
 present say(key: name, …, [speaker: entity]) -> none coroutine
 present log(key: name, …, [speaker: entity]) -> none
@@ -223,7 +223,12 @@ changes autosave() -> none
 changes delete_save(target: ?) -> none
 
 # Esitys
-present play(sound: name, [at: area]) -> none
+present play(sound: name, [at: area], [gain: percent], [pitch: number], [by: text]) -> handle
+present room(r: name|none, [fade: time]) -> none
+present ambience(a: name|none, [fade: time]) -> none
+present music(song: name|none, [fade: time], [from: time]) -> none
+present stinger(song: name) -> none
+present bus_volume(bus: number, to: percent, [fade: time]) -> none
 present pan(c: camera, to: area) -> none
 present shake(c: camera, strength: number) -> none
 present fade(v: light, to: percent) -> none

@@ -1519,7 +1519,18 @@ impl Parser {
                     _ => return Ok(e),
                 }
             } else if self.eat_op("(") {
-                let args = self.args()?;
+                let mut args = self.args()?;
+                // `play(…, by: tile)`: the word names the lookup, not the
+                // engine function `tile` (D 12.7)
+                if matches!(&e.kind, ExprKind::Word(w) if w == "play") {
+                    for a in &mut args {
+                        if a.name.as_deref() == Some("by")
+                            && matches!(&a.value.kind, ExprKind::Word(w) if w == "tile")
+                        {
+                            a.value.kind = ExprKind::Str("tile".into());
+                        }
+                    }
+                }
                 e = Expr {
                     pos: e.pos,
                     kind: ExprKind::Call(Box::new(e), args),

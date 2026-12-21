@@ -56,9 +56,19 @@ pub const BLOCK_KINDS: &[&str] = &[
     "panel",
     "sounds",
     "mod",
+    // the sound circuit's blocks (D 12): the engine names them, and the
+    // circuit reads them (RLML-aanipiiri)
+    // (`audio "FILE" as NAME` becomes an `audio` block below)
+    "sfx",
+    "room",
+    "curve",
+    "wave",
+    "bus",
+    "duck",
+    "instrument",
 ];
 
-pub const DRAWING_KINDS: &[&str] = &["map", "prefab", "layout", "panel"];
+pub const DRAWING_KINDS: &[&str] = &["map", "prefab", "layout", "panel", "curve", "wave"];
 
 /// Sections without a name; their header words are all arguments, and rows
 /// from every file merge by row key (D 4.8).
@@ -80,13 +90,16 @@ pub const SECTION_KINDS: &[&str] = &[
     "layers",
     "messages",
     "sounds",
+    // `bus N …` and `duck … under …` are settings of the mixer, not names
+    "bus",
+    "duck",
 ];
 
 /// Blocks whose name is optional: a library's unnamed `game` or `profile`
 /// adds components (D 3.3, D 3.5).
 pub const OPTIONAL_NAME_KINDS: &[&str] = &["game", "profile"];
 
-pub const SUB_BLOCKS: &[&str] = &["legend", "vars", "at"];
+pub const SUB_BLOCKS: &[&str] = &["legend", "vars", "at", "events"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Modifier {
@@ -496,7 +509,7 @@ pub fn parse(file: &str, src: &str) -> Result<ParsedFile, Vec<Diagnostic>> {
                     file,
                     lineno,
                     if lang.is_empty() {
-                        "a code block must hold RogueScript (```roguescript) or the drawing of the map, prefab, layout or panel above it".to_string()
+                        "a code block must hold RogueScript (```roguescript) or the drawing of the map, prefab, layout, panel, curve or wave above it".to_string()
                     } else {
                         format!("unknown code block language `{lang}`")
                     },
@@ -616,6 +629,72 @@ pub fn parse(file: &str, src: &str) -> Result<ParsedFile, Vec<Diagnostic>> {
                     }
                     continue;
                 }
+                // `workdir "FOLDER"` sets the folder of this file's sound
+                // paths; the circuit's reader reads it (D 12.1)
+                Some("workdir") => {
+                    flush(&mut current, &mut out);
+                    state = State::Outside;
+                    let rest = code_trimmed["workdir".len()..].trim();
+                    if !(rest.len() >= 2 && rest.starts_with('"') && rest.ends_with('"')) {
+                        errors.push(Diagnostic::error(
+                            file,
+                            lineno,
+                            "`workdir` takes one \"FOLDER\"",
+                        ));
+                    }
+                    continue;
+                }
+                // `[preload] audio "FILE" as NAME …` names a sound: a block
+                // `audio NAME "FILE" …` for the model (D 12.1); `midi` a
+                // song, whose items are its settings
+                Some("audio" | "preload" | "midi") => {
+                    flush(&mut current, &mut out);
+                    seen_definition = true;
+                    let rest = code_trimmed
+                        .strip_prefix("preload")
+                        .unwrap_or(code_trimmed)
+                        .trim_start();
+                    let kind = if rest.starts_with("midi") {
+                        "midi"
+                    } else {
+                        "audio"
+                    };
+                    let rest = rest.strip_prefix(kind).unwrap_or("").trim_start();
+                    let parsed = rest
+                        .strip_prefix('"')
+                        .and_then(|r| r.split_once('"'))
+                        .and_then(|(path, after)| {
+                            let after = after.trim_start().strip_prefix("as ")?.trim_start();
+                            let (name, more) =
+                                after.split_once(char::is_whitespace).unwrap_or((after, ""));
+                            Some(format!("{kind} {name} \"{path}\" {more}"))
+                        });
+                    match parsed.map(|line| {
+                        parse_header(file, lineno, &line, Modifier::None, kind, &out.namespace)
+                    }) {
+                        Some(Ok(b)) => {
+                            current = Some(b);
+                            state = if kind == "midi" {
+                                State::Body
+                            } else {
+                                State::Closed
+                            };
+                        }
+                        Some(Err(e)) => {
+                            errors.push(e);
+                            state = State::Closed;
+                        }
+                        None => {
+                            errors.push(Diagnostic::error(
+                                file,
+                                lineno,
+                                format!("`{kind}` is `{kind} \"FILE\" as NAME …`"),
+                            ));
+                            state = State::Closed;
+                        }
+                    }
+                    continue;
+                }
                 Some("language") => {
                     let lang: Vec<&str> = words.collect();
                     if seen_definition || !out.entries.is_empty() {
@@ -702,17 +781,8 @@ pub fn parse(file: &str, src: &str) -> Result<ParsedFile, Vec<Diagnostic>> {
                     "item outside a block".to_string()
                 } else if line.starts_with(char::is_whitespace) {
                     format!("unexpected text `{trimmed}`")
-                } else if [
-                    "workdir",
-                    "audio",
-                    "audioscript",
-                    "preload",
-                    "render",
-                    "buses",
-                ]
-                .contains(&word)
-                {
-                    format!("`{word}`: audio declarations (D 12) are not supported yet")
+                } else if ["audioscript", "render", "drums", "voice", "mood"].contains(&word) {
+                    format!("`{word}`: these sound declarations (D 12) are not supported yet")
                 } else {
                     format!("unknown block kind `{word}`")
                 };

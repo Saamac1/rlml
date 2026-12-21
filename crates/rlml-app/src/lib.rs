@@ -13,3 +13,4 @@ pub mod join;
 pub mod menu;
 pub mod pad;
 pub mod panel;
+pub mod sound;

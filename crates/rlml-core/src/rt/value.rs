@@ -318,6 +318,9 @@ pub struct Sound {
     pub level: i64,
 }
 
+/// The bit of a `play` handle (M 9.3); a scene's handle has it clear.
+pub const SOUND_HANDLE: u64 = 1 << 62;
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
     Number(i64),
@@ -465,6 +468,7 @@ impl fmt::Display for Value {
             Value::Component(c) => write!(f, "{}(…)", c.name),
             Value::Sound(s) => write!(f, "sound {}", s.kind),
             Value::Time(ms) => write!(f, "{ms}ms"),
+            Value::Handle(h) if h & SOUND_HANDLE != 0 => write!(f, "sound#{}", h & !SOUND_HANDLE),
             Value::Handle(h) => write!(f, "scene#{h}"),
             Value::Size(w, h) => write!(f, "{w}x{h}"),
             Value::All => f.write_str("all"),

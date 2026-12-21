@@ -6,20 +6,33 @@
 
 ```
 sounds
-- SOUND.STEP level 3
-- SOUND.SNEAK level 1
-- SOUND.FIGHT level 6
-- SOUND.SHOT level 4
+- SOUND.STEP level 3 effect SFX.STEP by tile
+- SOUND.SNEAK level 1 effect SFX.SNEAK
+- SOUND.FIGHT level 6 effect SFX.HIT
+- SOUND.SHOT level 4 effect SFX.SHOT
 ```
 
-STD:n äänillä ei ole efektiä. Peli antaa sen korvaamalla rivin: `- override STD.SOUND.STEP level 3 effect SFX.STEP`.
+Jokainen laji soi efektikirjaston äänellä (alla). Askel on puuta, ja tilen ominaisuus antaa lattialle oman äänen: `- FLOOR effect STD.SOUND.STEP SFX.STEP.STONE`. Peli vaihtaa lajin äänen korvaamalla rivin: `- override STD.SOUND.STEP level 3 effect SFX.MY_STEP`.
 
-**MIDI-oletussoittimet** (dataformaatit, luku [12.9](../dataformaatit/12-aanten-ilmoitukset.md#129-midi-soittimet-ja-rummut)). STD toimittaa General MIDI -ryhmien soittimet `STD.INSTR.GM.PIANO`, `CHROMATIC`, `ORGAN`, `GUITAR`, `BASS`, `STRINGS`, `ENSEMBLE`, `BRASS`, `REED`, `PIPE`, `LEAD`, `PAD`, `FX`, `ETHNIC`, `PERCUSSIVE` ja `SOUND_FX` sekä rummut `STD.DRUMS.GM` (tiedosto `lib/std/instruments.rlml`). Ryhmä valitaan kanavan ensimmäisestä soitinvaihdosta (ohjelmat 0–7 piano, 8–15 kromaattinen ja niin edelleen kahdeksan ohjelman ryhmissä). Soundit seuraavat chiptune-tapaa: basso on kolmio, urut ja liidit kanttia, jouset ja vaskit sahaa ja huilut siniä. Peli korvaa ryhmän tai yksittäisen soittimen `override`-rivillä:
+**Efektikirjasto** (tiedosto `lib/std/sfx.rlml`, dataformaatit luku [12](../dataformaatit/12-aanten-ilmoitukset.md)). Pohjana ovat Kapteeni Aaltolan synth.c:n tehosteet, ja sävelmäiset tehosteet soivat midisidiouksen General MIDI -soittimilla. Peli käyttää ääniä nimillä (`play(SFX.DOOR)`, kartan `room ROOM.CAVE ambience AMB.CAVE`) ja korvaa minkä tahansa `override`-lohkolla (`override sfx STD.SFX.DOOR`).
+
+| Ryhmä | Nimet |
+| --- | --- |
+| väylät | 1 tehosteet (kaikuun), 2 musiikki, 3 puhe, 4 taustaäänet |
+| tilat | `ROOM.OPEN` (ei kaikua), `ROOM.HALL` (vähän kaikua), `ROOM.CAVE` (paljon kaikua) |
+| taustaäänet | `AMB.SEA` (meri, tuuli, lokit ja narina), `AMB.HOLD` (laivan ruuma), `AMB.CAVE` (veto ja tippuva vesi) |
+| liike ja taistelu | `SFX.STEP`, `SFX.STEP.STONE`, `SFX.SNEAK`, `SFX.BUMP`, `SFX.HIT`, `SFX.SHOT`, `SFX.TRAVEL` |
+| esineet | `SFX.PICKUP`, `SFX.TREASURE`, `SFX.KEY`, `SFX.MAGIC`, `SFX.CHEST`, `SFX.BELL` |
+| ovet | `SFX.DOOR`, `SFX.DOOR_CLOSE`, `SFX.UNLOCK` |
+| ruuti | `SFX.FUSE`, `SFX.BOOM`, `SFX.BLAST` |
+| taustaäänten tapahtumat | `SFX.GULL`, `SFX.CREAK`, `SFX.DRIP` |
+| soittimet | `INSTR.GLOCK`, `INSTR.MUSIC_BOX`, `INSTR.CELESTA`, `INSTR.VIBES`, `INSTR.BELL` |
+
+**MIDI-oletussoittimet** (dataformaatit, luku [12.9](../dataformaatit/12-aanten-ilmoitukset.md#129-midi-kappaleet-ja-soittimet)). General MIDI -soittimet ja -rummut tulevat midisidiouksesta, joten STD ei toimita omia soittimia. Kappaleen kanava saa soittimensa kappaleen soitinvaihdoista, ja tehoste soittaa saman soittimen kerroksella `note GM P` tai rummut kerroksella `note DRUMS NUOTTI`. Peli muuttaa kappaleen soittimia kappaleen vieressä olevalla `.himmeli.cfg`-tiedostolla tai `midi`-ilmoituksen kohdilla, ja omat tehostesoittimensa se kirjoittaa `instrument`-lohkoina:
 
 ```
-override instrument STD.INSTR.GM.BASS
-- triangle env 2ms 300ms 70% 60ms
-- pulse 12% -12st env 2ms 120ms 0% 40ms gain 15%
+instrument INSTR.BASS program 34
+- wave triangle release 0.06
 ```
 
 **Viestit** (dataformaatit, luku [11.4](../dataformaatit/11-kayttoliittyman-data.md#114-viestit-ja-loki)). Nimiavaruudessa `STD` avaimet ovat muotoa `STD.MESSAGE.…`, ja ryhmät toimivat luokkina:

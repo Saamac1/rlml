@@ -23,7 +23,8 @@ use termplate_term::{Screen, TtyGuard, map_event, no_color_from_env, terminal_si
 /// error ends the game and is returned after the terminal is restored.
 /// `log_out` gets the last game's input log (M 4.4), also when a runtime
 /// error ends it. The game's data folder `data` keeps its saves in
-/// `saves/` and its profile (D 3.2).
+/// `saves/` and its profile (D 3.2). `sound` plays the game's sound; the
+/// game is silent without it (M 7.6).
 pub fn play<'m>(
     m: &'m Model,
     seed: u64,
@@ -31,6 +32,7 @@ pub fn play<'m>(
     data: Option<&std::path::Path>,
     dev: Option<Reloader<'m>>,
     debug: Option<DebugSetup>,
+    sound: Option<Box<dyn rlml_app::sound::SoundOut>>,
 ) -> Result<(), String> {
     // the mouse is on unless the player's settings turn it off (D 3.2)
     let mouse = m.settings().get("mouse").and_then(|i| i.word(1)) != Some("off");
@@ -39,6 +41,7 @@ pub fn play<'m>(
     let no_color = no_color_from_env(std::env::var("NO_COLOR").ok().as_deref());
     let mut screen = Screen::new(tty, StyleSheet::default(), no_color);
     let mut app = App::new(m, seed, terminal_size())?;
+    app.set_sound(sound);
     // a terminal with the kitty keyboard protocol tells when a key is let
     // go, so `latch` holds there (RLML-tahti step 4)
     let enhanced = KeyboardFlags::push();
@@ -122,8 +125,11 @@ fn run(
     let mut feed = Feed::default();
     loop {
         // in-between frames first, each shown `frame` long (M 7.2)
+        let mut cues = std::mem::take(&mut app.frame_cues).into_iter();
         for f in std::mem::take(&mut app.frames) {
             screen.draw(&f).map_err(io)?;
+            // a frame's sounds play as it shows (M 7.6)
+            app.play_cues(cues.next().unwrap_or_default());
             std::thread::sleep(app.frame_time());
         }
         // a stop drew over the game, and its time is not the game's

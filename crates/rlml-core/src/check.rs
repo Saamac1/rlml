@@ -82,6 +82,7 @@ const GAME_FIELDS: &[&str] = &[
     "party",
     "leash",
     "pace",
+    "music",
 ];
 
 const SETTINGS: &[&str] = &[
@@ -95,6 +96,13 @@ const SETTINGS: &[&str] = &[
     "external",
     "external_timeout",
     "mouse",
+    // the player's sound (D 12.11)
+    "volume",
+    "volume_sfx",
+    "volume_music",
+    "volume_speech",
+    "volume_ambience",
+    "speech",
     "targeting",
 ];
 
@@ -131,6 +139,7 @@ pub fn check(m: &Model, main: &str, r: &mut Report) {
     c.texts();
     c.keys(calls_pace);
     c.menus();
+    c.sound_refs();
     c.code();
     c.std_shadowing();
     c.unused_tiles();
@@ -741,6 +750,7 @@ impl Checker<'_> {
             ("leader", &[Kind::Query]),
             ("rest", &[Kind::Command]),
             ("follow_ai", &[Kind::Ai]),
+            ("music", &[Kind::Query]),
         ];
         // `pace 100ms`: a time above 0, and the `rest` command it runs
         if let Some(item) = fields.get("pace") {
@@ -776,6 +786,18 @@ impl Checker<'_> {
                     None => self.r.push(item.err(format!("`{field}` takes one NAME"))),
                 }
             }
+        }
+        // `music`: `query Q() -> name` (D 12.8)
+        if let Some(item) = fields.get("music")
+            && let Some(n) = one(item)
+            && let Ok(d) = self.m.resolve_kind(ns, &n, &[Kind::Query])
+            && let crate::model::Source::Decl(decl) = &d.source
+            && let crate::rs::ast::ItemKind::Function { params, .. } = &decl.item.kind
+            && params.iter().any(|p| p.default.is_none())
+        {
+            self.r.push(item.err(format!(
+                "`music`: `{n}` takes no parameters; it gives a song's name or `none` (D 12.8)"
+            )));
         }
         // `neighbors`: `query Q(m: name) -> list name` (D 3.3)
         if let Some(item) = fields.get("neighbors")
@@ -1024,6 +1046,14 @@ impl Checker<'_> {
                     Some("`pace` takes a factor such as `1.5x` (D 3.2)".into())
                 }
                 "latch" if !["on", "off"].contains(&v) => Some("`latch` is on or off".into()),
+                "speech" if !["on", "off"].contains(&v) => Some("`speech` is on or off".into()),
+                k if k == "volume" || k.starts_with("volume_") => {
+                    let ok = item.tokens.len() == 2
+                        && v.strip_suffix('%')
+                            .and_then(|n| n.parse::<u32>().ok())
+                            .is_some_and(|n| n <= 100);
+                    (!ok).then(|| format!("`{k}` takes a share from `0%` to `100%` (D 12.11)"))
+                }
                 // `hurry 1.5x` or `hurry off` (D 3.2)
                 "hurry"
                     if !item.word(1).is_some_and(|w| {
@@ -1159,7 +1189,7 @@ impl Checker<'_> {
                 let prop = row.tokens[i].text.as_str();
                 let end = (i + 1..row.tokens.len())
                     .find(|&j| {
-                        ["blocks", "only", "lit", "forget", "height"]
+                        ["blocks", "only", "lit", "forget", "height", "effect"]
                             .contains(&row.tokens[j].text.as_str())
                     })
                     .unwrap_or(row.tokens.len());
@@ -1189,8 +1219,18 @@ impl Checker<'_> {
                     "height" => {
                         Err("`height` takes a whole number level or `index` (D 7.5)".to_string())
                     }
+                    // `effect KIND SOUND`: the tile's own sound for a kind,
+                    // or for `play` of a sound (D 12.7)
+                    "effect" if args.len() == 2 => {
+                        let ns = row.namespace.as_deref();
+                        self.m
+                            .resolve_kind(ns, &args[0].text, &[Kind::Sound, Kind::Sfx])
+                            .and_then(|_| self.m.resolve_kind(ns, &args[1].text, &[Kind::Sfx]))
+                            .map(|_| ())
+                    }
+                    "effect" => Err("`effect` is `effect KIND SOUND` (D 12.7)".to_string()),
                     p => Err(format!(
-                        "unknown tile property `{p}` (blocks, only, lit, forget, height; the look is in `tiles.glyphs`)"
+                        "unknown tile property `{p}` (blocks, only, lit, forget, height, effect; the look is in `tiles.glyphs`)"
                     )),
                 };
                 if let Err(e) = res {
@@ -1778,6 +1818,110 @@ impl Checker<'_> {
                     }
                 }
             }
+        }
+    }
+
+    /// Names the sound circuit's data gives (D 12): a `sounds` row's
+    /// `effect` and the `room`, `ambience` and `music` of a map header and
+    /// an area row (D 8.1, D 8.11). The circuit's own blocks are read and
+    /// checked by the circuit itself.
+    fn sound_refs(&mut self) {
+        let words: [(&str, &[Kind]); 4] = [
+            ("effect", &[Kind::Sfx]),
+            ("room", &[Kind::Room]),
+            ("ambience", &[Kind::Sfx]),
+            ("music", &[Kind::Song, Kind::Sfx]),
+        ];
+        let mut errors = Vec::new();
+        for (_, row) in self.m.section_rows("sounds") {
+            let (_, row) = row.marker();
+            if let Some(name) = row
+                .tokens
+                .iter()
+                .position(|t| t.is("effect"))
+                .and_then(|i| row.word(i + 1))
+                && let Err(e) = self
+                    .m
+                    .resolve_kind(row.namespace.as_deref(), name, words[0].1)
+            {
+                errors.push(row.err(e));
+            }
+        }
+        for def in defs_of(self.m, Kind::Map) {
+            let Some(b) = def.block() else { continue };
+            for (word, kinds) in &words[1..] {
+                if let Some(name) = b.arg_after(word)
+                    && let Err(e) = self.m.resolve_kind(b.namespace.as_deref(), name, kinds)
+                {
+                    errors.push(b.err(e));
+                }
+            }
+            for row in b
+                .subs
+                .iter()
+                .filter(|s| s.name == "areas")
+                .flat_map(|s| &s.items)
+            {
+                for (word, kinds) in &words[1..] {
+                    if let Some(name) = row
+                        .tokens
+                        .iter()
+                        .position(|t| t.is(word))
+                        .and_then(|i| row.word(i + 1))
+                        && let Err(e) = self.m.resolve_kind(row.namespace.as_deref(), name, kinds)
+                    {
+                        errors.push(row.err(e));
+                    }
+                }
+            }
+        }
+        // a tile's own sound for a kind hides the name lookup's (D 12.7)
+        for (_, row) in self.m.section_rows("tiles") {
+            let (_, row) = row.marker();
+            let ns = row.namespace.as_deref();
+            let tile = self
+                .m
+                .resolve(ns, row.key())
+                .map(|d| d.full.clone())
+                .unwrap_or_else(|_| row.key().to_string());
+            for (i, t) in row.tokens.iter().enumerate() {
+                let (Some(kind), true) = (row.word(i + 1), t.is("effect")) else {
+                    continue;
+                };
+                let Ok(kind) = self.m.resolve(ns, kind).map(|d| d.full.clone()) else {
+                    continue;
+                };
+                for (_, s) in self.m.section_rows("sounds") {
+                    let (_, s) = s.marker();
+                    let sns = s.namespace.as_deref();
+                    if self
+                        .m
+                        .resolve(sns, s.key())
+                        .map(|d| d.full.as_str() == kind)
+                        != Ok(true)
+                    {
+                        continue;
+                    }
+                    let Some(e) = s
+                        .tokens
+                        .iter()
+                        .position(|t| t.is("effect"))
+                        .and_then(|i| s.word(i + 1))
+                    else {
+                        continue;
+                    };
+                    let Ok(effect) = self.m.resolve(sns, e) else {
+                        continue;
+                    };
+                    let hidden = format!("{}.{tile}", effect.full);
+                    if self.m.kind(&hidden) == Some(Kind::Sfx) {
+                        errors.push(row.warn(format!("`{hidden}` never plays: the tile's `effect {kind} …` comes first (D 12.7)")));
+                    }
+                }
+            }
+        }
+        for e in errors {
+            self.r.push(e);
         }
     }
 

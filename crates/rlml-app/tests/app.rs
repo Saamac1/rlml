@@ -3803,3 +3803,373 @@ fn a_palette_turns_a_style_color_in_a_realtime_scene() {
     app.tick(ms(600)).unwrap();
     assert_eq!(fg(&app), fur);
 }
+
+/// The minigame with sounds: a room and an ambience on the first cave, a
+/// step's effect, and `play` at the start (M 7.6).
+fn mini_with_sound() -> MemFiles {
+    let mut f = mini_with(|g| g.push_str("\ninclude sound.rlml\n"));
+    let caves = f.game.get_mut("maps/caves.rlml").unwrap();
+    *caves = caves.replace(
+        "map CAVE_A\n",
+        "map CAVE_A room ROOM.CAVE ambience AMB.CAVE\n",
+    );
+    f.game.insert(
+        "sound.rlml".into(),
+        "room ROOM.CAVE reverb 60%\n\n\
+         sfx SFX.STEP\n- noise env 2ms 60ms\n\n\
+         sfx SFX.BELL\n- sine 880hz env 2ms 300ms\n\n\
+         sfx AMB.CAVE loop\n- noise low 140hz gain 10%\n\n\
+         sounds\n- override STD.SOUND.STEP level 3 effect SFX.STEP\n\n\
+         ```roguescript\non begin() as BELL:\n    bell = play(SFX.BELL, gain: 50%)\n    stop(bell, fade: 100ms)\n```\n"
+            .into(),
+    );
+    f
+}
+
+#[test]
+fn sound_goes_to_the_circuit() {
+    use rlml_app::sound::{Cue, Recorder};
+    let f = mini_with_sound();
+    let m = model(&f);
+    let mut app = App::new(&m, 7, (40, 12)).unwrap();
+    let cues = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
+    app.set_sound(Some(Box::new(Recorder(cues.clone()))));
+    app.draw();
+    app.tick(ms(5)).unwrap();
+    {
+        let c = cues.borrow();
+        assert!(
+            c.contains(&Cue::Play {
+                sound: "SFX.BELL".into(),
+                gain: 0.5,
+                pan: 0.0,
+                pitch: 0.0,
+                handle: Some(1 << 62 | 1),
+                far: false
+            }),
+            "{c:?}"
+        );
+        assert!(
+            c.contains(&Cue::Room(Some("ROOM.CAVE".into()), 1.2)),
+            "{c:?}"
+        );
+        assert!(
+            c.contains(&Cue::Stop {
+                handle: 1 << 62 | 1,
+                fade: 0.1
+            }),
+            "{c:?}"
+        );
+        assert!(
+            c.contains(&Cue::Ambience(Some("AMB.CAVE".into()), 1.2)),
+            "{c:?}"
+        );
+    }
+    cues.borrow_mut().clear();
+    // the player's own step is heard at its level: the effect at full
+    app.key(key("l"), ms(10)).unwrap();
+    app.tick(ms(15)).unwrap();
+    let c = cues.borrow();
+    assert!(
+        c.iter().any(
+            |c| matches!(c, Cue::Play { sound, gain, .. } if sound == "SFX.STEP" && *gain == 1.0)
+        ),
+        "{c:?}"
+    );
+    // the place did not change: no new room
+    assert!(!c.iter().any(|c| matches!(c, Cue::Room(..))), "{c:?}");
+}
+
+#[test]
+fn the_music_follows_the_place_and_the_logic() {
+    use rlml_app::sound::{Cue, Recorder};
+    let mut f = mini_with_sound();
+    let caves = f.game.get_mut("maps/caves.rlml").unwrap();
+    *caves = caves.replace(
+        "map CAVE_A room ROOM.CAVE ambience AMB.CAVE\n",
+        "map CAVE_A room ROOM.CAVE ambience AMB.CAVE music SONG.CAVE\n",
+    );
+    f.game.insert(
+        "music.rlml".into(),
+        "midi \"cave.mid\" as SONG.CAVE loop\n- 1 wave saw volume 0.8\n- song reverb 0.2\n\n\
+         midi \"win.mid\" as SONG.WIN\n\n\
+         ```roguescript\non begin() as FANFARE:\n    stinger(SONG.WIN)\n```\n"
+            .into(),
+    );
+    let g = f.game.get_mut("game.rlml").unwrap();
+    g.push_str("\ninclude music.rlml\n");
+    let m = model(&f);
+    let mut app = App::new(&m, 7, (40, 12)).unwrap();
+    let cues = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
+    app.set_sound(Some(Box::new(Recorder(cues.clone()))));
+    app.draw();
+    app.tick(ms(5)).unwrap();
+    {
+        let c = cues.borrow();
+        assert!(
+            c.contains(&Cue::Music(Some("SONG.CAVE".into()), 2.0, 0.0)),
+            "{c:?}"
+        );
+        assert!(c.contains(&Cue::Stinger("SONG.WIN".into())), "{c:?}");
+    }
+    cues.borrow_mut().clear();
+    // the place did not change: the music goes on, no new cue
+    app.key(key("l"), ms(10)).unwrap();
+    app.tick(ms(15)).unwrap();
+    assert!(!cues.borrow().iter().any(|c| matches!(c, Cue::Music(..))));
+}
+
+/// The minigame with music on its first cave and the `game` block's
+/// `music` query, which gives SONG.WIN once the player has a turn behind.
+fn mini_with_music(query: &str) -> MemFiles {
+    let mut f = mini_with_sound();
+    let caves = f.game.get_mut("maps/caves.rlml").unwrap();
+    *caves = caves.replace(
+        "map CAVE_A room ROOM.CAVE ambience AMB.CAVE\n",
+        "map CAVE_A room ROOM.CAVE ambience AMB.CAVE music SONG.CAVE\n",
+    );
+    f.game.insert(
+        "music.rlml".into(),
+        format!(
+            "midi \"cave.mid\" as SONG.CAVE loop\n\nmidi \"win.mid\" as SONG.WIN\n\n\
+             ```roguescript\n{query}\n```\n"
+        ),
+    );
+    let g = f.game.get_mut("game.rlml").unwrap();
+    *g = g.replace("- at SPAWN\n", "- at SPAWN\n- music MUSIC_NOW\n");
+    g.push_str("\ninclude music.rlml\n");
+    f
+}
+
+#[test]
+fn the_music_query_wins_over_the_place() {
+    use rlml_app::sound::{Cue, Recorder};
+    let f = mini_with_music(
+        "query MUSIC_NOW() -> name:\n    if game.turn > 0:\n        return SONG.WIN\n    return none",
+    );
+    let m = model(&f);
+    let mut app = App::new(&m, 7, (40, 12)).unwrap();
+    let cues = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
+    app.set_sound(Some(Box::new(Recorder(cues.clone()))));
+    app.draw();
+    app.tick(ms(5)).unwrap();
+    assert!(
+        cues.borrow()
+            .contains(&Cue::Music(Some("SONG.CAVE".into()), 2.0, 0.0)),
+        "none gives the place's music: {:?}",
+        cues.borrow()
+    );
+    cues.borrow_mut().clear();
+    app.key(key("l"), ms(10)).unwrap();
+    app.tick(ms(300)).unwrap();
+    assert!(
+        cues.borrow()
+            .contains(&Cue::Music(Some("SONG.WIN".into()), 2.0, 0.0)),
+        "{:?}",
+        cues.borrow()
+    );
+}
+
+#[test]
+fn a_music_query_takes_no_parameters() {
+    let f = mini_with_music("query MUSIC_NOW(n: number) -> name:\n    return none");
+    let (_, r) = rlml_core::check_game(&f, "game.rlml");
+    let e: Vec<String> = r.errors().map(|d| d.to_string()).collect();
+    assert!(
+        e.iter()
+            .any(|e| e.contains("`music`: `MUSIC_NOW` takes no parameters")),
+        "{e:?}"
+    );
+}
+
+#[test]
+fn a_silent_game_works_out_no_heard_sounds() {
+    let f = mini_with_sound();
+    let m = model(&f);
+    let mut app = App::new(&m, 7, (40, 12)).unwrap();
+    app.key(key("l"), ms(10)).unwrap();
+    assert!(!app.r.w.effects.iter().any(|e| e.call == "heard"));
+}
+
+#[test]
+fn a_continuous_sound_plays_while_it_is_heard() {
+    use rlml_app::sound::{Cue, Recorder, SOURCE_HANDLE};
+    let mut f = mini_with_sound();
+    let caves = f.game.get_mut("maps/caves.rlml").unwrap();
+    *caves = caves.replacen("#.@..#", "#.@.f#", 1).replacen(
+        "- @ FLOOR as SPAWN\n",
+        "- @ FLOOR as SPAWN\n- f FLOOR with FOUNTAIN\n",
+        1,
+    );
+    let s = f.game.get_mut("sound.rlml").unwrap();
+    s.push_str(
+        "\nsfx AMB.FOUNTAIN loop\n- noise band 900hz gain 20%\n\n\
+         sounds\n- SOUND.FOUNTAIN level 6 continuous effect AMB.FOUNTAIN\n\n\
+         entity FOUNTAIN\n- sound SOUND.FOUNTAIN\n",
+    );
+    let m = model(&f);
+    let mut app = App::new(&m, 7, (40, 12)).unwrap();
+    let cues = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
+    app.set_sound(Some(Box::new(Recorder(cues.clone()))));
+    app.draw();
+    app.tick(ms(5)).unwrap();
+    let handle = cues
+        .borrow()
+        .iter()
+        .find_map(|c| match c {
+            Cue::Play {
+                sound,
+                handle: Some(h),
+                gain,
+                pan,
+                ..
+            } if sound == "AMB.FOUNTAIN" => {
+                // two cells right of the player, heard two levels under
+                assert!((gain - 0.64).abs() < 1e-4, "{gain}");
+                assert!(*pan > 0.0, "{pan}");
+                Some(*h)
+            }
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("{:?}", cues.borrow()));
+    assert!(handle & SOURCE_HANDLE != 0);
+    cues.borrow_mut().clear();
+    // a step closer: it follows
+    app.key(key("l"), ms(10)).unwrap();
+    app.tick(ms(15)).unwrap();
+    assert!(
+        cues.borrow().iter().any(|c| matches!(c, Cue::Steer { handle: h, gain, .. } if *h == handle && (*gain - 0.8).abs() < 1e-4)),
+        "{:?}",
+        cues.borrow()
+    );
+    cues.borrow_mut().clear();
+    // the source goes: the sound stops
+    let fountain = app
+        .r
+        .w
+        .s
+        .entities_on(0)
+        .into_iter()
+        .find(|&e| app.r.w.s.get(e).get("sound").is_some())
+        .unwrap();
+    app.r
+        .w
+        .destroy(fountain, &Env::new(BodyKind::Handler, "test", None, "test"))
+        .unwrap();
+    app.key(key("h"), ms(20)).unwrap();
+    app.tick(ms(25)).unwrap();
+    assert!(
+        cues.borrow()
+            .iter()
+            .any(|c| matches!(c, Cue::Stop { handle: h, .. } if *h == handle)),
+        "{:?}",
+        cues.borrow()
+    );
+}
+
+/// The step's effect on the floor the player stands on (D 12.7).
+fn step_sound(edit: impl FnOnce(&mut MemFiles)) -> String {
+    use rlml_app::sound::{Cue, Recorder};
+    let mut f = mini_with_sound();
+    let s = f.game.get_mut("sound.rlml").unwrap();
+    *s = s.replace("effect SFX.STEP\n", "effect SFX.STEP by tile\n");
+    edit(&mut f);
+    let m = model(&f);
+    let mut app = App::new(&m, 7, (40, 12)).unwrap();
+    let cues = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
+    app.set_sound(Some(Box::new(Recorder(cues.clone()))));
+    app.draw();
+    app.tick(ms(5)).unwrap();
+    app.key(key("l"), ms(10)).unwrap();
+    app.tick(ms(15)).unwrap();
+    let c = cues.borrow();
+    c.iter()
+        .find_map(|c| match c {
+            Cue::Play {
+                sound,
+                handle: None,
+                ..
+            } => Some(sound.clone()),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("{c:?}"))
+}
+
+#[test]
+fn a_step_sounds_like_its_floor() {
+    assert_eq!(step_sound(|_| {}), "SFX.STEP");
+    // the name lookup
+    let by_name = step_sound(|f| {
+        f.game
+            .get_mut("sound.rlml")
+            .unwrap()
+            .push_str("\nsfx SFX.STEP.FLOOR\n- noise env 2ms 40ms\n");
+    });
+    assert_eq!(by_name, "SFX.STEP.FLOOR");
+    // the tile's property wins over the name
+    let by_property = step_sound(|f| {
+        f.game.get_mut("sound.rlml").unwrap().push_str(
+            "\nsfx SFX.STEP.FLOOR\n- noise env 2ms 40ms\n\nsfx SFX.WOOD\n- noise env 2ms 40ms\n",
+        );
+        let g = f.game.get_mut("game.rlml").unwrap();
+        *g = g.replace(
+            "- default blocks none lit\n",
+            "- default blocks none lit\n- FLOOR effect STD.SOUND.STEP SFX.WOOD\n",
+        );
+    });
+    assert_eq!(by_property, "SFX.WOOD");
+}
+
+#[test]
+fn a_frames_sounds_wait_for_it() {
+    use rlml_app::sound::{Cue, Recorder};
+    let mut f = mini_with_sound();
+    f.game
+        .get_mut("game.rlml")
+        .unwrap()
+        .push_str("\npresentation\n- frame 15ms\n");
+    let m = model(&f);
+    let mut app = App::new(&m, 7, (40, 12)).unwrap();
+    let cues = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
+    app.set_sound(Some(Box::new(Recorder(cues.clone()))));
+    app.draw();
+    app.tick(ms(5)).unwrap();
+    app.frames.clear();
+    app.frame_cues.clear();
+    cues.borrow_mut().clear();
+    app.key(key("l"), ms(10)).unwrap();
+    app.tick(ms(15)).unwrap();
+    assert!(!app.frames.is_empty());
+    let step = |c: &Cue| matches!(c, Cue::Play { sound, .. } if sound == "SFX.STEP");
+    // the step waits for its frame
+    assert!(!cues.borrow().iter().any(step), "{:?}", cues.borrow());
+    let held: Vec<Cue> = app.frame_cues.concat();
+    assert!(held.iter().any(step), "{held:?}");
+    app.play_cues(held);
+    assert!(cues.borrow().iter().any(step));
+}
+
+#[test]
+fn play_by_tile_looks_up_the_floor() {
+    use rlml_app::sound::{Cue, Recorder};
+    let mut f = mini_with_sound();
+    let s = f.game.get_mut("sound.rlml").unwrap();
+    *s = s.replace(
+        "bell = play(SFX.BELL, gain: 50%)",
+        "bell = play(SFX.BELL, at: player, gain: 50%, by: tile)",
+    );
+    s.push_str("\nsfx SFX.BELL.FLOOR\n- sine 440hz env 2ms 300ms\n");
+    let m = model(&f);
+    let mut app = App::new(&m, 7, (40, 12)).unwrap();
+    let cues = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
+    app.set_sound(Some(Box::new(Recorder(cues.clone()))));
+    app.draw();
+    app.tick(ms(5)).unwrap();
+    assert!(
+        cues.borrow()
+            .iter()
+            .any(|c| matches!(c, Cue::Play { sound, .. } if sound == "SFX.BELL.FLOOR")),
+        "{:?}",
+        cues.borrow()
+    );
+}

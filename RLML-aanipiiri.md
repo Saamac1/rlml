@@ -1,12 +1,12 @@
 # Äänipiiri – suunnitelma ja toteutusohje
 
-**Tila 19.12.2026.** Speksi on viety päädokumentteihin: [D 12](dataformaatit/12-aanten-ilmoitukset.md), [D 2.4](dataformaatit/02-yleinen-syntaksi.md#24-arvot), [D 7.5](dataformaatit/07-tilet-maastokerrokset-tilejoukot-ja-ominaisuudet.md#75-tilen-ominaisuudet-tiles), [D 8.1](dataformaatit/08-kartat-ja-prefabit.md#81-karttatiedosto), [M 7.6](moottori/07-esitys.md#76-ääni) ja [M 9.3](moottori/09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot). Päädokumentit ovat normatiivisia, ja tämä dokumentti jää suunnitelmaksi, perusteluksi ja toteutusohjeeksi (luvut 9 ja 10). Toteutus (`crates/rlml-audio`) aloitetaan koneella enkeli1.
+**Tila 21.12.2026.** MIDI-musiikki ja `note`-kerrokset soivat midisidiouksella (luku 5, vaihe 4). Speksi on viety päädokumentteihin: [D 12](dataformaatit/12-aanten-ilmoitukset.md), [D 2.4](dataformaatit/02-yleinen-syntaksi.md#24-arvot), [D 7.5](dataformaatit/07-tilet-maastokerrokset-tilejoukot-ja-ominaisuudet.md#75-tilen-ominaisuudet-tiles), [D 8.1](dataformaatit/08-kartat-ja-prefabit.md#81-karttatiedosto), [M 7.6](moottori/07-esitys.md#76-ääni) ja [M 9.3](moottori/09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot). Päädokumentit ovat normatiivisia, ja tämä dokumentti jää suunnitelmaksi, perusteluksi ja toteutusohjeeksi (luvut 9 ja 10). Toteutus (`crates/rlml-audio`) on aloitettu Intel-Macilla, ja vaiheet 1–3 ovat tehty tehosteiden osalta (luku 10).
 
 Tämä on alun perin luonnos speksin laajennukseksi ja ohje Claude Codelle. Siinä määritellään RLML:n äänimoottori (”äänipiiri”), äänitehosteiden datakuvaus, MIDI-soitin, ääninäytteiden (WAV, OGG, MP3) soitto ja kuiskaaja-puhe. Pohjana ovat nykyinen speksi (D 12, M 6.8, M 7.2, M 9.3, RS 9) ja Kapteeni Aaltolan `synth.c` sekä midisidious, joiden äänet ovat ensimmäinen hyväksyntätesti. TerminalTracker on erillinen projekti: sana `audioscript` jää sille varatuksi, eikä tämä luonnos riipu siitä.
 
 ## Tavoite
 
-1. **Yksi synteesimalli.** Tehosteet, MIDI-soittimet, rummut ja taustaäänet käyttävät samaa ääntä (luku 3). Sama määrittely soi tehosteena ja MIDI-nuottina.
+1. **Kaksi synteesimallia, yksi piiri.** Tehosteet ja taustaäänet käyttävät luvun 3 kerroksia, ja MIDI-kappaleet midisidiousta (luku 5). Sama midisidiouksen soitin soi kappaleessa ja tehosteen `note`-kerroksessa, ja kaikki kulkevat samojen väylien ja saman masterin läpi.
 2. **RLML-henkinen data.** Äänet kirjoitetaan tavallisina RLML-lohkoina: otsikkorivi, `-`-kohdat, arvoparit `kenttä arvo`, alilohkot ja piirretyt lohkot. Uusia arvomuotoja on vain muutama (luku 2.1). Satunnaisvaihtelu kirjoitetaan RLML:n välinä (`95..110hz`).
 3. **Valmiit äänet.** `audio` soittaa WAV-, OGG- ja MP3-tiedostoja tehosteina, musiikkina, taustaäänenä tai soittimen näytteenä.
 4. **Ääni on esitystä.** Ääni ei vaikuta pelin tilaan, tallennukseen eikä `rlml run` -ajoon, kuten `baud` ja `smooth`. Toisto ja testit eivät tarvitse äänilaitetta.
@@ -17,12 +17,19 @@ Tämä on alun perin luonnos speksin laajennukseksi ja ohje Claude Codelle. Siin
 - **Pico-kohde jää taka-alalle.** Ydin on tavallinen `std`-Rust, mutta renderöinti ei varaa muistia eikä lukitse. Siirto `no_std`:hen on myöhemmin mahdollinen, mutta sitä ei suunnitella nyt.
 - **Uusi crate `crates/rlml-audio`.** Se sisältää piirin, datan latauksen moottorin mallista, MIDI-soittimen, näytteiden purun ja puhekanavan. `rlml-app` ja `rlml-tui` avaavat äänilaitteen cpalilla. `rlml-web` saa äänen myöhemmin AudioWorkletin kautta (luku 9).
 - **Ydin ei tunne ääniä.** `rlml-core` tuottaa esitystapahtumia (`play`, `say`, kuullut äänet, `music`), ja `rlml-app` välittää ne piirille välikehyksen aikaleimalla. Core pysyy ilman ääniriippuvuuksia.
-- **Lohkon nimi on `sfx`** (päätös 18.12.2026). Se ei sekoitu pelimaailman äänen komponenttiin `- sound LAJI` eikä osioon `sounds` (D 12.3). Uudet sanat `sfx`, `instrument`, `drums`, `curve`, `wave`, `room`, `voice` ja `mood` ovat sanastoa ja kirjoitetaan pienillä, ja kerrosten kentät (`glide`, `steps`, …) ovat moottorin sanastoa.
+- **MIDI midisidiouksella** (päätös 20.12.2026). Kappaleet ja tehosteiden `note`-kerrokset soittaa midisidiouksen Rust-versio, ja soittimet kirjoitetaan sen avaimilla. Lohko `drums` ja alilohko `channels:` jäävät pois (luku 5).
+- **Lohkon nimi on `sfx`** (päätös 18.12.2026). Se ei sekoitu pelimaailman äänen komponenttiin `- sound LAJI` eikä osioon `sounds` (D 12.3). Uudet sanat `sfx`, `instrument`, `curve`, `wave`, `room`, `voice` ja `mood` ovat sanastoa ja kirjoitetaan pienillä, ja kerrosten kentät (`glide`, `steps`, …) ovat moottorin sanastoa.
 - **Desimaaliluvut sallitaan taajuudessa ja kertoimissa** (päätös 18.12.2026). Ääni on pelkkää esitystä, joten liukuluvut eivät vaikuta pelin tilaan eikä toistettavuuteen (luku 8.3). Muualla RLML:ssä luvut ovat yhä kokonaislukuja.
 - **Lattiakohtaiset äänet: molemmat tavat** (päätös 19.12.2026). Tilen ominaisuus `effect LAJI ÄÄNI` voittaa, ja sen jälkeen tulee nimihaku `NIMI.<tile>` (luku 2.7).
 - **Päällekkäinen puhe** (päätös 19.12.2026): etualan puhe katkaisee taustapuheen, ja taustapuhe jonoutuu enintään 2 s (luku 7.1).
 - **Istuimilla on omat äänet** (päätös 19.12.2026): ääni haetaan muodossa `VOICE.X.SEATn` (luku 7.1).
 - **Musiikkia ei tallenneta** (päätös 19.12.2026). Se johdetaan latauksen jälkeen kartan ja alueen `music`-kentästä ja `game`-kentän kyselystä `music` (luku 8.1).
+- **Toteutus Intel-Macilla** (päätös 19.12.2026), ei koneella enkeli1.
+- **Ei bittitarkkuutta alustojen välillä** (päätös 19.12.2026). Sama syöteloki tuottaa saman äänen samalla alustalla. Kultaiset WAV-tiedostot pitävät ±1 LSB:n vain alustalla, joka ne teki, ja vertailu C-koodiin tehdään oktaavikaistojen energialla.
+- **Kiinteä 44,1 kHz** (päätös 19.12.2026). Piiri laskee aina 44,1 kHz:llä, ja äänilaite avataan sillä. Koska 1 ms ei ole kokonainen määrä näytteitä, ohjauslohko on 32 näytettä (0,73 ms). Äänet alkavat silti näytteen tarkkuudella.
+- **Puhe vain valmiina PCM:nä** (19.12.2026). kuiskaaja-rustin API on eräajo (`render(teksti, ääni, taajuus) -> Vec<f32>`), joten luvun 7 reaaliaikainen kanava vaatisi kirjastoon uuden kehysrajapinnan. Repliikit renderöidään taustasäikeessä suoraan 44,1 kHz:llä ja soitetaan PCM:nä.
+- **`env A D` vaimenee 60 dB D:ssä** (19.12.2026). synth.c laskee käyrän absoluuttiseen tasoon 1e-4, jolloin hiljainen ääni vaimenee suhteessa vähemmän kuin kova. T60-tulkinta vastaa synth.c:n tyypillisiä noin 10 %:n tasoja ja on riippumaton `gain`-arvosta.
+- **`steps` tekee nuotit** (19.12.2026): jokainen askel on oma nuottinsa koko verhokäyrällä, kuten synth.c soittaa arpeggionsa. `steps … loop` vaihtaa säveltä paikallaan.
 - **`audioscript` pysyy varattuna** TerminalTrackerille. Tässä luonnoksessa äänet kirjoitetaan RLML:n omina lohkoina (`sfx`, `instrument`, `wave`, `curve`, `room`, `voice`).
 
 ---
@@ -215,8 +222,8 @@ lähde → (fm/ring/sync) → drive → SVF-suodin → verhokäyrä × gain → 
 
 - **Poolit.** Tehosteilla on 64 ääntä ja musiikilla omat 64 ääntä, joten musiikki ja tehosteet eivät varasta toisiltaan. Näytteitä ja virtoja on 16 ja puhekanavia 2. Luvut ovat piirin asetuksia (`settings`, luku 6.3) eivätkä tyylirajoja.
 - **Varastaminen.** Kun pooli on täynnä, piiri vaientaa 5 ms:ssa äänen, jonka prioriteetti on matalin ja ikä suurin. Jos kaikkien prioriteetti on uutta korkeampi, uusi ohitetaan.
-- **Ohjaustaajuus.** Verhokäyrät, LFO:t, liu'ut ja parametrit päivitetään 1 ms:n lohkoissa (48 näytettä 48 kHz:llä) ja interpoloidaan lohkon sisällä. Datan ms-ajat ovat siis tarkkoja.
-- **Näytetaajuus.** Piiri laskee sisäisesti laitteen taajuudella (yleensä 48 kHz), ja näytteet ja puhe muunnetaan siihen. Muunnos on neljän pisteen Hermite-interpolointi, ja sävelsiirretty näyte käyttää samaa.
+- **Ohjaustaajuus.** Verhokäyrät ja liu'ut lasketaan näytteittäin. Vibrato, LFO:t ja rajataajuus päivitetään 32 näytteen lohkoissa (0,73 ms) ja interpoloidaan lohkon sisällä. Datan ms-ajat ovat siis tarkkoja.
+- **Näytetaajuus.** Piiri laskee aina 44,1 kHz:llä, ja äänilaite avataan sillä. Näytteet ja puhe muunnetaan siihen. Muunnos on neljän pisteen Hermite-interpolointi, ja sävelsiirretty näyte käyttää samaa.
 
 ## 4. Taustaäänet ja tilat
 
@@ -251,43 +258,31 @@ room ROOM.DECK reverb 0%
 - Kun pelaaja siirtyy tilasta toiseen, kaiku ja taustaääni liukuvat 1,2 sekunnissa, eikä kaikuhäntä katkea. Moninpelissä tila tulee kameran kohteen ruudusta.
 - RogueScript: `room(ROOM.CAVE, fade: 500ms)` ja `ambience(AMB.CAVE, fade: 2s)` ohittavat kartan, ja `room(none)` palauttaa kartan oman.
 
-## 5. MIDI-musiikki: `instrument` ja `drums`
+## 5. MIDI-musiikki midisidiouksella
 
-Soitin on ääni, jonka säveltä soittaa MIDI-nuotti. Soitin kirjoitetaan kuten `sfx`, ja sen kerrosten sävel on siirtymä nuotista (oletus `+0st`):
+**Päätös 20.12.2026:** MIDI-kappaleet soittaa midisidious sellaisenaan, eikä niitä rakenneta luvun 3 kerroksista. Midisidiouksen C-versio oli kasvanut speksiä pidemmälle (FM, 34 aaltotaulua, elävät jouset, unison, PPG-pyyhkäisyt, äänipankit, orkesterirummut ja Freeverb), ja kappaleiden pitää kuulostaa samalta kuin C-versiossa. Rust-versio on oma crate `midisidious` C-repossa (`~/midisidious/rust`), joka ei riipu RLML:stä. Se on bittitarkka C-version kanssa samalla alustalla (vertailutesti `tests/vs_c.rs`), ja sen README kertoo, miten C-päivitykset tuodaan.
 
 ```
-instrument INSTR.LEAD
-- pulse 25% pwm 0.3hz 15% env 5ms 120ms 60% 200ms vibrato 5.5hz 8c after 150ms
-- pulse 50% +12st env 5ms 80ms 0% 80ms gain 20%
+midi "teema.mid" as SONG.THEME loop from 4s bus BUS_MUSIC bank scifi
+- song reverb 0.3
+- 1 wave saw cutoff 1800
+- 10 kit orchestra
 
-instrument INSTR.BASS
-- triangle env 2ms 300ms 70% 60ms
-- sine -12st gain 40% env 2ms 300ms 70% 60ms
+instrument INSTR.CHIME program 10 bank scifi
+- release 0.6 fm_index 2
 
-instrument INSTR.BELL
-- sine gain 0% env 1ms 2s
-- sine fm 3.5 200% env CURVE.BELL
-
-drums DRUMS.KIT
-- 36 SFX.DRUM.KICK
-- 38 SFX.DRUM.SNARE
-- 42 SFX.DRUM.HAT_CLOSED
-- 46 SFX.DRUM.HAT_OPEN
-
-midi "teema.mid" as SONG.THEME loop bus BUS_MUSIC
-channels:
-- 1 INSTR.LEAD
-- 2 INSTR.BASS pan -20%
-- 3 INSTR.BELL gain 70% reverb 30%
-- 10 DRUMS.KIT
+sfx SFX.MENU.OK bus BUS_UI
+- note INSTR.CHIME C5 vel 100 hold 80ms
+- note INSTR.CHIME G5 vel 90 hold 80ms delay 60ms
+- note GM 10 E6 hold 50ms delay 120ms
+- note DRUMS 38 vel 110
 ```
 
-- **`channels:`** liittää MIDI-kanavan 1–16 soittimeen. Rivin arvoparit (`gain`, `pan`, `reverb`) ovat kanavan alkuarvot, ja kappaleen ohjausviestit muuttavat niitä soiton aikana.
-- **`drums`** liittää MIDI-nuotin (0–127) `sfx`-ääneen. Rummut ovat siis tavallisia tehosteita, ja niiden voimakkuus tulee nuotin velocity-arvosta.
-- **Oletukset.** Kanava ilman riviä saa soittimen kappaleen ensimmäisestä soitinvaihdosta General MIDI -ryhmän mukaan vakiokirjastosta (`STD.INSTR.GM.BASS`, `STD.INSTR.GM.ORGAN` …, midisidiouksen ryhmät: basso = kolmio, urut = kantti, jouset = saha), ja kanava 10 saa `STD.DRUMS.GM`-rummut. Peli korvaa ne `override`-rivillä tai omalla `channels:`-rivillä.
-- **MIDI-tuki** on midisidiouksen: nuotit ja velocity, CC 7 (voimakkuus), 10 (panorointi), 11 (expression), 64 (pitopedaali), 120, 121 ja 123, pitch bend ±2 sävelaskelta (RPN 0 voi muuttaa sitä), tempomuutokset, sekä uutena CC 91 (kaikulähetys) ja CC 1 (vibraton syvyys).
-- **Ajoitus.** Kappale muunnetaan latauksessa tapahtumalistaksi (midly), ja tikit muunnetaan näytteiksi tempokartan mukaan. Soitin ei jäsennä tiedostoa soiton aikana.
-- **himmeli.cfg** korvautuu `channels:`-alilohkolla. Siirtymää varten muunnin tekee vanhasta INI-tiedostosta `channels:`-rivit (luku 10).
+- **Kappale.** `midi`-ilmoitus lukee kappaleen ja sen vieressä olevan `.himmeli.cfg`-tiedoston midisidiouksen omilla säännöillä: GM-oletukset, äänipankit ja etusijajärjestys. Ilmoituksen kohdat kirjoitetaan kuten cfg:n osiot (`- OSIO avain arvo …`), ja ne voittavat tiedoston. Muunninta `himmeli2rlml` ei tarvita.
+- **Soitin** (`instrument`) on midisidiouksen soitin tehosteita varten: pohjana GM-soitin tai rumpusetti, äänipankki ja kanavaosion avaimet.
+- **`note`-kerros** soittaa nuotin soittimella (`instrument`, `GM P` tai `DRUMS[.SETTI]`). Jokaisella tehosteäänellä on oma pieni midisidious-soitin (8 ääntä ilman kaikua), ja jokainen kerros saa oman kanavansa, jonka voimakkuus (CC 7) ja panorointi (CC 10) tulevat kerroksen `gain`- ja `pan`-kentistä. Äänen `bus`, ohjaus, kaukaisuus ja häivytys toimivat kuten muissa tehosteissa. Luvun 3 kerrokset pysyvät rlml-audion omana synteesinä, joten Aaltolan äänet ja goldenit eivät muutu.
+- **Soitto.** Piirissä on kolme kappalesoitinta: kaksi musiikille, jotta vaihto voi ristihäivyttää, ja yksi stingerille. Kappale soi väylälleen ja kulkee väylän, väistön, pelaajan voimakkuuden ja limitterin läpi. `duck … under SONG` väistää, kun kappale soi musiikkina tai stingerinä. Pankin vaihto (`f5`) ei katkaise kappaletta, koska soitin pitää kappaleen itse.
+- **Musiikki** voi olla myös ääni (`audio … loop` tai silmukkatehoste), joka ristihäivytetään samalla tavalla.
 
 ## 6. Väylät, ducking ja miksaus (D 12.2, laajennus)
 
@@ -345,7 +340,7 @@ entity CREW.VILLE extends CREW
 - **`voice`** on kuiskaajan ääniprofiili: perussävel, formanttiskaala, nopeus, kuiskaus (`breath`) ja intonaation laajuus (`range`). Kentät ovat kuiskaajan prosodiaohjaimia, ja kirjasto pysyy ennallaan.
 - **Moottorin komponentti `voice`** antaa entiteetille puheäänen. `say(KEY, speaker: e)` puhuu repliikin, kun puhujalla on ääni ja asetus `speech` on päällä. Teksti on sama, joka näkyy dialogissa, joten käännös ja puhe pysyvät yhdessä.
 - **Tunne.** Tekstin alussa oleva tunnetagi (`{=vihainen}` tai tekstiavaimen ryhmä) valitsee `mood`-rivin: `mood MOOD.ANGRY pitch +3st rate 110% range 140%`. Tunnetagien kartoitus on dataa eikä kuiskaajan koodia.
-- **Reaaliaikainen kanava.** Pelisäie ajaa kuiskaajan etupään (teksti → foneemit → parametrikehykset) ja lähettää valmiin kehyspuskurin piirille. Äänisäie ajaa vain formanttisynteesin. Kehyspuskurit ovat poolissa, joten äänisäie ei varaa muistia.
+- **Reaaliaikainen kanava** (myöhemmin, vaatii kuiskaajaan kehysrajapinnan). Pelisäie ajaa kuiskaajan etupään (teksti → foneemit → parametrikehykset) ja lähettää valmiin kehyspuskurin piirille. Äänisäie ajaa vain formanttisynteesin. Kehyspuskurit ovat poolissa, joten äänisäie ei varaa muistia.
 - **Valmis PCM.** `preload speech SPEECH.*` renderöi avaimien repliikit latauksessa taustasäikeessä, ja `render speech` kehityksessä tiedostoiksi. Välimuistin avain on teksti, ääni, tunne ja kuiskaajan versio. PCM soi samalla kanavalla.
 - **Synkronointi.** Puhe lähettää esitystapahtumat sanojen alusta ja lopusta. Dialogi-ikkuna voi korostaa sanaa, ja `say` voi päättyä puheen loppuun, jos `presentation`-osiossa on `say_wait speech` (oletus `key`: kuittaus kuten nyt). Kuittaus katkaisee puheen 80 ms:n häivytyksellä.
 - **Kieli.** Kuiskaaja puhuu suomea. Ääni, jonka `language` ei vastaa asetusta `language`, on hiljaa ja antaa latausvaroituksen.
@@ -371,8 +366,8 @@ voice VOICE.HERO.SEAT3 pitch 95hz formant 94% breath 15%
 | --- | --- | --- |
 | `play(sound: name, at: alue = none, gain: percent = 100%, pitch: st = 0, by: tile)` | `handle` | nykyinen `play` palauttaa nyt kahvan |
 | `stop(h: handle, fade: time = 0ms)` | `none` | pysäyttää äänen, musiikin tai puheen |
-| `music(song: name, fade: time = 0ms, from: time = 0ms)` | `handle` | vaihtaa musiikin. `music(none, fade: 2s)` häivyttää |
-| `stinger(song: name)` | `handle` | soittaa kappaleen musiikin päälle. Duck-säännöt hoitavat vaimennuksen |
+| `music(song: name, fade: time = 2s, from: time = 0ms)` | `none` | vaihtaa musiikin ristihäivyttäen. `music(none)` palauttaa kartan musiikin |
+| `stinger(song: name)` | `none` | soittaa kappaleen musiikin päälle. Duck-säännöt hoitavat vaimennuksen |
 | `room(r: name, fade:)`, `ambience(a: name, fade:)` | `none` | luku 4. `room(none)`, `ambience(none)` ja `music(none)` ilman häivytystä palauttavat kartan omat |
 | `bus_volume(b: number, to: percent, fade:)` | `none` | esimerkiksi kohtauksen aikana |
 
@@ -401,14 +396,14 @@ voice VOICE.HERO.SEAT3 pitch 95hz formant 94% breath 15%
 | --- | --- |
 | `dsp` | PolyBLEP-oskillaattorit, aaltotaulut, kohinat, SVF, verhokäyrät, Hermite-muunnin, FDN-kaiku, kaiutin, limitteri |
 | `voice` | ääni ja kerrokset, poolit, varastaminen |
-| `bank` | moottorin mallista käännetyt `sfx`-, `instrument`-, `drums`-, `curve`-, `wave`-, `room`- ja `voice`-määrittelyt indekseiksi |
-| `midi` | midly-jäsennys tapahtumalistaksi, tempokartta, kanavatila, soitin |
+| `bank` | moottorin mallista käännetyt `sfx`-, `midi`-, `instrument`-, `curve`-, `wave`-, `room`- ja `voice`-määrittelyt indekseiksi |
+| (crate `midisidious`) | SMF ja `.himmeli.cfg` tapahtumalistaksi ja soittimiksi, kappalesoitin ja nuotit ilman kappaletta |
 | `sample` | WAV/OGG/MP3-purku symphonialla, muistiin purettu ja virta |
 | `speech` | kuiskaaja-adapteri: kehyspooli, takapää, PCM-välimuisti |
 | `engine` | komennot ja tapahtumat, väylät, ducking, tilat, master |
 | `out` | cpal-ulostulo, hiljainen taustajärjestelmä, WAV-renderöijä |
 
-**Riippuvuudet:** cpal (äänilaite), rtrb (komento- ja tapahtumajonot), midly (MIDI), symphonia ominaisuuksin `wav`, `ogg`, `vorbis` ja `mp3` (näytteet; puhdas Rust, toimii myös wasmissa), kuiskaaja (puhe, polku- tai git-riippuvuus), hound (vain testeissä).
+**Riippuvuudet:** cpal (äänilaite), rtrb (komento- ja tapahtumajonot), midisidious (MIDI, git-riippuvuus julkisesta reposta Saamac1/midisidious, lukittu committiin; paikallista kehitystä varten `[patch]` polkuun `../midisidious/rust`), symphonia ominaisuuksin `wav`, `ogg`, `vorbis` ja `mp3` (näytteet; puhdas Rust, toimii myös wasmissa), kuiskaaja (puhe, polku- tai git-riippuvuus), hound (vain testeissä).
 
 **Säikeet:**
 
@@ -424,11 +419,25 @@ voice VOICE.HERO.SEAT3 pitch 95hz formant 94% breath 15%
 ## 10. Siirtymä ja hyväksyntä
 
 1. **Referenssit.** Kapteeni Aaltolan C-koodi renderöi jokaisen SfxId/arg-yhdistelmän, ambiencen ja teemakappaleen WAV-tiedostoksi (`tools/musicwav.c`:n pohjalta).
-2. **Piiri ja `rlml audio`.** `dsp`, `voice`, `engine` ja WAV-renderöijä ensin. Kultaiset WAV-tiedostot `crates/rlml-audio/tests/golden/`, vertailu toleranssilla (huippu ±1 LSB i16), päivitys `RLML_BLESS=1`.
-3. **Kapteeni Aaltolan äänet datana.** synth.c:n reseptit kirjoitetaan `sfx`-lohkoiksi tiedostoon `lib/examples/aaltola/sfx.rlml`, ja niitä verrataan referensseihin korvalla ja oktaavikaistojen energialla. Liite A näyttää ensimmäiset.
-4. **MIDI.** `midi`-soitin, GM-oletukset vakiokirjastoon (`lib/std/instruments.rlml`), `teema.mid` vertailuna midisidiousiin. Muunnin `tools/himmeli2rlml` tekee `.himmeli.cfg`-tiedostosta `channels:`-rivit.
+   *Tehty tehosteille:* `crates/rlml-audio/tools/aaltola_ref.c` (`make -C crates/rlml-audio/tools`) renderöi 12 tehostetta tiedostoihin `crates/rlml-audio/tests/reference/aaltola/`. Taustaäänet ja teema puuttuvat.
+2. **Piiri ja `rlml audio`.** `dsp`, `voice`, `engine` ja WAV-renderöijä ensin. Kultaiset WAV-tiedostot `crates/rlml-audio/tests/golden/`, vertailu toleranssilla (huippu ±1 LSB i16 samalla alustalla), päivitys `RLML_BLESS=1`.
+   *Tehty myös (vaihe 2b):* jaettu 8-linjainen FDN-kaiku (Householder-matriisi, vaimennus joka linjassa, predelay), tilat (`room`), joiden kaiku liukuu tilasta toiseen häntää katkaisematta, taustaääni (`Engine::set_ambience`) ristihäivytyksineen ja `events:`-alilohko. Väylän `reverb`-lähetys kerrotaan tilan `reverb`-arvolla. `rlml audio` soittaa silmukan taustaäänenä (`--seconds`) ja ottaa tilan (`--room`). *Vaihe 2c:* jaettu stereokaiutin (viivelinja kanavaa kohti, takaisinkytkentä alipäästön läpi, ajan liuku tempon vaihtuessa, `Engine::set_tempo`), väylän `echo`-lähetys ja `game`-lohkon `- echo`-rivi sekä `duck`-säännöt väylä- ja äänilähteillä. Väylän oletuskaikulähetys on nyt speksin mukaisesti 0 %, joten Aaltolan `BUS_SFX` saa rivin `reverb 100%`. Ratkaisut: ilman kappaletta tempo on 120 bpm; väylälähde väistää täysin −30 dBFS:stä ylöspäin ja ei lainkaan −50 dBFS:n alapuolella; väistö liukuu lineaarisesti ja koskee myös lähetyksiä (D 12.2, D 12.11). *Vaihe 2d:* pelaajan voimakkuudet (väylän `role`, `settings`-rivit `volume_sfx` … `volume_ambience` ja `speech`, `Engine::set_volume`, jonka muutos liukuu lohkon ajan) sekä piirretyt käyrät (`curve`) verhokäyränä (`env KÄYRÄ`) ja suotimen käyränä (`cutoff KÄYRÄ`, 20 Hz:stä suotimen taajuuteen oktaaveina). `SFX.HIMMELI` soi nyt käyrällä `CURVE.BELL` (RMS +0,6 dB, kaistat enintään +0,6 dB synth.c:stä), ja sen häntä on 0,5 s lyhyempi, koska lineaarinen käyrä ei piirrä alimman rivinsä alle. Ratkaisu: tyhjiä sarakkeita piirroksen lopussa ei ole, joten käyrän `length` on viimeisen piirretyn sarakkeen kohta. *Vaihe 2e:* piirretyt aallot (`wave`, kaistarajoitetut taulut puolen oktaavin välein), äänitiedostot (`audio`, `preload`, `workdir`, `stream`, `loop from … to …`, `bus`, `gain`; WAV 8/16/24/32-bittinen ja liukuluku, OGG Vorbis ja MP3 symphonialla, muoto sisällöstä) sekä `sample`-kerros Hermite-muuntimella ja stereona. Äänilaite on `rlml_audio::out` (ominaisuus `device`): cpal avaa oletuslaitteen 44,1 kHz:n liukulukuna, piiri soi callbackissa, ja komennot kulkevat rtrb-jonossa. `rlml audio … --play` soittaa äänen laitteesta. Ratkaisut: laite, joka ei soita 44,1 kHz:llä, on virhe eikä sitä muunneta; kaikki äänet ladataan pelin latauksessa, kunnes lataaja on pelisäikeessä (vaihe 6); `stream` puretaan omassa säikeessään lohkoiksi, joita callback lukee lukitsematta, ja purettu pysyy muistissa (rengaspuskuri myöhemmin); laitteen kahvat antaa pelin puoli, joten `stop` toimii ennen kuin ääni on alkanut. Kartan `room`/`ambience`-kentät, pelin äänitapahtumat ja `rlml play`:n äänet tulevat vaiheessa 6.
+   *Tehty:* lähteet `sine`, `triangle`, `saw`, `pulse` ja `noise` (white, pink, brown, metal), `glide`, `vibrato`, `steps`, `pwm`, `fm`, `ring`, `sync`, `drive`, SVF-suodin (`q`, `sweep`, `track`), `env` (iskevä, ADSR, ei käyrää), `gain`, `pan`, `delay`, `lfo`, otsikon kentät, pooli ja varastaminen, väylien voimakkuus sekä master ja limitteri. Lisäksi testi, joka varmistaa, ettei `play` ja `render` varaa muistia, ja `rlml audio FILE SOUND -o OUT.wav`. Väliaikainen lukija `rlml_audio::parse` lukee äänilohkot, kunnes `rlml-core` lukee ne itse (vaihe 6). Puuttuvat vielä kaiku, kaiutin, ducking, tilat, `events:`, `curve`, `wave`, `sample` ja äänilaite.
+3. **Kapteeni Aaltolan äänet datana.** synth.c:n reseptit kirjoitetaan `sfx`-lohkoiksi tiedostoon `lib/examples/aaltola/sfx.rlml`, ja niitä verrataan referensseihin korvalla ja oktaavikaistojen energialla.
+   *Kaiku ja taustaäänet:* `AMB.DECK`, `AMB.HOLD` ja `AMB.CAVE` osuvat synth.c:hen 0,1 dB:n tarkkuudella (RMS) ja oktaavikaistoittain enintään 2,9 dB:n päähän. Kaiun häntä (tehoste luolassa ja ruumassa) osuu 0,3–2,6 dB:n päähän kolmessa ajanjaksossa 0,4–1,6 s, kaistat 8 kHz:iin asti ±6 dB. Yli 8 kHz:n kaista jää vertailun ulkopuolelle, koska synth.c:n Freeverb-kampasuotimet soivat diskantissa pidempään kuin FDN. Lokin sävel laskee huipulta, kun synth.c:ssä se nousee ensin 60 ms. synth.c:n luola ja ruuma ovat sama kaiku eri määrällä, joten Aaltolan tilat ovat `size 35% damp 30%`.
+   *Tehty 11 tehosteelle* (`crates/rlml-audio/tests/aaltola.rs`): kesto ±40 ms, RMS ±1,5 dB ja oktaavikaistat ±3 dB (±5 dB, jos tehoste arpoo välistä). Sävyäänet osuvat 0,1–0,7 dB:n päähän. `SFX.TALK` korvautuu kuiskaajalla.
+4. **MIDI.** Midisidious siirretään Rustiin, ja se soittaa kappaleet ja `note`-kerrokset (luku 5).
+   *Tehty:* crate `midisidious` (`~/midisidious/rust`, C-versio e30f60a) on bittitarkka C:n kanssa tällä Macilla viidellä vertailulla (merimies, GM-pankki, scifi ja kaiku, asetukset, ruututila). Se lukee SMF:n ja `.himmeli.cfg`:n itse (`load_song`, `instrument`). rlml-audio: `midi`-ilmoitus kohtineen ja `bank`-määreineen, `preload midi`, pankin kappaleet, kolme kappalesoitinta (musiikin ristihäivytys, silmukka `loop from` tai merkki `loop`, `from`-kohta, stinger), `duck … under SONG`, kappale jatkuu pankin vaihdossa, `instrument`-lohko ja `note`-kerros. `rlml audio FILE SONG.X [--play]` renderöi tai soittaa kappaleen (merimies: RMS 1,002 × midisidiouksen oma). Ydin: `midi`- ja `instrument`-lohkot (lajit *song* ja *instrument*), kartan ja alueen `music` on kappale tai ääni, ja esitysfunktiot `music(song, fade, from)` ja `stinger(song)`. Sovellus valitsee musiikin kuten taustaäänen (logiikan ohitus voittaa alueen ja kartan, 2 s:n ristihäivytys), ja pääte soittaa sen. Testit: `tests/music.rs`, `tests/notes.rs`, reaaliaikatesti (ei muistinvarausta myös musiikin ja nuottien kanssa) ja sovellustesti. Ratkaisut: kappale skaalataan kuten midisidiouksen työkaluissa (`--level 0.1`); nuotti on `NOTE_LEVEL` 0,7, jolloin `note GM 1 A4` on suunnilleen yhtä kova kuin `sine`-kerros; `music` ja `stinger` palauttavat `none`, koska `music(none)` riittää musiikin lopettamiseen.
+   *Tehty myös:* `game`-kenttä `music KYSELY`. Sovellus kutsuu kyselyä jokaisella esityksen kierroksella (välikehys ja syötteen odotus) pelaajahahmo `self`-arvona ja sen kartta karttana, kyselyn omalla virralla. Kappaleen nimi voittaa alueen ja kartan, `none` antaa ne takaisin, ja logiikan `music(…)` voittaa kyselyn. `check` vaatii kyselyn ilman parametreja, ja ajonaikainen virhe näkyy pelin ilmoituksena ja antaa paikan musiikin.
+   *Vielä auki:* musiikin kahvat.
 5. **Näytteet.** WAV, OGG ja MP3, muistiin purku ja virta, silmukkapisteet.
 6. **Integraatio.** `syntax.rs` hyväksyy ilmoitukset, `check` tarkistaa nimet ja väylät, core lähettää esitystapahtumat, `rlml-app` ja `rlml-tui` avaavat äänilaitteen.
+
+   *Tehty (vaihe 6):* ydin hyväksyy lohkot `sfx`, `room`, `curve`, `wave` (piirroksineen), `bus` ja `duck` sekä rivit `audio "…" as NIMI`, `preload` ja `workdir`, ja `sfx`/`audio`, `room`, `curve` ja `wave` ovat nimiä (lajit *sound effect*, *room*, *curve*, *wave*). `check` tarkistaa `sounds`-rivin `effect`-nimen sekä kartan otsikon ja `areas:`-rivin `room`-, `ambience`- ja `music`-nimet, RogueScriptin `play`-, `room`- ja `ambience`-nimet tarkistuvat kuten muutkin nimet, ja `rlml check` ja `rlml play` lukevat pelin tiedostot myös piirin lukijalla (`parse::read_game`: vakiot yhteiset, nimiavaruus ja `workdir` tiedostokohtaisia, `/`-polut pelin juuresta), joten piirin virheet tulevat tiedostoineen ja riveineen. Esitysfunktiot `room`, `ambience` ja `bus_volume` ovat uusia, ja `play` saa `gain`- ja `pitch`-parametrit. Kun etupäällä on piiri, `noise` lähettää pelaajien kuuleman äänen esitystapahtumana `heard` (kovin kuultu taso ja lähteen taso). `rlml-app` (`sound.rs`) tekee esitystapahtumista vihjeitä (`Cue`) piirille `SoundOut`: `falloff` tasoa tai ruutua kohti, panorointi kameran kohteesta suhteessa kartta-alueen puolikkaaseen leveyteen kertaa `pan_width`, sekä kameran ruudun tila ja taustaääni tarkimmalta alueelta tai kartalta (perivä kartta pohjalta) 1,2 s:n liu'ulla. Ilman piiriä peli on hiljainen eikä kuulemista lasketa (`run`, testit, selain). `rlml-tui` (`sound.rs`) soittaa vihjeet laitteella nimen mukaan, ja `rlml play` avaa laitteen ennen päätettä (`--mute` soittaa hiljaa). Moottoriin tuli väylän liukuva säädin (`Engine::set_bus_volume`), ja laitteen virheet lasketaan eikä niitä kirjoiteta pelin ruudulle.
+
+   *Vaihe 6b:* `play` palauttaa istunnon kahvan (bitti `SOUND_HANDLE`, ei tilaa), ja `stop(h, fade)` häivyttää äänen; kohtauskahvalle `fade` on virhe. Kaukainen ääni (kuultu taso alle puolet lähteen tasosta) soi kaksinapaisen 1,2 kHz:n alipäästön läpi. Jatkuvat äänet: entiteetti, jolla on `sound`-komponentti, soi lajinsa `effect`-äänellä silmukkana niin kauan kuin pelaajat kuulevat sen, ja voimakkuus, panorointi ja kaukaisuus seuraavat sitä lohkon mittaisella liu'ulla (`Engine::steer`). Muunnelmat tilen mukaan: tilen ominaisuus `effect LAJI ÄÄNI`, nimihaku `ÄÄNI.<tile>` tarkimmasta nimestä perusnimeen, `effect … by tile` ja `play(…, by: tile)`, sekä latauksen varoitus nimihaun äänestä, joka ei soisi koskaan. Asetukset `volume`, `volume_*` ja `speech` hyväksytään ja tarkistetaan. Esitystapahtumien äänet otetaan talteen välikehyksen syntyessä ja soivat, kun pääte näyttää kehyksen (`App::frame_cues`). `f5` lukee pankin uudelleen: uusi pankki kulkee laitteelle laatikossa, soivat äänet soivat loppuun vanhalla pankilla, ja korvattu pankki palaa pelisäikeeseen vapautettavaksi. Ratkaisut: jatkuvan äänen lähde kuuluu esitykseen, joten logiikan `continuous`-äänet (kuuleminen ja `hear`-tapahtumat) ovat vielä ytimen työtä; `by: tile` on jäsentimessä sana eikä funktio `tile`.
+
+   *Vielä auki:* puhe vaihetta 7, ja logiikan jatkuvat äänet (`noise … rounds`, `continuous`-lajin kuuleminen) ytimen hearing-koodia. Profiilin asetusvalikkoa voimakkuuksille ei vielä ole.
 7. **Puhe.** Ensin PCM-polku ja sitten reaaliaikainen kanava.
 8. **Web.**
 
@@ -440,6 +449,8 @@ voice VOICE.HERO.SEAT3 pitch 95hz formant 94% breath 15%
 ---
 
 ## Liite A: Kapteeni Aaltolan äänet
+
+Ajantasainen ja referensseihin verrattu versio on tiedostossa `lib/examples/aaltola/sfx.rlml`. Tämä liite on alkuperäinen luonnos, ja sen arvot poikkeavat paikoin synth.c:stä (kohinan nousuaika on synth.c:ssä aina 3 ms, ja `SFX.HIMMELI` on synth.c:ssä kaksi huojuvaa siniä ja lyhyt osasävel, ei FM-kello).
 
 ```
 namespace AALTOLA

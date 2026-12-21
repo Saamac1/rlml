@@ -1,0 +1,2253 @@
+//! Reads the circuit's blocks from RLML text (D 12): `sfx` with its
+//! `events:`, `room`, `bus`, `duck`, `constants`, the master `volume` in
+//! `settings` and the `echo` row of the `game` block.
+//!
+//! This reader stands in until the engine's loader (`rlml-core`) accepts
+//! the sound blocks (RLML-aanipiiri, step 6): it reads only these blocks and
+//! passes over all others, so a game file can be read as it is.
+
+use crate::bank::*;
+use crate::value::{self, Kind, Var};
+use std::collections::HashMap;
+
+/// A load error or warning with its line (1-based).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Note {
+    /// The file, as the game names it; empty for a name looked up after
+    /// all files were read, and in a one-file read.
+    pub file: String,
+    pub line: usize,
+    pub text: String,
+}
+
+/// What reading produced: the bank, the errors and the warnings.
+pub struct Read {
+    pub bank: Bank,
+    pub errors: Vec<Note>,
+    pub warnings: Vec<Note>,
+}
+
+enum Block {
+    None,
+    Sfx(Sfx),
+    /// An effect after a blank line: an `events:` sub-block may still follow.
+    Pending(Sfx),
+    /// An effect's `events:` sub-block, which outlives blank lines (D 2.2).
+    Events(Sfx),
+    Constants,
+    Settings,
+    /// A `curve` and the rows of its drawing so far.
+    Curve(Curve, Vec<String>),
+    /// A `wave`'s name and the rows of its drawing so far.
+    Wave(String, Vec<String>),
+    /// The `game` block: only its `echo` row is the circuit's.
+    Game,
+    /// A `midi` song and the settings its items add.
+    Midi(Box<MidiDef>),
+    /// An `instrument` and its settings so far.
+    Instrument(Box<InstrumentDef>),
+    /// A block this reader does not know, or a sub-block it skips.
+    Other,
+}
+
+/// The name midisidious gives the `midi` block's items in its errors.
+const ITEMS: &str = "<items>";
+
+/// A `midi` header as read, until its items end.
+#[derive(Debug)]
+struct MidiDef {
+    song: Song,
+    path: std::path::PathBuf,
+    file: String,
+    line: usize,
+    loop_from: Option<u32>,
+    bank: Option<String>,
+    sections: Vec<Section>,
+}
+
+/// An `instrument` header as read, until its items end.
+#[derive(Debug)]
+struct InstrumentDef {
+    name: String,
+    program: Option<u8>,
+    bank: Option<String>,
+    /// `drums`, and its kit if one is named.
+    drums: Option<Option<String>>,
+    keys: Vec<(String, String)>,
+    file: String,
+    line: usize,
+}
+
+/// A section of a song's settings, its line and its `KEY VALUE` pairs.
+type Section = (String, usize, Vec<(String, String)>);
+
+/// Where a name was written: its namespace, file and line, for looking it
+/// up and telling of it once every file is read.
+#[derive(Clone, Debug, Default)]
+struct Scope {
+    ns: Option<String>,
+    file: String,
+    line: usize,
+}
+
+struct Reader {
+    bank: Bank,
+    errors: Vec<Note>,
+    warnings: Vec<Note>,
+    constants: HashMap<String, String>,
+    namespace: Option<String>,
+    block: Block,
+    line: usize,
+    /// Effects whose `events:` names are looked up once all is read, with
+    /// the namespace they were written in.
+    resolve: Vec<(usize, Scope)>,
+    /// The namespace each `duck` rule was written in.
+    duck_ns: Vec<Scope>,
+    /// The curves layers name, with the namespace they were written in.
+    curve_refs: Vec<(String, Scope)>,
+    /// The waves and `audio` sounds layers name, the same way.
+    wave_refs: Vec<(String, Scope)>,
+    sample_refs: Vec<(String, Scope)>,
+    /// Where each of [`Bank::notes`] was written.
+    note_refs: Vec<Scope>,
+    /// The file's folder (the game's root for a path from `/`) and the
+    /// `workdir` set in it.
+    dir: std::path::PathBuf,
+    workdir: Option<String>,
+    /// The game's root, where a path from `/` starts, and the file being
+    /// read.
+    root: std::path::PathBuf,
+    file: String,
+}
+
+/// Reads RLML text; a `.md` file's text is read from its code blocks.
+/// `audio` paths are relative to the working folder.
+pub fn read(src: &str, markdown: bool) -> Read {
+    read_in(src, markdown, None)
+}
+
+fn read_in(src: &str, markdown: bool, dir: Option<std::path::PathBuf>) -> Read {
+    let dir = dir.unwrap_or_default();
+    let mut r = Reader::new(dir.clone());
+    r.dir = dir;
+    r.text(src, markdown);
+    r.done()
+}
+
+/// One of a game's files for [`read_game`].
+pub struct GameFile {
+    /// The name diagnostics show.
+    pub name: String,
+    pub src: String,
+    /// The file's folder, where its relative paths start.
+    pub dir: std::path::PathBuf,
+    pub markdown: bool,
+}
+
+/// Reads a game's files in load order as one bank (D 12): `constants` are
+/// shared, and namespaces, `workdir` and blocks end with their file. A
+/// path from `/` starts at `root`.
+pub fn read_game(files: &[GameFile], root: &std::path::Path) -> Read {
+    let mut r = Reader::new(root.to_path_buf());
+    for f in files {
+        r.file = f.name.clone();
+        r.dir = f.dir.clone();
+        r.namespace = None;
+        r.workdir = None;
+        r.text(&f.src, f.markdown);
+    }
+    r.file.clear();
+    r.done()
+}
+
+impl Reader {
+    fn new(root: std::path::PathBuf) -> Reader {
+        Reader {
+            root,
+            file: String::new(),
+            dir: std::path::PathBuf::new(),
+            workdir: None,
+            wave_refs: vec![],
+            sample_refs: vec![],
+            note_refs: vec![],
+            bank: Bank::default(),
+            errors: vec![],
+            warnings: vec![],
+            constants: HashMap::new(),
+            namespace: None,
+            block: Block::None,
+            line: 0,
+            resolve: vec![],
+            duck_ns: vec![],
+            curve_refs: vec![],
+        }
+    }
+
+    /// Reads one file's text into the bank.
+    fn text(&mut self, src: &str, markdown: bool) {
+        let r = self;
+        let mut fenced = false;
+        // a RogueScript block is not the circuit's (RS 2.1)
+        let mut code = false;
+        for (n, raw) in src.lines().enumerate() {
+            r.line = n + 1;
+            let t = raw.trim();
+            if t.starts_with("```") {
+                fenced = !fenced;
+                code = fenced && t.trim_start_matches('`').trim() == "roguescript";
+                // a fence ends a block, as a blank line does
+                r.soft_end();
+                continue;
+            }
+            if (markdown && !fenced) || code {
+                continue;
+            }
+            if t.is_empty() {
+                r.soft_end();
+                continue;
+            }
+            // a drawing keeps its leading spaces
+            if let Block::Curve(_, rows) | Block::Wave(_, rows) = &mut r.block
+                && t.chars().all(|c| c == '#' || c == ' ')
+            {
+                rows.push(raw.trim_end().to_string());
+                continue;
+            }
+            if t == ">" || t.starts_with("> ") {
+                continue;
+            }
+            r.row(strip_comment(t));
+        }
+        r.end();
+    }
+
+    /// Looks up the names once every file is read.
+    fn done(mut self) -> Read {
+        let r = &mut self;
+        r.resolve_events();
+        r.resolve_ducks();
+        r.resolve_curves();
+        r.resolve_sources();
+        r.resolve_notes();
+        Read {
+            bank: self.bank,
+            errors: self.errors,
+            warnings: self.warnings,
+        }
+    }
+}
+
+/// `"TEXT" REST`: the text between the quotes and what follows them.
+fn quoted(t: &str) -> Option<(&str, &str)> {
+    let t = t.strip_prefix('"')?;
+    let end = t.find('"')?;
+    Some((&t[..end], t[end + 1..].trim_start()))
+}
+
+/// A layer of `source` with every field at its default.
+fn plain_layer(source: Source) -> Layer {
+    let pc = |v: f32| Var::fixed(Kind::Percent, v);
+    Layer {
+        source,
+        pitch: Pitch::None,
+        width: pc(0.5),
+        glide: None,
+        vibrato: None,
+        step_loop: None,
+        pwm: None,
+        fm: None,
+        ring: false,
+        sync: false,
+        drive: pc(0.0),
+        filter: None,
+        env: Env::Hold,
+        gain: pc(1.0),
+        pan: pc(0.0),
+        delay: Var::fixed(Kind::Time, 0.0),
+        lfo_gain: None,
+        lfo_cutoff: None,
+    }
+}
+
+/// Reads a file: `.md` from its code blocks. `audio` paths are relative to
+/// its folder, and a path from `/` to that folder too (the game's root).
+pub fn read_file(path: &std::path::Path) -> Result<Read, String> {
+    let src = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let markdown = path.extension().is_some_and(|e| e == "md");
+    let dir = path.parent().map(|p| p.to_path_buf()).unwrap_or_default();
+    Ok(read_in(&src, markdown, Some(dir)))
+}
+
+/// Drops a trailing `**…**` comment (D 2.5).
+fn strip_comment(t: &str) -> &str {
+    for m in ["***", "**", "~~"] {
+        if t.ends_with(m)
+            && let Some(i) = t[..t.len() - m.len()].rfind(m)
+            && (i == 0 || t.as_bytes()[i - 1] == b' ')
+        {
+            return t[..i].trim_end();
+        }
+    }
+    t
+}
+
+impl Reader {
+    fn err(&mut self, text: impl Into<String>) {
+        self.errors.push(Note {
+            file: self.file.clone(),
+            line: self.line,
+            text: text.into(),
+        });
+    }
+
+    fn warn(&mut self, text: impl Into<String>) {
+        self.warnings.push(Note {
+            file: self.file.clone(),
+            line: self.line,
+            text: text.into(),
+        });
+    }
+
+    /// A blank line or a fence: it ends a block, but not a sub-block, and
+    /// an effect's `events:` may still follow it.
+    fn soft_end(&mut self) {
+        self.block = match std::mem::replace(&mut self.block, Block::None) {
+            Block::Sfx(s) | Block::Pending(s) => Block::Pending(s),
+            Block::Events(s) => Block::Events(s),
+            Block::Curve(c, rows) => {
+                self.finish_curve(c, rows);
+                Block::None
+            }
+            Block::Wave(n, rows) => {
+                self.finish_wave(n, rows);
+                Block::None
+            }
+            Block::Midi(m) => {
+                self.finish_midi(*m);
+                Block::None
+            }
+            Block::Instrument(d) => {
+                self.finish_instrument(*d);
+                Block::None
+            }
+            _ => Block::None,
+        };
+    }
+
+    /// A new header or the end of the text.
+    fn end(&mut self) {
+        match std::mem::replace(&mut self.block, Block::None) {
+            Block::Sfx(s) | Block::Pending(s) | Block::Events(s) => self.finish(s),
+            Block::Curve(c, rows) => self.finish_curve(c, rows),
+            Block::Wave(n, rows) => self.finish_wave(n, rows),
+            Block::Midi(m) => self.finish_midi(*m),
+            Block::Instrument(d) => self.finish_instrument(*d),
+            _ => {}
+        }
+    }
+
+    /// A drawing's columns: each the height of its top `#`, the bottom row
+    /// 0 % and the top 100 % (D 12.6).
+    fn finish_curve(&mut self, mut c: Curve, rows: Vec<String>) {
+        let name = c.name.clone();
+        if rows.len() < 2 {
+            self.err(format!("`curve {name}` needs a drawing of at least 2 rows"));
+            return;
+        }
+        let grid: Vec<Vec<bool>> = rows
+            .iter()
+            .map(|r| r.chars().map(|ch| ch == '#').collect())
+            .collect();
+        let width = grid.iter().map(Vec::len).max().unwrap_or(0);
+        if !(2..=MAX_COLUMNS).contains(&width) {
+            self.err(format!(
+                "`curve {name}` has {width} columns; 2..{MAX_COLUMNS}"
+            ));
+            return;
+        }
+        let h = grid.len();
+        let cell = |row: usize, col: usize| grid[row].get(col).copied().unwrap_or(false);
+        for col in 0..width {
+            let top = (0..h).find(|&row| cell(row, col));
+            let value = match top {
+                None => 0.0,
+                Some(top) => {
+                    if let Some(row) = (top..h).find(|&row| !cell(row, col)) {
+                        self.err(format!(
+                            "`curve {name}`: column {} has a gap in row {}",
+                            col + 1,
+                            row + 1
+                        ));
+                        return;
+                    }
+                    (h - 1 - top) as f32 / (h - 1) as f32
+                }
+            };
+            c.points.push(value);
+        }
+        self.bank.add_curve(c);
+    }
+
+    /// One cycle: each column is the height of its top `#`, the middle of
+    /// the drawing zero, the top row 1 and the bottom −1 (D 12.6).
+    fn finish_wave(&mut self, name: String, rows: Vec<String>) {
+        if rows.len() < 2 {
+            self.err(format!("`wave {name}` needs a drawing of at least 2 rows"));
+            return;
+        }
+        let grid: Vec<Vec<bool>> = rows
+            .iter()
+            .map(|r| r.chars().map(|ch| ch == '#').collect())
+            .collect();
+        let width = grid.iter().map(Vec::len).max().unwrap_or(0);
+        if !(2..=MAX_COLUMNS).contains(&width) {
+            self.err(format!(
+                "`wave {name}` has {width} columns; 2..{MAX_COLUMNS}"
+            ));
+            return;
+        }
+        let h = grid.len();
+        let mid = (h - 1) as f32 / 2.0;
+        let cell = |row: usize, col: usize| grid[row].get(col).copied().unwrap_or(false);
+        let mut cols = Vec::with_capacity(width);
+        for col in 0..width {
+            let rows: Vec<usize> = (0..h).filter(|&r| cell(r, col)).collect();
+            // a column's marks touch: a steep edge is drawn as a line
+            if rows.windows(2).any(|w| w[1] != w[0] + 1) {
+                self.err(format!("`wave {name}`: column {} has a gap", col + 1));
+                return;
+            }
+            cols.push(rows.first().map_or(0.0, |&top| (mid - top as f32) / mid));
+        }
+        self.bank.waves.retain(|w| w.name != name);
+        self.bank.waves.push(crate::wave::Wave::new(name, &cols));
+    }
+
+    /// A wave or sound that a layer names: an index into `refs` until all
+    /// is read.
+    fn refer(refs: &mut Vec<(String, Scope)>, name: &str, scope: Scope) -> usize {
+        refs.push((name.to_string(), scope));
+        refs.len() - 1
+    }
+
+    /// Looks up the waves and sounds that layers name.
+    fn resolve_sources(&mut self) {
+        let look = |refs: &[(String, Scope)], names: &[String]| -> Vec<Option<usize>> {
+            refs.iter()
+                .map(|(name, sc)| {
+                    let find = |n: &str| names.iter().position(|x| x == n);
+                    sc.ns
+                        .as_ref()
+                        .and_then(|ns| find(&format!("{ns}.{name}")))
+                        .or_else(|| find(name))
+                })
+                .collect()
+        };
+        let wave_names: Vec<String> = self.bank.waves.iter().map(|w| w.name.clone()).collect();
+        let sample_names: Vec<String> = self.bank.samples.iter().map(|s| s.name.clone()).collect();
+        let waves = look(&self.wave_refs, &wave_names);
+        let samples = look(&self.sample_refs, &sample_names);
+        for (k, (name, sc)) in self.wave_refs.iter().enumerate() {
+            if waves[k].is_none() {
+                self.errors.push(Note {
+                    file: sc.file.clone(),
+                    line: sc.line,
+                    text: format!("no wave `{name}`"),
+                });
+            }
+        }
+        for (k, (name, sc)) in self.sample_refs.iter().enumerate() {
+            if samples[k].is_none() {
+                self.errors.push(Note {
+                    file: sc.file.clone(),
+                    line: sc.line,
+                    text: format!("no `audio` sound `{name}` for `sample`"),
+                });
+            }
+        }
+        for s in &mut self.bank.sfx {
+            for l in &mut s.layers {
+                l.source = match l.source {
+                    // an `audio` sound's own layer already holds its index
+                    Source::Wave(k) if k < waves.len() => {
+                        Source::Wave(waves[k].unwrap_or(usize::MAX))
+                    }
+                    Source::Sample(k) if k >= 1 << 30 => Source::Sample(k - (1 << 30)),
+                    Source::Sample(k) if k < samples.len() => {
+                        Source::Sample(samples[k].unwrap_or(usize::MAX))
+                    }
+                    other => other,
+                };
+            }
+        }
+    }
+
+    /// `workdir "/audio"`: later paths of this file are in it (D 12.1).
+    fn set_workdir(&mut self, t: &str) {
+        match quoted(t.strip_prefix("workdir").unwrap_or("").trim_start()) {
+            Some((w, "")) => self.workdir = Some(w.to_string()),
+            _ => self.err("`workdir` is `workdir \"FOLDER\"`"),
+        }
+    }
+
+    fn path(&self, p: &str) -> std::path::PathBuf {
+        let from_root = |p: &str| self.root.join(p.trim_start_matches('/'));
+        if p.starts_with('/') {
+            return from_root(p);
+        }
+        match &self.workdir {
+            Some(w) if w.starts_with('/') => from_root(w).join(p),
+            Some(w) => self.dir.join(w).join(p),
+            None => self.dir.join(p),
+        }
+    }
+
+    /// `[preload] audio "FILE" as NAME [stream] [loop [from T [to T]]]
+    /// [bus N] [gain P%]` (D 12.1). The sound is also an effect of that
+    /// name, which plays it.
+    fn audio(&mut self, t: &str) {
+        let t = t.strip_prefix("preload").unwrap_or(t).trim_start();
+        let Some((file, rest)) = quoted(t.strip_prefix("audio").unwrap_or("").trim_start()) else {
+            self.err("`audio` is `audio \"FILE\" as NAME`");
+            return;
+        };
+        let toks: Vec<&str> = rest.split_whitespace().collect();
+        let (Some(&"as"), Some(name)) = (toks.first(), toks.get(1)) else {
+            self.err(format!("`audio \"{file}\"` needs `as NAME`"));
+            return;
+        };
+        let name = self.full(name);
+        let mut sfx = Sfx {
+            name: name.clone(),
+            bus: 0,
+            gain: Var::fixed(Kind::Percent, 1.0),
+            max: None,
+            gap: 0.0,
+            priority: 5,
+            length: None,
+            looped: false,
+            layers: vec![],
+            events: vec![],
+        };
+        let (mut stream, mut from, mut to) = (false, 0.0f32, None);
+        let mut i = 2;
+        while i < toks.len() {
+            let arg = toks.get(i + 1).copied().unwrap_or("");
+            let time = |r: &mut Reader| -> Option<f32> {
+                let v = r.get(arg, &[Kind::Time])?;
+                if v.is_range() {
+                    r.err("`audio`: a loop's times are not ranges");
+                    return None;
+                }
+                Some(v.lo)
+            };
+            match toks[i] {
+                "stream" => stream = true,
+                "loop" => sfx.looped = true,
+                "from" if sfx.looped => {
+                    let Some(v) = time(self) else { return };
+                    from = v;
+                    i += 1;
+                }
+                "to" if sfx.looped => {
+                    let Some(v) = time(self) else { return };
+                    to = Some(v);
+                    i += 1;
+                }
+                "bus" => {
+                    let Some(b) = self.get_bus(arg) else { return };
+                    sfx.bus = b;
+                    i += 1;
+                }
+                "gain" => {
+                    let Some(g) = self.get(arg, &[Kind::Percent]) else {
+                        return;
+                    };
+                    sfx.gain = g;
+                    i += 1;
+                }
+                f => {
+                    self.err(format!("`audio … as {name}`: unknown field `{f}`"));
+                    return;
+                }
+            }
+            i += 1;
+        }
+        let path = self.path(file);
+        let loaded = if stream {
+            crate::sample::stream(&path)
+        } else {
+            crate::sample::load(&path).map(|p| {
+                let s = p.seconds();
+                (std::sync::Arc::new(p), Some(s))
+            })
+        };
+        let (pcm, seconds) = match loaded {
+            Ok(x) => x,
+            Err(e) => {
+                self.err(format!("`audio \"{file}\"` ({}): {e}", path.display()));
+                return;
+            }
+        };
+        if let Some(s) = seconds {
+            if stream && s < crate::sample::SHORT_STREAM {
+                self.warn(format!(
+                    "`{name}` is {s:.1} s: a short sound as a `stream` may start late"
+                ));
+            }
+            if to.is_some_and(|to| to > s + 0.001) || from >= to.unwrap_or(s) {
+                self.err(format!(
+                    "`{name}`: the loop must be inside the sound ({s:.3} s) and `from` before `to`"
+                ));
+                return;
+            }
+        }
+        let sample = Sample {
+            name: name.clone(),
+            pcm,
+            stream,
+            looped: sfx.looped,
+            loop_from: from,
+            loop_to: to,
+        };
+        // a later declaration of the same name replaces it (D 4.5)
+        let k = match self.bank.samples.iter().position(|s| s.name == name) {
+            Some(k) => {
+                self.bank.samples[k] = sample;
+                k
+            }
+            None => {
+                self.bank.samples.push(sample);
+                self.bank.samples.len() - 1
+            }
+        };
+        // the sound's own layer: marked as already resolved
+        sfx.layers.push(plain_layer(Source::Sample(k + (1 << 30))));
+        self.bank.add(sfx);
+    }
+
+    /// `midi "FILE" as NAME [loop [from T]] [bus N] [gain P%] [bank B]`
+    /// (D 12.1): midisidious plays the song with the settings of the
+    /// `FILE.himmeli.cfg` beside it, and the block's items go over them.
+    fn midi(&mut self, t: &str) -> Block {
+        let Some((file, rest)) = quoted(t.strip_prefix("midi").unwrap_or("").trim_start()) else {
+            self.err("`midi` is `midi \"FILE\" as NAME`");
+            return Block::Other;
+        };
+        let toks: Vec<&str> = rest.split_whitespace().collect();
+        let (Some(&"as"), Some(name)) = (toks.first(), toks.get(1)) else {
+            self.err(format!("`midi \"{file}\"` needs `as NAME`"));
+            return Block::Other;
+        };
+        let name = self.full(name);
+        let mut m = MidiDef {
+            song: Song {
+                name: name.clone(),
+                song: Default::default(),
+                bus: 0,
+                gain: 1.0,
+                looped: false,
+                loop_from: 0,
+            },
+            path: self.path(file),
+            file: self.file.clone(),
+            line: self.line,
+            loop_from: None,
+            bank: None,
+            sections: vec![],
+        };
+        let mut i = 2;
+        while i < toks.len() {
+            let arg = toks.get(i + 1).copied().unwrap_or("");
+            match toks[i] {
+                "loop" => m.song.looped = true,
+                "from" if m.song.looped => {
+                    let Some(v) = self.get(arg, &[Kind::Time]) else {
+                        return Block::Other;
+                    };
+                    if v.is_range() {
+                        self.err("`midi`: a loop's time is not a range");
+                        return Block::Other;
+                    }
+                    m.loop_from = Some((v.lo * 1000.0).round() as u32);
+                    i += 1;
+                }
+                "bus" => {
+                    let Some(b) = self.get_bus(arg) else {
+                        return Block::Other;
+                    };
+                    m.song.bus = b;
+                    i += 1;
+                }
+                "gain" => {
+                    let Some(g) = self.get(arg, &[Kind::Percent]) else {
+                        return Block::Other;
+                    };
+                    if g.is_range() {
+                        self.err("`midi`: its gain is not a range");
+                        return Block::Other;
+                    }
+                    m.song.gain = g.lo;
+                    i += 1;
+                }
+                "bank" if !arg.is_empty() => {
+                    m.bank = Some(arg.to_string());
+                    i += 1;
+                }
+                f => {
+                    self.err(format!("`midi … as {name}`: unknown field `{f}`"));
+                    return Block::Other;
+                }
+            }
+            i += 1;
+        }
+        Block::Midi(Box::new(m))
+    }
+
+    /// `- SECTION KEY VALUE …`: the section as in `.himmeli.cfg` (`song`,
+    /// `default`, a channel `3`, `program 49` or `3 program 49`), then its
+    /// settings.
+    fn midi_item(&mut self, m: &mut MidiDef, toks: &[&str]) {
+        let num = |t: Option<&&str>| t.is_some_and(|t| t.parse::<u32>().is_ok());
+        let n = match toks.first() {
+            Some(&"song") | Some(&"default") => 1,
+            Some(&"program") if num(toks.get(1)) => 2,
+            Some(_) if num(toks.first()) && toks.get(1) == Some(&"program") => 3,
+            Some(_) if num(toks.first()) => 1,
+            _ => {
+                self.err(format!(
+                    "`{}`: an item starts with `song`, `default`, a channel or `program P`",
+                    m.song.name
+                ));
+                return;
+            }
+        };
+        let rest = &toks[n.min(toks.len())..];
+        if rest.is_empty() || !rest.len().is_multiple_of(2) {
+            self.err(format!(
+                "`{}`: the settings are `KEY VALUE` pairs",
+                m.song.name
+            ));
+            return;
+        }
+        let sec = match toks[0] {
+            "default" => "DEFAULT".to_string(),
+            _ => toks[..n].join(" "),
+        };
+        let kv = rest
+            .chunks(2)
+            .map(|p| (p[0].to_string(), p[1].to_string()))
+            .collect();
+        m.sections.push((sec, self.line, kv));
+    }
+
+    /// `instrument INSTR.X [program P] [bank B] [drums [KIT]]` (D 12.3).
+    fn instrument(&mut self, toks: &[&str]) -> Block {
+        let Some(name) = toks.get(1) else {
+            self.err("an instrument is `instrument NAME [program P] [bank B] [drums [KIT]]`");
+            return Block::Other;
+        };
+        let mut d = InstrumentDef {
+            name: self.full(name),
+            program: None,
+            bank: None,
+            drums: None,
+            keys: vec![],
+            file: self.file.clone(),
+            line: self.line,
+        };
+        let mut i = 2;
+        while i < toks.len() {
+            let arg = toks.get(i + 1).copied();
+            match (toks[i], arg) {
+                ("program", Some(p)) => match p.parse::<u8>() {
+                    Ok(p @ 1..=128) => d.program = Some(p - 1),
+                    _ => {
+                        self.err(format!("`{}`: a program is 1–128", d.name));
+                        return Block::Other;
+                    }
+                },
+                ("bank", Some(b)) => d.bank = Some(b.to_string()),
+                ("drums", kit) => {
+                    d.drums = Some(kit.map(str::to_lowercase));
+                    if kit.is_none() {
+                        i -= 1;
+                    }
+                }
+                (f, _) => {
+                    self.err(format!("`{}`: unknown field `{f}`", d.name));
+                    return Block::Other;
+                }
+            }
+            i += 2;
+        }
+        Block::Instrument(Box::new(d))
+    }
+
+    fn finish_instrument(&mut self, d: InstrumentDef) {
+        let mut keys = d.keys;
+        if let Some(Some(kit)) = &d.drums {
+            keys.insert(0, ("kit".into(), kit.clone()));
+        }
+        let banks = midisidious::Banks::builtin();
+        let made = midisidious::instrument(
+            d.program,
+            d.drums.is_some(),
+            d.bank.as_deref(),
+            &keys,
+            &banks,
+            ITEMS,
+            d.line,
+        );
+        match made {
+            Ok(instrument) => {
+                let i = Instrument {
+                    name: d.name,
+                    instrument,
+                };
+                match self.bank.instruments.iter().position(|x| x.name == i.name) {
+                    Some(k) => self.bank.instruments[k] = i,
+                    None => self.bank.instruments.push(i),
+                }
+            }
+            Err(e) => self.mds_error(&d.file, d.line, &d.name, &e),
+        }
+    }
+
+    /// midisidious's error, at the line it names if it names one.
+    fn mds_error(&mut self, file: &str, line: usize, who: &str, e: &str) {
+        let (line, text) = match e
+            .strip_prefix(ITEMS)
+            .and_then(|r| r.strip_prefix(':'))
+            .and_then(|r| r.split_once(": "))
+            .and_then(|(n, rest)| Some((n.parse::<usize>().ok()?, rest)))
+        {
+            Some((at, rest)) => (at, rest.to_string()),
+            None => (
+                line,
+                e.strip_prefix(ITEMS)
+                    .unwrap_or(e)
+                    .trim_start_matches(": ")
+                    .to_string(),
+            ),
+        };
+        self.errors.push(Note {
+            file: file.to_string(),
+            line,
+            text: format!("`{who}`: {text}"),
+        });
+    }
+
+    fn finish_midi(&mut self, m: MidiDef) {
+        let MidiDef {
+            mut song,
+            path,
+            file,
+            line,
+            loop_from,
+            bank,
+            sections,
+        } = m;
+        let fail = |r: &mut Reader, text: String| {
+            r.errors.push(Note {
+                file: file.clone(),
+                line,
+                text,
+            })
+        };
+        let data = match std::fs::read(&path) {
+            Ok(d) => d,
+            Err(e) => {
+                fail(self, format!("`{}` ({}): {e}", song.name, path.display()));
+                return;
+            }
+        };
+        let mut cfg_path = path.clone().into_os_string();
+        cfg_path.push(".himmeli.cfg");
+        let cfg = std::fs::read_to_string(&cfg_path).ok();
+        let shown = path
+            .file_name()
+            .map(|f| f.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let options = midisidious::SongOptions {
+            bank,
+            sections,
+            sections_file: Some(ITEMS.to_string()),
+            ..Default::default()
+        };
+        let banks = midisidious::Banks::builtin();
+        match midisidious::load_song(&shown, &data, cfg.as_deref(), &banks, &options) {
+            Ok(s) => {
+                song.loop_from = loop_from.or(s.loop_ms).unwrap_or(0);
+                if song.loop_from >= s.length_ms {
+                    fail(
+                        self,
+                        format!(
+                            "`{}`: the loop must start inside the song ({} ms)",
+                            song.name, s.length_ms
+                        ),
+                    );
+                    return;
+                }
+                song.song = std::sync::Arc::new(s);
+                self.bank.add_song(song);
+            }
+            // an item's error is told at its own line
+            Err(e) => self.mds_error(&file, line, &song.name, &e),
+        }
+    }
+
+    /// Looks up the curves that layers name, in the namespace they were
+    /// written in.
+    fn resolve_curves(&mut self) {
+        let refs = std::mem::take(&mut self.curve_refs);
+        let mut found = vec![None; refs.len()];
+        for (k, (name, sc)) in refs.iter().enumerate() {
+            found[k] = sc
+                .ns
+                .as_ref()
+                .and_then(|ns| self.bank.find_curve(&format!("{ns}.{name}")))
+                .or_else(|| self.bank.find_curve(name));
+            if found[k].is_none() {
+                self.errors.push(Note {
+                    file: sc.file.clone(),
+                    line: sc.line,
+                    text: format!("no curve `{name}`"),
+                });
+            }
+        }
+        let get = |k: usize| found[k].unwrap_or(usize::MAX);
+        for s in &mut self.bank.sfx {
+            for l in &mut s.layers {
+                if let Env::Curve(k) = l.env {
+                    l.env = Env::Curve(get(k));
+                }
+                if let Some(f) = &mut l.filter
+                    && let Some(k) = f.curve
+                {
+                    f.curve = Some(get(k));
+                }
+            }
+        }
+    }
+
+    /// A curve that a layer names: an index into `curve_refs` until all
+    /// is read.
+    fn curve_ref(&mut self, name: &str) -> usize {
+        let sc = self.scope();
+        self.curve_refs.push((name.to_string(), sc));
+        self.curve_refs.len() - 1
+    }
+
+    fn resolve_events(&mut self) {
+        for (i, sc) in std::mem::take(&mut self.resolve) {
+            let ns = &sc.ns;
+            for k in 0..self.bank.sfx[i].events.len() {
+                let name = self.bank.sfx[i].events[k].name.clone();
+                let found = ns
+                    .as_ref()
+                    .and_then(|ns| self.bank.find(&format!("{ns}.{name}")))
+                    .or_else(|| self.bank.find(&name));
+                match found {
+                    Some(j) if self.bank.sfx[j].looped => self.errors.push(Note {
+                        file: sc.file.clone(),
+                        line: sc.line,
+                        text: format!("`{}`: the event `{name}` is a loop", self.bank.sfx[i].name),
+                    }),
+                    Some(j) => self.bank.sfx[i].events[k].sfx = j,
+                    None => self.errors.push(Note {
+                        file: sc.file.clone(),
+                        line: sc.line,
+                        text: format!(
+                            "`{}`: no effect `{name}` for its event",
+                            self.bank.sfx[i].name
+                        ),
+                    }),
+                }
+            }
+        }
+    }
+
+    fn finish(&mut self, s: Sfx) {
+        if s.layers.is_empty() {
+            self.err(format!("`{}` has no layers", s.name));
+            return;
+        }
+        if s.layers.len() > MAX_LAYERS {
+            self.err(format!(
+                "`{}` has {} layers with its steps; at most {MAX_LAYERS}",
+                s.name,
+                s.layers.len()
+            ));
+            return;
+        }
+        let holds = s
+            .layers
+            .iter()
+            // a sound file and a note end by themselves
+            .any(|l| {
+                !matches!(l.env, Env::Perc { .. } | Env::Curve(_))
+                    && !matches!(l.source, Source::Sample(_) | Source::Note(_))
+            });
+        if holds && !s.looped && s.length.is_none() {
+            self.err(format!(
+                "`{}`: a layer without `env A D` needs the effect's `length` or `loop`",
+                s.name
+            ));
+            return;
+        }
+        if !s.events.is_empty() && !s.looped {
+            self.err(format!(
+                "`{}`: `events:` belongs to a `loop` effect",
+                s.name
+            ));
+            return;
+        }
+        if s.events.len() > MAX_EVENTS {
+            self.err(format!(
+                "`{}` has {} events; at most {MAX_EVENTS}",
+                s.name,
+                s.events.len()
+            ));
+            return;
+        }
+        let has_events = !s.events.is_empty();
+        let i = self.bank.add(s);
+        if has_events {
+            let sc = self.scope();
+            self.resolve.push((i, sc));
+        }
+    }
+
+    fn scope(&self) -> Scope {
+        Scope {
+            ns: self.namespace.clone(),
+            file: self.file.clone(),
+            line: self.line,
+        }
+    }
+
+    fn full(&self, name: &str) -> String {
+        match &self.namespace {
+            Some(ns) => format!("{ns}.{name}"),
+            None => name.to_string(),
+        }
+    }
+
+    fn row(&mut self, t: &str) {
+        if let Some(item) = t
+            .strip_prefix("- ")
+            .or(if t == "-" { Some("") } else { None })
+        {
+            let toks: Vec<&str> = item.split_whitespace().collect();
+            match std::mem::replace(&mut self.block, Block::None) {
+                Block::Sfx(mut s) => {
+                    self.layer(&mut s, &toks);
+                    self.block = Block::Sfx(s);
+                }
+                Block::Events(mut s) => {
+                    self.event(&mut s, &toks);
+                    self.block = Block::Events(s);
+                }
+                Block::Pending(s) => {
+                    // an item after a blank line belongs to no block
+                    self.warn(format!(
+                        "`{}` ended at the blank line; this item belongs to no block",
+                        s.name
+                    ));
+                    self.finish(s);
+                    self.block = Block::Other;
+                }
+                Block::Constants => {
+                    if let [name, v] = toks[..] {
+                        self.constants.insert(name.to_string(), v.to_string());
+                    }
+                    self.block = Block::Constants;
+                }
+                Block::Settings => {
+                    self.setting(&toks);
+                    self.block = Block::Settings;
+                }
+                Block::Midi(mut m) => {
+                    self.midi_item(&mut m, &toks);
+                    self.block = Block::Midi(m);
+                }
+                Block::Instrument(mut d) => {
+                    if toks.is_empty() || !toks.len().is_multiple_of(2) {
+                        self.err(format!("`{}`: the settings are `KEY VALUE` pairs", d.name));
+                    } else {
+                        let line = self.line;
+                        d.line = d.line.min(line);
+                        d.keys
+                            .extend(toks.chunks(2).map(|p| (p[0].to_string(), p[1].to_string())));
+                    }
+                    self.block = Block::Instrument(d);
+                }
+                Block::Game => {
+                    if toks.first() == Some(&"echo") {
+                        self.echo(&toks[1..]);
+                    }
+                    self.block = Block::Game;
+                }
+                b => self.block = b,
+            }
+            return;
+        }
+        if t.ends_with(':') && !t.contains(' ') {
+            // a sub-block: an effect has only `events:`
+            match std::mem::replace(&mut self.block, Block::Other) {
+                Block::Sfx(s) | Block::Pending(s) | Block::Events(s) if t == "events:" => {
+                    self.block = Block::Events(s);
+                }
+                Block::Sfx(s) | Block::Pending(s) | Block::Events(s) => {
+                    self.err(format!("`{}`: unknown sub-block `{t}`", s.name));
+                    self.finish(s);
+                }
+                _ => {}
+            }
+            return;
+        }
+        self.end();
+        let mut toks: Vec<&str> = t.split_whitespace().collect();
+        // `override sfx STD.SFX.DOOR` replaces a library's sound: a later
+        // block of the same name replaces the one before (D 4.5)
+        if toks[0] == "override" && toks.len() > 1 {
+            toks.remove(0);
+        }
+        match toks[0] {
+            "namespace" if toks.len() == 2 => self.namespace = Some(toks[1].to_string()),
+            "constants" => self.block = Block::Constants,
+            "settings" => self.block = Block::Settings,
+            "game" => self.block = Block::Game,
+            "duck" => {
+                self.duck(&toks);
+                self.block = Block::Other;
+            }
+            "sfx" => match self.header(&toks) {
+                Some(s) => self.block = Block::Sfx(s),
+                None => self.block = Block::Other,
+            },
+            "bus" => {
+                self.bus(&toks);
+                self.block = Block::Other;
+            }
+            "room" => {
+                self.room(&toks);
+                self.block = Block::Other;
+            }
+            "curve" => self.block = self.curve(&toks),
+            "wave" if toks.len() == 2 => self.block = Block::Wave(self.full(toks[1]), vec![]),
+            "wave" => {
+                self.err("a wave is `wave NAME`; the drawing follows");
+                self.block = Block::Other;
+            }
+            "midi" => self.block = self.midi(t),
+            "instrument" => self.block = self.instrument(&toks),
+            "preload" if toks.get(1) == Some(&"midi") => {
+                self.block = self.midi(t.strip_prefix("preload").unwrap_or(t).trim_start())
+            }
+            "audio" | "preload" => {
+                self.audio(t);
+                self.block = Block::Other;
+            }
+            "workdir" => {
+                self.set_workdir(t);
+                self.block = Block::Other;
+            }
+            _ => self.block = Block::Other,
+        }
+    }
+
+    /// A value of one of `kinds`, through a constant if the token names one.
+    fn get(&mut self, tok: &str, kinds: &[Kind]) -> Option<Var> {
+        let text = self
+            .constants
+            .get(tok)
+            .cloned()
+            .unwrap_or_else(|| tok.to_string());
+        match value::parse(&text) {
+            Ok(v) if kinds.contains(&v.kind) => Some(v),
+            Ok(v) => {
+                let want: Vec<String> = kinds.iter().map(|k| k.to_string()).collect();
+                self.err(format!(
+                    "`{tok}` is {}; expected {}",
+                    v.kind,
+                    want.join(" or ")
+                ));
+                None
+            }
+            Err(e) => {
+                self.err(e);
+                None
+            }
+        }
+    }
+
+    fn get_bus(&mut self, tok: &str) -> Option<usize> {
+        let v = self.get(tok, &[Kind::Int])?;
+        if v.is_range() || !(0.0..BUSES as f32).contains(&v.lo) {
+            self.err(format!("bus `{tok}` is not 0..{}", BUSES - 1));
+            return None;
+        }
+        Some(v.lo as usize)
+    }
+
+    fn header(&mut self, toks: &[&str]) -> Option<Sfx> {
+        let Some(name) = toks.get(1) else {
+            self.err("`sfx` needs a name");
+            return None;
+        };
+        let mut s = Sfx {
+            name: self.full(name),
+            bus: 0,
+            gain: Var::fixed(Kind::Percent, 1.0),
+            max: None,
+            gap: 0.0,
+            priority: 5,
+            length: None,
+            looped: false,
+            layers: vec![],
+            events: vec![],
+        };
+        let mut i = 2;
+        while i < toks.len() {
+            let arg = toks.get(i + 1).copied().unwrap_or("");
+            match toks[i] {
+                "loop" => {
+                    s.looped = true;
+                    i += 1;
+                    continue;
+                }
+                "bus" => s.bus = self.get_bus(arg)?,
+                "gain" => s.gain = self.get(arg, &[Kind::Percent])?,
+                "max" => s.max = Some(self.get(arg, &[Kind::Int])?.lo.max(1.0) as u32),
+                "gap" => s.gap = self.get(arg, &[Kind::Time])?.lo,
+                "priority" => {
+                    let p = self.get(arg, &[Kind::Int])?.lo;
+                    if !(0.0..=9.0).contains(&p) {
+                        self.err("`priority` is 0..9");
+                        return None;
+                    }
+                    s.priority = p as u8;
+                }
+                "length" => s.length = Some(self.get(arg, &[Kind::Time])?),
+                f => {
+                    self.err(format!("`sfx {name}`: unknown field `{f}`"));
+                    return None;
+                }
+            }
+            i += 2;
+        }
+        Some(s)
+    }
+
+    fn room(&mut self, toks: &[&str]) {
+        let Some(name) = toks.get(1) else {
+            self.err("`room` needs a name");
+            return;
+        };
+        let mut room = Room {
+            name: self.full(name),
+            reverb: 0.0,
+            size: 0.5,
+            damp: 0.5,
+            predelay: 0.0,
+        };
+        let mut i = 2;
+        while i < toks.len() {
+            let Some(&arg) = toks.get(i + 1) else {
+                self.err(format!("`room {name}`: `{}` needs a value", toks[i]));
+                return;
+            };
+            let kind = if toks[i] == "predelay" {
+                Kind::Time
+            } else {
+                Kind::Percent
+            };
+            let Some(v) = self.get(arg, &[kind]) else {
+                return;
+            };
+            if v.is_range() {
+                self.err(format!("`room {name}`: a room's values are not ranges"));
+                return;
+            }
+            match toks[i] {
+                "reverb" => room.reverb = v.lo,
+                "size" => room.size = v.lo.clamp(0.0, 1.0),
+                "damp" => room.damp = v.lo.clamp(0.0, 1.0),
+                "predelay" => {
+                    if v.lo > crate::dsp::MAX_PREDELAY {
+                        self.err(format!("`room {name}`: `predelay` is at most 250ms"));
+                        return;
+                    }
+                    room.predelay = v.lo;
+                }
+                f => {
+                    self.err(format!("`room {name}`: unknown field `{f}`"));
+                    return;
+                }
+            }
+            i += 2;
+        }
+        self.bank.add_room(room);
+    }
+
+    /// An `events:` row: `- SFX every 2s..9s [pan P] [gain P]`.
+    fn event(&mut self, s: &mut Sfx, toks: &[&str]) {
+        let name = s.name.clone();
+        let (Some(&sfx), Some(&"every"), Some(&every)) = (toks.first(), toks.get(1), toks.get(2))
+        else {
+            self.err(format!(
+                "`{name}`: an event is `- SFX every TIME [pan P] [gain P]`"
+            ));
+            return;
+        };
+        let Some(every) = self.get(every, &[Kind::Time]) else {
+            return;
+        };
+        if every.lo <= 0.0 {
+            self.err(format!("`{name}`: an event's interval is above 0"));
+            return;
+        }
+        let mut e = Event {
+            name: sfx.to_string(),
+            sfx: usize::MAX,
+            every,
+            pan: None,
+            gain: None,
+        };
+        let mut i = 3;
+        while i < toks.len() {
+            let Some(&arg) = toks.get(i + 1) else {
+                self.err(format!("`{name}`: `{}` needs a value", toks[i]));
+                return;
+            };
+            match toks[i] {
+                "pan" => {
+                    e.pan = Some(match self.get(arg, &[Kind::Percent]) {
+                        Some(v) => v,
+                        None => return,
+                    })
+                }
+                "gain" => {
+                    e.gain = Some(match self.get(arg, &[Kind::Percent]) {
+                        Some(v) => v,
+                        None => return,
+                    })
+                }
+                f => {
+                    self.err(format!("`{name}`: unknown event field `{f}`"));
+                    return;
+                }
+            }
+            i += 2;
+        }
+        s.events.push(e);
+    }
+
+    fn bus(&mut self, toks: &[&str]) {
+        let Some(n) = toks.get(1).and_then(|t| self.get_bus(t)) else {
+            return;
+        };
+        let mut i = 2;
+        while i + 1 < toks.len() {
+            match toks[i] {
+                "volume" => {
+                    if let Some(v) = self.get(toks[i + 1], &[Kind::Percent]) {
+                        self.bank.buses[n].volume = v.lo;
+                    }
+                }
+                "reverb" => {
+                    if let Some(v) = self.get(toks[i + 1], &[Kind::Percent]) {
+                        self.bank.buses[n].reverb = v.lo;
+                    }
+                }
+                "echo" => {
+                    if let Some(v) = self.get(toks[i + 1], &[Kind::Percent]) {
+                        self.bank.buses[n].echo = v.lo;
+                    }
+                }
+                "role" => match Role::from_word(toks[i + 1]) {
+                    Some(r) => self.bank.buses[n].role = r,
+                    None => self.err(format!(
+                        "`bus`: `role` is sfx, music, speech or ambience, not `{}`",
+                        toks[i + 1]
+                    )),
+                },
+                f => self.err(format!("`bus`: unknown field `{f}`")),
+            }
+            i += 2;
+        }
+    }
+
+    /// `curve NIMI length AIKA`; the drawing follows.
+    fn curve(&mut self, toks: &[&str]) -> Block {
+        let (Some(name), Some(&"length"), Some(t), None) =
+            (toks.get(1), toks.get(2), toks.get(3), toks.get(4))
+        else {
+            self.err("a curve is `curve NAME length TIME`");
+            return Block::Other;
+        };
+        let Some(v) = self.get(t, &[Kind::Time]) else {
+            return Block::Other;
+        };
+        if v.is_range() || v.lo <= 0.0 {
+            self.err(format!("`curve {name}`: `length` is one time over 0"));
+            return Block::Other;
+        }
+        Block::Curve(
+            Curve {
+                name: self.full(name),
+                length: v.lo,
+                points: vec![],
+            },
+            vec![],
+        )
+    }
+
+    /// A row of the player's `settings` (D 12.11). Other rows of the block
+    /// (the engine's own settings) are not the circuit's.
+    fn setting(&mut self, toks: &[&str]) {
+        let percent = |r: &mut Reader, v: &str| -> Option<f32> {
+            let p = r.get(v, &[Kind::Percent])?;
+            if p.is_range() || !(0.0..=1.0).contains(&p.lo) {
+                r.err(format!("`{}`: a volume is 0..100%", toks[0]));
+                return None;
+            }
+            Some(p.lo)
+        };
+        match toks {
+            ["volume", v] => {
+                if let Some(p) = percent(self, v) {
+                    self.bank.volume = p;
+                }
+            }
+            ["speech", "on"] => self.bank.speech = true,
+            ["speech", "off"] => self.bank.speech = false,
+            ["speech", ..] => self.err("`speech` is on or off"),
+            [k, v] if k.starts_with("volume_") => match Role::from_word(&k[7..]) {
+                Some(r) => {
+                    if let Some(p) = percent(self, v) {
+                        self.bank.player[r.index()] = p;
+                    }
+                }
+                None => self.err(format!(
+                    "unknown volume `{k}`: volume_sfx, volume_music, volume_speech or volume_ambience"
+                )),
+            },
+            _ => {}
+        }
+    }
+
+    /// `duck VÄYLÄT under LÄHDE to P% [attack AIKA] [release AIKA]`.
+    fn duck(&mut self, toks: &[&str]) {
+        let Some(under) = toks.iter().position(|&t| t == "under") else {
+            self.err("`duck` needs `under SOURCE`");
+            return;
+        };
+        if under == 1 {
+            self.err("`duck` needs the buses it ducks");
+            return;
+        }
+        let mut targets = 0u16;
+        for t in &toks[1..under] {
+            let Some(b) = self.get_bus(t) else {
+                return;
+            };
+            targets |= 1 << b;
+        }
+        let Some(&src) = toks.get(under + 1) else {
+            self.err("`duck … under` needs a bus or a sound");
+            return;
+        };
+        // a number or a constant is a bus, any other name a sound
+        let bus_like = self.constants.contains_key(src) || src.parse::<i64>().is_ok();
+        let source = if bus_like {
+            let Some(b) = self.get_bus(src) else {
+                return;
+            };
+            if targets & (1 << b) != 0 {
+                self.err(format!("`duck`: bus `{src}` cannot duck under itself"));
+                return;
+            }
+            DuckSource::Bus(b)
+        } else {
+            DuckSource::Sfx(usize::MAX)
+        };
+        let mut d = Duck {
+            targets,
+            source,
+            name: src.to_string(),
+            to: f32::NAN,
+            attack: 0.05,
+            release: 0.3,
+        };
+        let mut i = under + 2;
+        while i < toks.len() {
+            let Some(&arg) = toks.get(i + 1) else {
+                self.err(format!("`duck`: `{}` needs a value", toks[i]));
+                return;
+            };
+            let kind = if toks[i] == "to" {
+                Kind::Percent
+            } else {
+                Kind::Time
+            };
+            let Some(v) = self.get(arg, &[kind]) else {
+                return;
+            };
+            if v.is_range() {
+                self.err("`duck`: its values are not ranges");
+                return;
+            }
+            match toks[i] {
+                "to" if (0.0..=1.0).contains(&v.lo) => d.to = v.lo,
+                "to" => {
+                    self.err("`duck`: `to` is 0..100%");
+                    return;
+                }
+                "attack" => d.attack = v.lo,
+                "release" => d.release = v.lo,
+                f => {
+                    self.err(format!("`duck`: unknown field `{f}`"));
+                    return;
+                }
+            }
+            i += 2;
+        }
+        if d.to.is_nan() {
+            self.err("`duck` needs `to P%`");
+            return;
+        }
+        if self.bank.ducks.len() >= MAX_DUCKS {
+            self.err(format!("at most {MAX_DUCKS} `duck` rules"));
+            return;
+        }
+        self.bank.ducks.push(d);
+        let sc = self.scope();
+        self.duck_ns.push(sc);
+    }
+
+    /// `echo AIKA [feedback P%] [damp P%]` in the `game` block.
+    fn echo(&mut self, toks: &[&str]) {
+        let Some(&t) = toks.first() else {
+            self.err("`echo` needs a time: milliseconds or a note as `3/16`");
+            return;
+        };
+        let mut e = self.bank.echo;
+        if let Some((n, d)) = t.split_once('/') {
+            match (n.parse::<u32>(), d.parse::<u32>()) {
+                (Ok(n), Ok(d)) if (1..=32).contains(&n) && [1, 2, 4, 8, 16, 32].contains(&d) => {
+                    e.time = EchoTime::Note(n, d);
+                }
+                _ => {
+                    self.err(format!(
+                        "`echo {t}`: a note is N/D with N 1..32 and D 1, 2, 4, 8, 16 or 32"
+                    ));
+                    return;
+                }
+            }
+        } else {
+            let Some(v) = self.get(t, &[Kind::Time]) else {
+                return;
+            };
+            if v.is_range() || v.lo <= 0.0 || v.lo > crate::dsp::MAX_ECHO {
+                self.err(format!("`echo {t}`: the time is 1ms..2s"));
+                return;
+            }
+            e.time = EchoTime::Seconds(v.lo);
+        }
+        let mut i = 1;
+        while i < toks.len() {
+            let Some(v) = toks.get(i + 1).and_then(|a| self.get(a, &[Kind::Percent])) else {
+                self.err(format!("`echo`: `{}` needs a percent", toks[i]));
+                return;
+            };
+            match toks[i] {
+                "feedback" if v.lo <= 0.95 => e.feedback = v.lo,
+                "feedback" => {
+                    self.err("`echo`: `feedback` is at most 95%");
+                    return;
+                }
+                "damp" => e.damp = v.lo.clamp(0.0, 1.0),
+                f => {
+                    self.err(format!("`echo`: unknown field `{f}`"));
+                    return;
+                }
+            }
+            i += 2;
+        }
+        self.bank.echo = e;
+    }
+
+    /// Looks up the sounds that `duck` rules listen to.
+    fn resolve_ducks(&mut self) {
+        for k in 0..self.bank.ducks.len() {
+            if let DuckSource::Sfx(_) = self.bank.ducks[k].source {
+                let name = self.bank.ducks[k].name.clone();
+                let sc = self.duck_ns[k].clone();
+                let found = sc
+                    .ns
+                    .as_ref()
+                    .and_then(|ns| self.bank.find(&format!("{ns}.{name}")))
+                    .or_else(|| self.bank.find(&name));
+                let song = || {
+                    sc.ns
+                        .as_ref()
+                        .and_then(|ns| self.bank.find_song(&format!("{ns}.{name}")))
+                        .or_else(|| self.bank.find_song(&name))
+                };
+                let found = found
+                    .map(DuckSource::Sfx)
+                    .or_else(|| song().map(DuckSource::Song));
+                match found {
+                    Some(s) => self.bank.ducks[k].source = s,
+                    None => self.errors.push(Note {
+                        file: sc.file.clone(),
+                        line: sc.line,
+                        text: format!("`duck … under {name}`: no such sound or song"),
+                    }),
+                }
+            }
+        }
+    }
+
+    fn layer(&mut self, s: &mut Sfx, toks: &[&str]) {
+        let first = s.layers.is_empty();
+        let name = s.name.clone();
+        let Some(&src) = toks.first() else {
+            self.err(format!("`{name}`: an empty layer"));
+            return;
+        };
+        if src == "note" {
+            self.note_layer(s, &toks[1..]);
+            return;
+        }
+        let source = match src {
+            "sine" => Source::Sine,
+            "triangle" => Source::Triangle,
+            "saw" => Source::Saw,
+            "pulse" => Source::Pulse,
+            "noise" => Source::Noise(NoiseKind::White),
+            "wave" => Source::Wave(usize::MAX),
+            "sample" => Source::Sample(usize::MAX),
+            "speech" => {
+                self.err(format!("`{name}`: the `{src}` source is not played yet"));
+                return;
+            }
+            _ => {
+                self.err(format!("`{name}`: unknown source `{src}`"));
+                return;
+            }
+        };
+        let pc = |v: f32| Var::fixed(Kind::Percent, v);
+        let mut l = plain_layer(source);
+        let mut steps: Option<(f32, Vec<i8>)> = None;
+        let mut i = 1;
+        let at = |i: usize| toks.get(i).copied().unwrap_or("");
+        if matches!(source, Source::Wave(_) | Source::Sample(_)) {
+            if at(1).is_empty() {
+                self.err(format!("`{name}`: `{src}` needs a name"));
+                return;
+            }
+            l.source = if src == "wave" {
+                let sc = self.scope();
+                Source::Wave(Self::refer(&mut self.wave_refs, at(1), sc))
+            } else {
+                let sc = self.scope();
+                Source::Sample(Self::refer(&mut self.sample_refs, at(1), sc))
+            };
+            i = 2;
+        }
+        if source == Source::Pulse && at(i).ends_with('%') {
+            let Some(w) = self.get(at(i), &[Kind::Percent]) else {
+                return;
+            };
+            if w.lo < 0.01 || w.hi > 0.99 {
+                self.err(format!("`{name}`: pulse width is 1..99%"));
+                return;
+            }
+            l.width = w;
+            i += 1;
+        }
+        if let Source::Noise(_) = source {
+            let kind = match at(i) {
+                "white" => Some(NoiseKind::White),
+                "pink" => Some(NoiseKind::Pink),
+                "brown" => Some(NoiseKind::Brown),
+                "metal" => Some(NoiseKind::Metal),
+                _ => None,
+            };
+            if let Some(k) = kind {
+                l.source = Source::Noise(k);
+                i += 1;
+            }
+        }
+        if let Ok(v) = value::parse(
+            self.constants
+                .get(at(i))
+                .map(String::as_str)
+                .unwrap_or(at(i)),
+        ) {
+            match v.kind {
+                Kind::Freq | Kind::Note => {
+                    l.pitch = Pitch::Hz(v);
+                    i += 1;
+                }
+                Kind::Semis => {
+                    l.pitch = Pitch::Semis(v);
+                    i += 1;
+                }
+                _ => {}
+            }
+        }
+        let pitch = [Kind::Freq, Kind::Note];
+        macro_rules! get {
+            ($k:expr) => {{
+                let t = at(i);
+                i += 1;
+                match self.get(t, $k) {
+                    Some(v) => v,
+                    None => return,
+                }
+            }};
+        }
+        while i < toks.len() {
+            let field = toks[i];
+            i += 1;
+            match field {
+                "glide" => {
+                    let t = at(i);
+                    let target = match value::parse(
+                        self.constants.get(t).map(String::as_str).unwrap_or(t),
+                    ) {
+                        Ok(v) if v.kind == Kind::Semis => {
+                            i += 1;
+                            Glide::Semis(v)
+                        }
+                        _ => Glide::Hz(get!(&pitch)),
+                    };
+                    l.glide = Some((target, get!(&[Kind::Time])));
+                }
+                "vibrato" => {
+                    let rate = get!(&[Kind::Freq]);
+                    let depth = get!(&[Kind::Cents]);
+                    let mut after = Var::fixed(Kind::Time, 0.0);
+                    if at(i) == "after" {
+                        i += 1;
+                        after = get!(&[Kind::Time]);
+                    }
+                    l.vibrato = Some((rate, depth, after));
+                }
+                "steps" => {
+                    let time = get!(&[Kind::Time]);
+                    let mut st = vec![];
+                    while let Ok(n) = at(i).parse::<i8>() {
+                        st.push(n);
+                        i += 1;
+                    }
+                    if st.is_empty() || st.len() > 16 {
+                        self.err(format!("`{name}`: `steps` takes 1..16 semitone steps"));
+                        return;
+                    }
+                    if at(i) == "loop" {
+                        i += 1;
+                        let mut a = [0i8; 16];
+                        a[..st.len()].copy_from_slice(&st);
+                        l.step_loop = Some((a, st.len() as u8, time));
+                    } else {
+                        steps = Some((time.lo, st));
+                    }
+                }
+                "pwm" => l.pwm = Some((get!(&[Kind::Freq]), get!(&[Kind::Percent]))),
+                "fm" | "ring" | "sync" if first => {
+                    self.err(format!(
+                        "`{name}`: `{field}` on the first layer has no layer before it"
+                    ));
+                    return;
+                }
+                "fm" => l.fm = Some((get!(&[Kind::Ratio, Kind::Int]), get!(&[Kind::Percent]))),
+                "ring" => l.ring = true,
+                "sync" => l.sync = true,
+                "drive" => l.drive = get!(&[Kind::Percent]),
+                "low" | "high" | "band" | "notch" => {
+                    let kind = match field {
+                        "low" => FilterKind::Low,
+                        "high" => FilterKind::High,
+                        "band" => FilterKind::Band,
+                        _ => FilterKind::Notch,
+                    };
+                    if l.filter.is_some() {
+                        self.err(format!("`{name}`: a layer has one filter"));
+                        return;
+                    }
+                    l.filter = Some(Filter {
+                        kind,
+                        cutoff: get!(&pitch),
+                        q: Var::fixed(Kind::Ratio, 0.7),
+                        sweep: None,
+                        track: pc(0.0),
+                        curve: None,
+                    });
+                }
+                "q" | "sweep" | "track" | "cutoff" if l.filter.is_none() => {
+                    self.err(format!(
+                        "`{name}`: `{field}` comes after the filter (`low 2khz`)"
+                    ));
+                    return;
+                }
+                "q" => {
+                    let q = get!(&[Kind::Ratio, Kind::Int]);
+                    l.filter.as_mut().unwrap().q = q;
+                }
+                "sweep" if l.filter.as_ref().unwrap().curve.is_some() => {
+                    self.err(format!("`{name}`: `sweep` or `cutoff CURVE`, not both"));
+                    return;
+                }
+                "sweep" => {
+                    let sw = (get!(&pitch), get!(&[Kind::Time]));
+                    l.filter.as_mut().unwrap().sweep = Some(sw);
+                }
+                "track" => {
+                    let t = get!(&[Kind::Percent]);
+                    l.filter.as_mut().unwrap().track = t;
+                }
+                "cutoff" => {
+                    let c = at(i);
+                    if c.is_empty() || l.filter.as_ref().unwrap().sweep.is_some() {
+                        self.err(format!(
+                            "`{name}`: `cutoff CURVE` needs a curve, and no `sweep`"
+                        ));
+                        return;
+                    }
+                    let k = self.curve_ref(c);
+                    l.filter.as_mut().unwrap().curve = Some(k);
+                    i += 1;
+                }
+                "env" => {
+                    if at(i).starts_with(|c: char| c.is_ascii_uppercase())
+                        && value::note(at(i)).is_none()
+                        && !self.constants.contains_key(at(i))
+                    {
+                        l.env = Env::Curve(self.curve_ref(at(i)));
+                        i += 1;
+                        continue;
+                    }
+                    let attack = get!(&[Kind::Time]);
+                    let decay = get!(&[Kind::Time]);
+                    let sustain_next = {
+                        let t = at(i);
+                        let t = self.constants.get(t).map(String::as_str).unwrap_or(t);
+                        matches!(value::parse(t), Ok(v) if v.kind == Kind::Percent)
+                    };
+                    l.env = if sustain_next {
+                        let sustain = get!(&[Kind::Percent]);
+                        let release = get!(&[Kind::Time]);
+                        Env::Adsr {
+                            attack,
+                            decay,
+                            sustain,
+                            release,
+                        }
+                    } else {
+                        Env::Perc { attack, decay }
+                    };
+                }
+                "gain" => l.gain = get!(&[Kind::Percent]),
+                "pan" => l.pan = get!(&[Kind::Percent]),
+                "delay" => l.delay = get!(&[Kind::Time]),
+                "lfo" => match at(i) {
+                    "gain" => {
+                        i += 1;
+                        l.lfo_gain = Some((get!(&[Kind::Freq]), get!(&[Kind::Percent])));
+                    }
+                    "cutoff" => {
+                        i += 1;
+                        if l.filter.is_none() {
+                            self.err(format!("`{name}`: `lfo cutoff` comes after the filter"));
+                            return;
+                        }
+                        l.lfo_cutoff = Some((get!(&[Kind::Freq]), get!(&[Kind::Freq])));
+                    }
+                    t => {
+                        self.err(format!(
+                            "`{name}`: `lfo` takes `gain` or `cutoff`, not `{t}`"
+                        ));
+                        return;
+                    }
+                },
+                f => {
+                    self.err(format!("`{name}`: unknown field `{f}`"));
+                    return;
+                }
+            }
+        }
+        // one-shot steps are notes of their own, each with the whole
+        // envelope, one step time apart (as synth.c plays its arpeggios)
+        match steps {
+            None => s.layers.push(l),
+            Some((time, st)) => {
+                for (k, &n) in st.iter().enumerate() {
+                    let mut c = l;
+                    let m = (n as f32 / 12.0).exp2();
+                    let scale = |v: Var| Var {
+                        lo: v.lo * m,
+                        hi: v.hi * m,
+                        ..v
+                    };
+                    c.pitch = match l.pitch {
+                        Pitch::Hz(v) => Pitch::Hz(scale(v)),
+                        Pitch::Semis(v) => Pitch::Semis(Var {
+                            lo: v.lo + n as f32,
+                            hi: v.hi + n as f32,
+                            ..v
+                        }),
+                        Pitch::None => Pitch::Hz(Var::fixed(Kind::Freq, 440.0 * m)),
+                    };
+                    if let Some((Glide::Hz(g), t)) = l.glide {
+                        c.glide = Some((Glide::Hz(scale(g)), t));
+                    }
+                    let d = time * k as f32;
+                    c.delay = Var {
+                        lo: l.delay.lo + d,
+                        hi: l.delay.hi + d,
+                        ..l.delay
+                    };
+                    // modulation pairs with the matching copy of the layer before
+                    s.layers.push(c);
+                }
+            }
+        }
+    }
+}
+
+impl Reader {
+    /// `- note INSTR KEY [vel V] [hold T] [gain P%] [pan P%] [delay T]`
+    /// (D 12.3): INSTR is an `instrument`, `GM P` or `DRUMS[.KIT]`, and KEY
+    /// a note (`C5`) or a MIDI key (`38`).
+    fn note_layer(&mut self, s: &mut Sfx, toks: &[&str]) {
+        let name = s.name.clone();
+        let at = |i: usize| toks.get(i).copied().unwrap_or("");
+        let (from, mut i) = match at(0) {
+            "" => {
+                self.err(format!("`{name}`: `note` needs an instrument and a key"));
+                return;
+            }
+            "GM" => match at(1).parse::<u8>() {
+                Ok(p @ 1..=128) => (NoteInstrument::Gm(p), 2),
+                _ => {
+                    self.err(format!("`{name}`: `note GM P` takes a program 1–128"));
+                    return;
+                }
+            },
+            "DRUMS" => (NoteInstrument::Drums(None), 1),
+            d if d.starts_with("DRUMS.") => (
+                NoteInstrument::Drums(Some(d["DRUMS.".len()..].to_lowercase())),
+                1,
+            ),
+            n => (NoteInstrument::Named(n.to_string()), 1),
+        };
+        let key_tok = at(i);
+        let text = self
+            .constants
+            .get(key_tok)
+            .cloned()
+            .unwrap_or_else(|| key_tok.to_string());
+        let key = match (text.parse::<u8>(), value::parse(&text)) {
+            (Ok(k @ 0..=127), _) => k,
+            (_, Ok(v)) if v.kind == Kind::Note && !v.is_range() => {
+                (69.0 + 12.0 * (v.lo / 440.0).log2())
+                    .round()
+                    .clamp(0.0, 127.0) as u8
+            }
+            _ => {
+                self.err(format!(
+                    "`{name}`: `note` needs a key, a note such as `C5` or a MIDI key 0–127"
+                ));
+                return;
+            }
+        };
+        i += 1;
+        let mut l = plain_layer(Source::Note(self.bank.notes.len()));
+        let mut note = NoteDef {
+            from,
+            instrument: Default::default(),
+            key,
+            vel: 100,
+            hold: Var::fixed(Kind::Time, 0.2),
+        };
+        while i < toks.len() {
+            let (field, arg) = (toks[i], at(i + 1));
+            i += 2;
+            match field {
+                "vel" => match arg.parse::<u8>() {
+                    Ok(v @ 1..=127) => note.vel = v,
+                    _ => {
+                        self.err(format!("`{name}`: `vel` is 1–127"));
+                        return;
+                    }
+                },
+                "hold" | "gain" | "pan" | "delay" => {
+                    let kind = if matches!(field, "gain" | "pan") {
+                        Kind::Percent
+                    } else {
+                        Kind::Time
+                    };
+                    let Some(v) = self.get(arg, &[kind]) else {
+                        return;
+                    };
+                    match field {
+                        "hold" => note.hold = v,
+                        "gain" => l.gain = v,
+                        "pan" => l.pan = v,
+                        _ => l.delay = v,
+                    }
+                }
+                f => {
+                    self.err(format!("`{name}`: a `note` has no field `{f}`"));
+                    return;
+                }
+            }
+        }
+        let sc = self.scope();
+        self.note_refs.push(sc);
+        self.bank.notes.push(note);
+        s.layers.push(l);
+    }
+
+    /// Looks up the instruments the `note` layers play.
+    fn resolve_notes(&mut self) {
+        let banks = midisidious::Banks::builtin();
+        for k in 0..self.bank.notes.len() {
+            let sc = self.note_refs[k].clone();
+            let made = match self.bank.notes[k].from.clone() {
+                NoteInstrument::Named(n) => {
+                    let find = |n: &str| self.bank.instruments.iter().find(|i| i.name == n);
+                    let found = sc
+                        .ns
+                        .as_ref()
+                        .and_then(|ns| find(&format!("{ns}.{n}")))
+                        .or_else(|| find(&n));
+                    found
+                        .map(|i| i.instrument)
+                        .ok_or_else(|| format!("no instrument `{n}`"))
+                }
+                NoteInstrument::Gm(p) => {
+                    midisidious::instrument(Some(p - 1), false, None, &[], &banks, ITEMS, sc.line)
+                }
+                NoteInstrument::Drums(kit) => {
+                    let keys: Vec<(String, String)> =
+                        kit.into_iter().map(|k| ("kit".to_string(), k)).collect();
+                    midisidious::instrument(None, true, None, &keys, &banks, ITEMS, sc.line)
+                }
+            };
+            match made {
+                Ok(i) => self.bank.notes[k].instrument = i,
+                Err(e) => self.mds_error(&sc.file, sc.line, "note", &e),
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn one(src: &str) -> Sfx {
+        let r = read(src, false);
+        assert!(r.errors.is_empty(), "{:?}", r.errors);
+        r.bank.sfx[0].clone()
+    }
+
+    #[test]
+    fn header_and_layers() {
+        let s = one(
+            "constants\n- BUS_SFX 1\n\nsfx SFX.STEP bus BUS_SFX max 2 gap 40ms priority 3\n\
+             - noise band 1500..2100hz q 1.4 env 2ms 60ms gain 45%\n\
+             - pulse 25% 95hz glide 60hz 40ms env 1ms 40ms gain 5%\n",
+        );
+        assert_eq!((s.bus, s.max, s.priority), (1, Some(2), 3));
+        assert!((s.gap - 0.04).abs() < 1e-6);
+        assert_eq!(s.layers.len(), 2);
+        let f = s.layers[0].filter.unwrap();
+        assert_eq!(
+            (f.kind, f.cutoff.lo, f.cutoff.hi, f.q.lo),
+            (FilterKind::Band, 1500.0, 2100.0, 1.4)
+        );
+        assert_eq!(s.layers[1].width.lo, 0.25);
+        assert!(
+            matches!(s.layers[1].glide, Some((Glide::Hz(v), t)) if v.lo == 60.0 && t.lo == 0.04)
+        );
+    }
+
+    #[test]
+    fn steps_unroll() {
+        let s = one("sfx T\n- pulse C5 steps 60ms 0 4 7 12 env 4ms 120ms gain 8%\n");
+        assert_eq!(s.layers.len(), 4);
+        let Pitch::Hz(p) = s.layers[3].pitch else {
+            panic!()
+        };
+        assert!((p.lo - 1046.5).abs() < 0.1);
+        assert!((s.layers[3].delay.lo - 0.18).abs() < 1e-6);
+    }
+
+    #[test]
+    fn errors() {
+        for src in [
+            "sfx A\n- sine ring env 1ms 1ms\n",
+            "sfx A\n- sine q 2 env 1ms 1ms\n",
+            "sfx A\n- sine 440hz\n",
+            "sfx A\n- sine glide 2 10ms env 1ms 1ms\n",
+            "sfx A bogus 1\n- sine env 1ms 1ms\n",
+            "sfx A\n- sine 1.5ms\n",
+        ] {
+            assert!(!read(src, false).errors.is_empty(), "{src}");
+        }
+    }
+
+    #[test]
+    fn curves() {
+        let r = read(
+            "namespace A\n\ncurve CURVE.UP length 300ms\n  #\n ##\n###\n\n\
+             sfx SFX.X\n- sine 440hz env CURVE.UP\n- saw 110hz low 2khz cutoff CURVE.UP env 1ms 100ms\n",
+            false,
+        );
+        assert!(r.errors.is_empty(), "{:?}", r.errors);
+        let b = &r.bank;
+        let c = b.find_curve("A.CURVE.UP").unwrap();
+        // the bottom row is 0 %, the top 100 %
+        assert_eq!(b.curves[c].points, vec![0.0, 0.5, 1.0]);
+        assert_eq!(b.curves[c].length, 0.3);
+        assert!((b.curves[c].at(0.075) - 0.25).abs() < 1e-6);
+        assert_eq!(b.curves[c].at(9.0), 1.0);
+        let s = &b.sfx[b.find("SFX.X").unwrap()];
+        assert_eq!(s.layers[0].env, Env::Curve(c));
+        assert_eq!(s.layers[1].filter.unwrap().curve, Some(c));
+        for (src, want) in [
+            ("curve C length 1s\n###\n# #\n", "gap"),
+            ("curve C length 1s\n##\n", "at least 2 rows"),
+            ("curve C length 1s\n#\n#\n", "columns"),
+            ("curve C\n##\n##\n", "length TIME"),
+            ("curve C length 1..2s\n##\n##\n", "one time"),
+            ("sfx S\n- sine 440hz env CURVE.NONE\n", "no curve"),
+            (
+                "curve C length 1s\n##\n##\n\nsfx S length 1s\n- sine 440hz low 1khz sweep 2khz 1s cutoff C\n",
+                "no `sweep`",
+            ),
+            ("settings\n- volume_noise 50%\n", "unknown volume"),
+            ("settings\n- volume 150%\n", "0..100%"),
+            ("bus 1 role drums\n", "`role`"),
+        ] {
+            let r = read(src, false);
+            assert!(
+                r.errors.iter().any(|e| e.text.contains(want)),
+                "{src}: {:?}",
+                r.errors
+            );
+        }
+    }
+
+    #[test]
+    fn player_volumes() {
+        let r = read(
+            "bus 2 role music\nbus 3 role speech\n\n\
+             settings\n- volume 80%\n- volume_music 60%\n- speech off\n- language fi\n",
+            false,
+        );
+        assert!(r.errors.is_empty(), "{:?}", r.errors);
+        let b = &r.bank;
+        assert_eq!(
+            (b.buses[2].role, b.buses[3].role, b.buses[1].role),
+            (Role::Music, Role::Speech, Role::Sfx)
+        );
+        assert_eq!(b.volume, 0.8);
+        assert_eq!(b.player, [1.0, 0.6, 1.0, 1.0]);
+        assert!(!b.speech);
+    }
+
+    #[test]
+    fn ducks_and_echo() {
+        let r = read(
+            "namespace A\n\nconstants\n- BUS_SFX 1\n- BUS_AMB 4\n\n\
+             bus BUS_SFX echo 40%\n\n\
+             duck BUS_AMB 2 under BUS_SFX to 60% attack 80ms release 400ms\n\
+             duck BUS_SFX under SFX.WIN to 35%\n\n\
+             game ADVENTURE\n- seed 4\n- echo 3/8 feedback 50% damp 20%\n\n\
+             sfx SFX.WIN\n- sine 440hz env 1ms 1s\n",
+            false,
+        );
+        assert!(r.errors.is_empty(), "{:?}", r.errors);
+        let b = &r.bank;
+        assert_eq!(b.buses[1].echo, 0.4);
+        assert_eq!(b.ducks.len(), 2);
+        assert_eq!(b.ducks[0].targets, 1 << 4 | 1 << 2);
+        assert_eq!(b.ducks[0].source, DuckSource::Bus(1));
+        assert!((b.ducks[0].to - 0.6).abs() < 1e-6 && (b.ducks[0].attack - 0.08).abs() < 1e-6);
+        assert_eq!(
+            b.ducks[1].source,
+            DuckSource::Sfx(b.find("SFX.WIN").unwrap())
+        );
+        assert_eq!((b.ducks[1].attack, b.ducks[1].release), (0.05, 0.3));
+        assert_eq!(b.echo.time, EchoTime::Note(3, 8));
+        assert_eq!((b.echo.feedback, b.echo.damp), (0.5, 0.2));
+        assert!((b.echo.seconds(120.0) - 0.75).abs() < 1e-6);
+        for (src, want) in [
+            ("duck 1 under 1 to 50%", "itself"),
+            ("duck 1 under 2", "needs `to"),
+            ("duck 1 under 2 to 150%", "0..100%"),
+            ("duck under 2 to 50%", "the buses"),
+            ("duck 1 under SONG.X to 50%", "no such sound"),
+            ("duck 1 under 2 to 40..60%", "not ranges"),
+            ("game G\n- echo 3/7", "N/D"),
+            ("game G\n- echo 3s", "1ms..2s"),
+            ("game G\n- echo 200ms feedback 99%", "at most 95%"),
+        ] {
+            let r = read(src, false);
+            assert!(
+                r.errors.iter().any(|e| e.text.contains(want)),
+                "{src}: {:?}",
+                r.errors
+            );
+        }
+    }
+
+    #[test]
+    fn rooms_and_events() {
+        let r = read(
+            "namespace A\n\nroom ROOM.CAVE reverb 80% size 70% damp 30% predelay 20ms\n\n\
+             sfx AMB.CAVE loop\n- noise low 300hz gain 30%\n\nevents:\n- SFX.DRIP every 2s..9s pan -80..80%\n\n\
+             - SFX.DRIP every 5s gain 50%\n\nsfx SFX.DRIP\n- sine 900hz env 4ms 120ms\n",
+            false,
+        );
+        assert!(r.errors.is_empty(), "{:?}", r.errors);
+        let room = &r.bank.rooms[r.bank.find_room("ROOM.CAVE").unwrap()];
+        assert_eq!(
+            (room.reverb, room.size, room.damp, room.predelay),
+            (0.8, 0.7, 0.3, 0.02)
+        );
+        let amb = &r.bank.sfx[r.bank.find("AMB.CAVE").unwrap()];
+        assert_eq!(amb.events.len(), 2);
+        assert_eq!(amb.events[0].sfx, r.bank.find("SFX.DRIP").unwrap());
+        assert_eq!((amb.events[0].every.lo, amb.events[0].every.hi), (2.0, 9.0));
+        assert_eq!(amb.events[1].gain.unwrap().lo, 0.5);
+        for src in [
+            "sfx A\n- sine env 1ms 1ms\nevents:\n- B every 1s\n\nsfx B\n- sine env 1ms 1ms\n",
+            "sfx A loop\n- sine\nevents:\n- NOPE every 1s\n",
+            "sfx A loop\n- sine\nevents:\n- B every 0s\n\nsfx B\n- sine env 1ms 1ms\n",
+            "room R size 1..2%\n",
+        ] {
+            assert!(!read(src, false).errors.is_empty(), "{src}");
+        }
+    }
+
+    #[test]
+    fn markdown_and_namespace() {
+        let r = read(
+            "# Otsikko\n\n```\nnamespace AALTOLA\n\nsfx SFX.KEY\n- pulse A5 env 4ms 150ms\n```\n",
+            true,
+        );
+        assert!(r.errors.is_empty(), "{:?}", r.errors);
+        assert_eq!(r.bank.sfx[0].name, "AALTOLA.SFX.KEY");
+        assert_eq!(r.bank.find("SFX.KEY"), Some(0));
+    }
+}

@@ -9,6 +9,8 @@ crossterm = { version = "0.28", features = ["use-dev-tty"] }
 gilrs = "0.11"
 rlml-app = { path = "../rlml-app", features = ["gilrs"] }
 rlml-core = { path = "../rlml-core" }
+# the sound circuit and the audio device (RLML-aanipiiri)
+rlml-audio = { path = "../rlml-audio", features = ["device"] }
 # Termplate's frame, layout, styles, keys and terminal (github.com/Saamac1/termplate)
 termplate-core = { git = "https://github.com/Saamac1/termplate", rev = "bebd8e356589ba6809732429b46c45d2da995a28" }
 termplate-term = { git = "https://github.com/Saamac1/termplate", rev = "bebd8e356589ba6809732429b46c45d2da995a28" }

@@ -126,14 +126,14 @@ Alue, jonka legendirivi nimeää paneelin argumentteineen (`- s STATS(player)`),
 
 - Moottori rekisteröi äänet nimillä, lataa `preload`-äänet etukäteen ja muut ensimmäisellä soitolla ([D 12.1](../dataformaatit/12-aanten-ilmoitukset.md#121-ilmoitukset)). Lataus ei pysäytä peliä: ääni, joka ei ole vielä valmis, jää soimatta, ja `preload` takaa, että se on valmis.
 - **Näytteet.** WAV, OGG ja MP3 puretaan muistiin tai `stream`-äänenä virtana soiton aikana. Silmukan saumassa on 5 ms:n ristihäivytys.
-- **MIDI.** Kappale muunnetaan latauksessa tapahtumalistaksi, eikä soitin jäsennä tiedostoa soiton aikana. Soitin tukee nuotteja ja niiden voimakkuutta, ohjausviestejä 1 (vibrato), 7 (voimakkuus), 10 (panorointi), 11 (expression), 64 (pitopedaali), 91 (kaikulähetys), 120, 121 ja 123, sävelen taivutusta (oletus ±2 sävelaskelta, RPN 0 muuttaa sitä), soitinvaihtoja ja tempomuutoksia. Muut viestit ohitetaan.
+- **MIDI.** Kappaleet soittaa midisidious. Kappale muunnetaan latauksessa tapahtumalistaksi, eikä soitin jäsennä tiedostoa soiton aikana. Soitin tukee nuotteja ja niiden voimakkuutta, ohjausviestejä 7 (voimakkuus), 10 (panorointi), 11 (expression), 64 (pitopedaali), 91 (kaikulähetys), 120, 121 ja 123, sävelen taivutusta (±2 sävelaskelta), soitinvaihtoja ja tempomuutoksia. Muut viestit ohitetaan. Musiikki ja tehosteiden `note`-kerrokset kulkevat väylien, väistön, pelaajan voimakkuuden ja limitterin läpi kuten muut äänet, ja `f5` vaihtaa pankin katkaisematta soivaa kappaletta.
 - **Uudelleenlataus** kehitystilassa ([M 5.7](05-aloitus-tallennus-ja-checkpointit.md#57-uudelleenlataus-kehitystilassa)) vaihtaa äänet seuraavasta soitosta alkaen. Soivat äänet soivat loppuun vanhoilla arvoillaan.
 
 **Piiri**
 
 - **Äänet.** Tehosteilla ja musiikilla on kummallakin `game`-kentän `voices` verran ääniä (oletus 64), joten ne eivät vie ääniä toisiltaan. Kun ääniä on liikaa, piiri vaientaa 5 ms:ssa äänen, jonka prioriteetti on matalin ja ikä suurin. Jos kaikkien prioriteetti on korkeampi kuin uuden, uusi jää soimatta.
 - **Ääni** kulkee lähteestä (modulaatio edellisellä kerroksella) säröön, suotimeen, verhokäyrään ja panorointiin. Oskillaattorit ja aallot ovat kaistarajoitettuja, ja suodin kestää nopean modulaation ilman naksahduksia.
-- **Tarkkuus.** Verhokäyrät, vaihtelut ja liu'ut päivitetään millisekunnin välein, joten datan ajat ovat tarkkoja. Näytteet ja puhe muunnetaan laitteen näytetaajuudelle.
+- **Tarkkuus.** Piiri laskee kiinteällä 44,1 kHz:n näytetaajuudella, ja äänilaite avataan sillä. Verhokäyrät ja liu'ut lasketaan näytteittäin, vaihtelut ja rajataajuus 32 näytteen (0,73 ms) välein, ja äänet alkavat näytteen tarkkuudella, joten datan ajat ovat tarkkoja. Näytteet ja puhe muunnetaan 44,1 kHz:iin. Sama syöteloki tuottaa saman äänen samalla alustalla, mutta ei välttämättä bitilleen eri alustoilla.
 - **Miksaus.** Väylät summataan masteriin, jonka perässä on pehmeä limitteri. Väylän `reverb`- ja `echo`-lähetykset menevät yhteen jaettuun kaikuun ja kaiuttimeen ([D 12.2](../dataformaatit/12-aanten-ilmoitukset.md#122-väylät)), ja `duck`-säännöt vaimentavat väyliä. Pelaajan voimakkuusasetukset kertovat väylät niiden `role`-lajin mukaan.
 
 **Paikka ja kuuleminen**

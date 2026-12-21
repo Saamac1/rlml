@@ -1,0 +1,75 @@
+> Kapteeni Aaltolan sävelmäiset tehosteet midisidiouksen soittimilla
+> (RLML-aanipiiri, luku 5). Samat nimet kuin tiedostossa sfx.rlml: tämä
+> tiedosto toimii yksinään vertailuun (`rlml audio sfx-notes.rlml SFX.TREASURE`),
+> ja sfx.rlml:n jälkeen ladattuna sen äänet korvaavat vanhat (D 4.5).
+> Sävelet ovat synth.c:n samat; soittimet ovat General MIDI -soittimia.
+> Kohinat, liu'ut ja narinat jäävät sfx.rlml:n synteesille.
+
+namespace AALTOLA
+
+constants
+- BUS_SFX 1
+
+bus BUS_SFX reverb 100%
+
+settings
+- volume 80%
+
+> Kellopelit: glockenspiel aarteelle, soittorasia amuletille, celesta
+> avaimelle ja vibrafoni arkun soinnulle.
+
+instrument INSTR.GLOCK program 10
+- release 0.4
+
+instrument INSTR.MUSIC_BOX program 11
+- release 0.6
+
+instrument INSTR.CELESTA program 9
+- release 0.3
+
+instrument INSTR.VIBES program 12
+- release 0.3
+
+instrument INSTR.BELL program 15
+- release 2.5
+
+> Arpeggio C5 E5 G5 C6, 60 ms välein (synth.c: steps 0 4 7 12).
+
+sfx SFX.TREASURE bus BUS_SFX
+- note INSTR.GLOCK C5 hold 100ms gain 16%
+- note INSTR.GLOCK E5 hold 100ms delay 60ms gain 16%
+- note INSTR.GLOCK G5 hold 100ms delay 120ms gain 16%
+- note INSTR.GLOCK C6 hold 160ms delay 180ms gain 16%
+
+> Kaksi säveltä ja metallinen napsahdus.
+
+sfx SFX.KEY bus BUS_SFX
+- note INSTR.CELESTA A5 hold 120ms gain 20%
+- note INSTR.CELESTA D6 hold 150ms delay 80ms gain 20%
+- noise high 5khz q 1 env 3ms 50ms gain 20%
+
+> Amuletin nouseva sointu C5 E5 G5 B5 D6 E6 G6 C7, 70 ms välein.
+
+sfx SFX.AMULET bus BUS_SFX priority 8
+- note INSTR.MUSIC_BOX C5 hold 150ms gain 21%
+- note INSTR.MUSIC_BOX E5 hold 150ms delay 70ms gain 21%
+- note INSTR.MUSIC_BOX G5 hold 150ms delay 140ms gain 21%
+- note INSTR.MUSIC_BOX B5 hold 150ms delay 210ms gain 21%
+- note INSTR.MUSIC_BOX D6 hold 150ms delay 280ms gain 21%
+- note INSTR.MUSIC_BOX E6 hold 150ms delay 350ms gain 21%
+- note INSTR.MUSIC_BOX G6 hold 150ms delay 420ms gain 21%
+- note INSTR.MUSIC_BOX C7 hold 400ms delay 490ms gain 21%
+
+> Kannen narina jää synteesille; sen perään E6 G6 A6 C7 vibrafonilla.
+
+sfx SFX.CHEST bus BUS_SFX
+- saw 170hz glide 120hz 450ms vibrato 19..27hz 200c band 900hz q 2 env 40ms 450ms gain 12%
+- note INSTR.VIBES E6 hold 60ms delay 380ms gain 12%
+- note INSTR.VIBES G6 hold 60ms delay 430ms gain 12%
+- note INSTR.VIBES A6 hold 60ms delay 480ms gain 12%
+- note INSTR.VIBES C7 hold 120ms delay 530ms gain 12%
+
+> Himmeli: putkikello A4:ssä (synth.c: 440 Hz äänirauta).
+
+sfx SFX.HIMMELI bus BUS_SFX
+- note INSTR.BELL A4 hold 1200ms gain 22%

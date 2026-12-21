@@ -1,0 +1,36 @@
+//! RLML's sound circuit (RLML-aanipiiri, D 12, M 7.6).
+//!
+//! The circuit runs at a fixed 44.1 kHz ([`RATE`]). Sound is presentation:
+//! nothing here touches the game's state, and the same commands render the
+//! same samples on the same platform (not across platforms).
+//!
+//! - [`value`]: the sound value forms (D 12.4)
+//! - [`bank`] and [`parse`]: `sfx` definitions and their reader
+//! - [`dsp`]: oscillators, noise, the state-variable filter, the limiter
+//! - [`voice`]: one playing effect and its layers
+//! - [`engine`]: the voice pool, buses and master
+//! - [`wave`]: drawn waves as band-limited tables
+//! - [`sample`]: WAV, OGG and MP3 sounds, decoded whole or as a stream
+//! - [`wav`]: WAV files in and out
+//! - `out` (feature `device`): the audio device
+
+pub mod bank;
+pub mod dsp;
+pub mod engine;
+#[cfg(feature = "device")]
+pub mod out;
+pub mod parse;
+pub mod sample;
+pub mod value;
+pub mod voice;
+pub mod wav;
+pub mod wave;
+
+/// The circuit's sample rate in Hz. The device is opened at this rate.
+pub const RATE: u32 = 44_100;
+/// Samples per control block: modulators (vibrato, LFOs, filter cutoff) are
+/// computed once per block and interpolated within it.
+pub const CONTROL: usize = 32;
+
+pub use bank::Bank;
+pub use engine::Engine;
