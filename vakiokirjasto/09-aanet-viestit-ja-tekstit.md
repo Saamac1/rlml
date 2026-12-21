@@ -14,19 +14,20 @@ sounds
 
 Jokainen laji soi efektikirjaston äänellä (alla). Askel on puuta, ja tilen ominaisuus antaa lattialle oman äänen: `- FLOOR effect STD.SOUND.STEP SFX.STEP.STONE`. Peli vaihtaa lajin äänen korvaamalla rivin: `- override STD.SOUND.STEP level 3 effect SFX.MY_STEP`.
 
-**Efektikirjasto** (tiedosto `lib/std/sfx.rlml`, dataformaatit luku [12](../dataformaatit/12-aanten-ilmoitukset.md)). Pohjana ovat Kapteeni Aaltolan synth.c:n tehosteet, ja sävelmäiset tehosteet soivat midisidiouksen General MIDI -soittimilla. Peli käyttää ääniä nimillä (`play(SFX.DOOR)`, kartan `room ROOM.CAVE ambience AMB.CAVE`) ja korvaa minkä tahansa `override`-lohkolla (`override sfx STD.SFX.DOOR`).
+**Efektikirjasto** (tiedosto `lib/std/sfx.rlml`, dataformaatit luku [12](../dataformaatit/12-aanten-ilmoitukset.md)). Äänet on tehty midisidiouksen soittimilla ja äänipiirin omilla kerroksilla. Osassa vaikutus tulee kesken äänen: `SFX.MAGIC` 1,7 s, `SFX.FIREBALL` 0,75 s ja `SFX.TELEPORT` 0,4 s alusta. Peli käyttää ääniä nimillä (`play(SFX.DOOR)`, kartan `room ROOM.CAVE ambience AMB.CAVE`) ja korvaa minkä tahansa `override`-lohkolla (`override sfx STD.SFX.DOOR`).
 
 | Ryhmä | Nimet |
 | --- | --- |
 | väylät | 1 tehosteet (kaikuun), 2 musiikki, 3 puhe, 4 taustaäänet |
 | tilat | `ROOM.OPEN` (ei kaikua), `ROOM.HALL` (vähän kaikua), `ROOM.CAVE` (paljon kaikua) |
 | taustaäänet | `AMB.SEA` (meri, tuuli, lokit ja narina), `AMB.HOLD` (laivan ruuma), `AMB.CAVE` (veto ja tippuva vesi) |
-| liike ja taistelu | `SFX.STEP`, `SFX.STEP.STONE`, `SFX.SNEAK`, `SFX.BUMP`, `SFX.HIT`, `SFX.SHOT`, `SFX.TRAVEL` |
-| esineet | `SFX.PICKUP`, `SFX.TREASURE`, `SFX.KEY`, `SFX.MAGIC`, `SFX.CHEST`, `SFX.BELL` (temppelikello), `SFX.BELL.CHURCH`, `SFX.BELL.SMALL` |
+| liike ja taistelu | `SFX.STEP`, `SFX.STEP.STONE`, `SFX.SNEAK`, `SFX.BUMP`, `SFX.HIT`, `SFX.SWORD`, `SFX.SWING` (huti), `SFX.SHOT`, `SFX.TRAVEL`, `SFX.TRAVEL.DOWN` |
+| esineet | `SFX.PICKUP`, `SFX.COINS`, `SFX.TREASURE`, `SFX.KEY`, `SFX.MAGIC`, `SFX.CHEST`, `SFX.CHEST.EMPTY`, `SFX.BELL` (temppelikello), `SFX.BELL.CHURCH`, `SFX.BELL.SMALL` |
 | ovet | `SFX.DOOR`, `SFX.DOOR_CLOSE`, `SFX.UNLOCK` |
 | ruuti | `SFX.FUSE`, `SFX.BOOM`, `SFX.BLAST` |
+| taikuus | `SFX.TELEPORT`, `SFX.HEAL`, `SFX.CURSE`, `SFX.GHOST`, `SFX.FIREBALL` |
 | taustaäänten tapahtumat | `SFX.GULL`, `SFX.CREAK`, `SFX.DRIP` |
-| soittimet | `INSTR.GLOCK`, `INSTR.MUSIC_BOX`, `INSTR.CELESTA`, `INSTR.VIBES`, `INSTR.BELL`, `INSTR.FM` |
+| soittimet | `INSTR.GLOCK`, `INSTR.MUSIC_BOX`, `INSTR.CELESTA`, `INSTR.VIBES`, `INSTR.BELL`, `INSTR.FM`, `INSTR.TABLE`, `INSTR.SYNC`, `INSTR.KNOCK` |
 
 **MIDI-oletussoittimet** (dataformaatit, luku [12.9](../dataformaatit/12-aanten-ilmoitukset.md#129-midi-kappaleet-ja-soittimet)). General MIDI -soittimet ja -rummut tulevat midisidiouksesta, joten STD ei toimita omia soittimia. Kappaleen kanava saa soittimensa kappaleen soitinvaihdoista, ja tehoste soittaa saman soittimen kerroksella `note GM P` tai rummut kerroksella `note DRUMS NUOTTI`. Peli muuttaa kappaleen soittimia kappaleen vieressä olevalla `.himmeli.cfg`-tiedostolla tai `midi`-ilmoituksen kohdilla, ja omat tehostesoittimensa se kirjoittaa `instrument`-lohkoina:
 

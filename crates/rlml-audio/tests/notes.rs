@@ -252,8 +252,8 @@ fn note_field_errors() {
 }
 
 #[test]
-fn the_midisidious_set_renders() {
-    let src = include_str!("../../../lib/examples/midisidious/sfx.rlml");
+fn the_std_sounds_render() {
+    let src = include_str!("../../../lib/std/sfx.rlml");
     let r = read(src);
     assert!(r.errors.is_empty(), "{:?}", r.errors);
     for (i, s) in r.bank.sfx.iter().enumerate() {
