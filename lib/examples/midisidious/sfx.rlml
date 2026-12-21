@@ -254,8 +254,12 @@ sfx SFX.BELL.CHURCH bus 1 gain 67%
 - note INSTR.FM 1760hz hold 300ms gain 5% with fm_ratio 1.41 fm_env 4 fm_decay 0.05 decay 0.25
 - noise band 2500hz q 1 env 0ms 30ms gain 10%
 
-sfx SFX.BELL.SMALL bus 1
-- sine 100hz env 1ms 9ms
+> Pieni kello: laivan tai oven kello, kirkas ja lyhyt.
+
+sfx SFX.BELL.SMALL bus 1 gain 200%
+- note INSTR.FM A5 hold 1500ms gain 9% reverb 30% with fm_ratio 3.5 fm_env 2.5 fm_decay 0.15 decay 1.8 unison 2 unison_detune 8 unison_width 0.5
+- note INSTR.FM E6 hold 1100ms gain 3% reverb 30% with fm_ratio 2.76 fm_env 2 fm_decay 0.08 decay 1.1
+- sine A5 delay 30ms vibrato 5hz 5c env 40ms 2500ms gain 2% reverb 80%
 
 ## Ovet
 
