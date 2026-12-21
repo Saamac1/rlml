@@ -191,6 +191,24 @@ fn a_sounds_pitch_keeps_its_intervals() {
 }
 
 #[test]
+fn a_layers_reverb_rings_in_a_dry_room() {
+    let src = |f: &str| {
+        format!("{SINE}sfx SFX.D\n- note INSTR.S 1000hz hold 50ms{f}\n- sine 300hz env 1ms 20ms\n")
+    };
+    let tail = |f: &str| {
+        let r = read(&src(f));
+        assert!(r.errors.is_empty(), "{:?}", r.errors);
+        let mut e = Engine::new(r.bank, 1);
+        e.play(0, Default::default(), 0);
+        let _ = e.render_for(0.3);
+        rms(&e.render_for(0.2))
+    };
+    assert_eq!(tail(""), 0.0);
+    let (a, b) = (tail(" reverb 30%"), tail(" reverb 60%"));
+    assert!(a > 1e-4 && (b / a - 2.0).abs() < 0.05, "{a} {b}");
+}
+
+#[test]
 fn a_note_holds_as_long_as_its_loop() {
     let r = read(&format!("{SINE}sfx AMB.X loop\n- note INSTR.S A3\n"));
     let i = r.bank.find("AMB.X").unwrap();

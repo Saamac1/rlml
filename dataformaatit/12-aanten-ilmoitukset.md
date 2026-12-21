@@ -160,6 +160,7 @@ sfx SFX.DOOR bus BUS_SFX priority 3
 | `gain` | `gain 45%` | kerroksen voimakkuus |
 | `pan` | `pan -30%` | panorointi −100 % (vasen) … 100 % (oikea) |
 | `delay` | `delay 80ms` | kerros alkaa myöhemmin |
+| `reverb` | `reverb 40%` | kerroksen oma lähetys kaikuun väylän lähetyksen lisäksi. Se soi myös kuivassa tilassa, jolloin jälkikaiunta-aika on edellisen tilan tai 1 s |
 | `lfo` | `lfo gain 0.07hz 30%`, `lfo cutoff 0.05hz 120hz` | hidas vaihtelu voimakkuudelle tai rajataajuudelle |
 
 - Kerroksen kesto on sen viive ja verhokäyrä. Kerros ilman `env`-kenttää soi `length`-ajan tai silmukassa koko ajan.

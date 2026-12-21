@@ -219,6 +219,9 @@ pub struct Layer {
     pub gain: Var,
     pub pan: Var,
     pub delay: Var,
+    /// `reverb P%`: the layer's own send to the reverb, on top of its
+    /// bus's and whatever the room.
+    pub reverb: Var,
     /// Rate and depth.
     pub lfo_gain: Option<(Var, Var)>,
     pub lfo_cutoff: Option<(Var, Var)>,

@@ -141,6 +141,8 @@ pub struct Engine {
     handles: u32,
     rng: Rng,
     buses: [[[f32; 2]; CONTROL]; BUSES],
+    /// The layers' own reverb sends (`reverb P%`), bus by bus.
+    sends: [[f32; CONTROL]; BUSES],
     limiter: Limiter,
     reverb: Fdn,
     wet: Wet,
@@ -201,6 +203,7 @@ impl Engine {
             handles: 0,
             rng: Rng::new(seed),
             buses: [[[0.0; 2]; CONTROL]; BUSES],
+            sends: [[0.0; CONTROL]; BUSES],
             limiter: Limiter::default(),
             reverb: Fdn::default(),
             wet: DRY,
@@ -236,6 +239,8 @@ impl Engine {
         e.player = e.bank.player;
         e.master_was = e.master;
         e.player_was = e.player;
+        // a layer's own send rings in a dry room too
+        e.reverb.set(DRY.rt60, DRY.damp, 0.0);
         e.set_echo();
         e.echo.settle();
         e
@@ -597,6 +602,9 @@ impl Engine {
             for b in &mut self.buses {
                 b[..n].fill([0.0; 2]);
             }
+            for s in &mut self.sends {
+                s[..n].fill(0.0);
+            }
             for v in &mut self.voices {
                 if v.active {
                     let bank = match (&self.old, v.old) {
@@ -605,6 +613,7 @@ impl Engine {
                     };
                     v.render(
                         &mut self.buses[v.bus][..n],
+                        &mut self.sends[v.bus][..n],
                         &bank.sfx[v.sfx],
                         bank,
                         &mut self.rng,
@@ -641,7 +650,7 @@ impl Engine {
             for (j, o) in chunk.chunks_mut(2).enumerate() {
                 let t = (j + 1) as f32 / n as f32;
                 let vol = m0 + (m1 - m0) * t;
-                let (mut l, mut r, mut send) = (0.0, 0.0, 0.0);
+                let (mut l, mut r, mut send, mut own) = (0.0, 0.0, 0.0, 0.0);
                 let (mut el, mut er) = (0.0, 0.0);
                 for (k, (b, bus)) in self.buses.iter().zip(&self.bank.buses).enumerate() {
                     // gain changes glide across the block
@@ -650,11 +659,12 @@ impl Engine {
                     l += bl;
                     r += br;
                     send += (bl + br) * 0.5 * bus.reverb;
+                    own += self.sends[k][j] * g;
                     el += bl * bus.echo;
                     er += br * bus.echo;
                 }
                 // the reverb runs on in a dry room, so its tail rings out
-                let (wl, wr) = self.reverb.run(send * REVERB_SEND * wet);
+                let (wl, wr) = self.reverb.run((send * wet + own) * REVERB_SEND);
                 let (xl, xr) = self.echo.run(el, er);
                 let (l, r) = self.limiter.run((l + wl + xl) * vol, (r + wr + xr) * vol);
                 o[0] = l;
@@ -796,7 +806,8 @@ impl Engine {
             // the reverb and the echo ring for their decay after the voices
             if self.active() == 0 && !self.songs_playing() && tail.is_none() {
                 let mut t = 0.0f32;
-                if self.wet.level > 0.0 {
+                let own = |s: &crate::bank::Sfx| s.layers.iter().any(|l| l.reverb.hi > 0.0);
+                if self.wet.level > 0.0 || self.bank.sfx.iter().any(own) {
                     t = self.wet.rt60;
                 }
                 if self.bank.buses.iter().any(|b| b.echo > 0.0) {

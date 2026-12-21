@@ -331,6 +331,8 @@ struct LayerState {
     note: Option<NoteState>,
     /// A `note` without an `env`: its instrument's envelope is enough.
     own_env: bool,
+    /// The layer's own send to the reverb.
+    reverb: f32,
     // control block: pitch multiplier and gain at the block's two ends
     t: u32,
     pm0: f32,
@@ -676,6 +678,12 @@ impl Voice {
             l.stereo = matches!(def.source, Source::Sample(i) if bank.samples.get(i).is_some_and(|s| s.pcm.channels == 2));
             l.env.stage = if missing { Stage::Done } else { Stage::Delay };
             l.gain = def.gain.at(u());
+            // drawn only for a range: other sounds keep their random stream
+            l.reverb = if def.reverb.is_range() {
+                def.reverb.at(u())
+            } else {
+                def.reverb.lo
+            };
             // equal power, unity per channel in the centre
             let pan = (def.pan.at(u()) + self.args.pan).clamp(-1.0, 1.0);
             let x = (pan + 1.0) * 0.25 * PI;
@@ -720,8 +728,16 @@ impl Voice {
         }
     }
 
-    /// Adds `out.len()` samples (at most [`CONTROL`]) into `out`.
-    pub fn render(&mut self, out: &mut [[f32; 2]], sfx: &Sfx, bank: &Bank, rng: &mut Rng) {
+    /// Adds `out.len()` samples (at most [`CONTROL`]) into `out`, and the
+    /// layers' own reverb sends into `send`.
+    pub fn render(
+        &mut self,
+        out: &mut [[f32; 2]],
+        send: &mut [f32],
+        sfx: &Sfx,
+        bank: &Bank,
+        rng: &mut Rng,
+    ) {
         debug_assert!(out.len() <= CONTROL);
         let mut from = 0;
         if self.wait > 0 {
@@ -745,6 +761,7 @@ impl Voice {
             let mut prev_wrapped = false;
             let mut l_sum = 0.0f32;
             let mut r_sum = 0.0f32;
+            let mut s_sum = 0.0f32;
             let mut chans = [[0.0f32; 2]; 16];
             if self.has_notes
                 && let Some(m) = self.notes.0.as_mut()
@@ -763,6 +780,7 @@ impl Voice {
                 prev_wrapped = l.wrapped;
                 l_sum += x * l.gl;
                 r_sum += l.right * l.gr;
+                s_sum += (x * l.gl + l.right * l.gr) * 0.5 * l.reverb;
             }
             let t = (j + 1) as f32 / n as f32;
             let st = |k: usize| self.steer[k] + (self.steer_to[k] - self.steer[k]) * t;
@@ -787,6 +805,7 @@ impl Voice {
                     *x = f[1];
                 }
             }
+            send[from + j] += s_sum * g;
             o[0] += l_out;
             o[1] += r_out;
         }

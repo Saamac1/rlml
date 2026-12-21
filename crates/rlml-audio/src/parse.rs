@@ -300,6 +300,7 @@ fn plain_layer(source: Source) -> Layer {
         gain: pc(1.0),
         pan: pc(0.0),
         delay: Var::fixed(Kind::Time, 0.0),
+        reverb: pc(0.0),
         lfo_gain: None,
         lfo_cutoff: None,
     }
@@ -1970,6 +1971,7 @@ impl Reader {
                 "gain" => l.gain = get!(&[Kind::Percent]),
                 "pan" => l.pan = get!(&[Kind::Percent]),
                 "delay" => l.delay = get!(&[Kind::Time]),
+                "reverb" => l.reverb = get!(&[Kind::Percent]),
                 "lfo" => match at(i) {
                     "gain" => {
                         i += 1;
