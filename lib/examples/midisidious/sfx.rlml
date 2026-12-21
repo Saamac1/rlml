@@ -90,10 +90,15 @@ sfx SFX.TRAVEL.DOWN bus 1 gain 163%
 
 ## Taistelu
 
-sfx SFX.HIT bus 1 max 3 gain 49%
+> Osuma: isku ja lyhyt tritonus. Koko ääni heittelee ±5 sävelaskelta, ja myös
+> intervalli elää.
+
+sfx SFX.HIT bus 1 max 3 pitch -5..5st gain 49%
 - noise low 1100..1700hz q 0.9 drive 40% env 1ms 70ms gain 38%
 - note DRUMS 36 vel 100..120 tune 1..5st gain 24%
 - note INSTR.KNOCK 200..260hz vel 90..127 glide -9st 70ms drive 30% gain 20% with fm_ratio 1.41 fm_env 3..6 fm_decay 0.03 decay 0.1
+- note INSTR.KNOCK 220hz tune -80..80c vel 100 glide -4st 90ms hold 320ms gain 20% with fm_ratio 1 fm_env 1.5 decay 0.3
+- note INSTR.KNOCK 311hz tune -80..80c vel 100 glide -4st 90ms hold 320ms gain 16% with fm_ratio 1 fm_env 1.5 decay 0.3
 
 > Terä: ilman viillon perään epäharmoninen FM-teräs, jonka kaksi
 > osasäveltä huojuvat toisiaan vasten.
