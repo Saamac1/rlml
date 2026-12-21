@@ -170,11 +170,17 @@ sfx SFX.TREASURE bus 1 gain 178%
 - note GM 10 G5 steps 75ms 0 5 9 12 hold 200ms gain 6% with release 0.5 unison 2 unison_detune 12..20 unison_width 0.5
 - note GM 10 C7 delay 320ms hold 300ms gain 5% with release 0.5 unison 2 unison_detune 12..20 unison_width 0.5
 
-sfx SFX.KEY bus 1 gain 148%
-- note INSTR.FM 2600..2900hz gain 8% with fm_ratio 2.76 fm_env 4 fm_decay 0.05 decay 0.12
-- note INSTR.FM 3400..3800hz delay 55..75ms gain 7% with fm_ratio 1.71 fm_env 4 fm_decay 0.05 decay 0.18
-- note GM 9 A5 delay 110ms hold 120ms gain 14%
-- note GM 9 D6 delay 190ms hold 200ms gain 14%
+> Avain: neljä viritettyä metallikilahdusta avoimina kvintteinä (kirjoitettu
+> D–A–E–A, soi 4 sävelaskelta alempana) ja siniaalto kaiussa.
+
+sfx SFX.KEY bus 1 pitch -4st gain 346%
+- noise high 6khz q 0.8 env 0ms 15ms gain 7%
+- noise high 7khz q 0.8 delay 170ms env 0ms 12ms gain 3%
+- note INSTR.FM D7 tune -8..8c hold 500ms gain 7% pan -20% with fm_ratio 3.5 fm_env 1.5..2.5 fm_decay 0.04 decay 0.16 unison 2 unison_detune 10..18 unison_width 0.5
+- note INSTR.FM A6 tune -8..8c delay 55ms hold 500ms gain 6% pan 15% with fm_ratio 3.5 fm_env 1.5..2.5 fm_decay 0.04 decay 0.18 unison 2 unison_detune 10..18 unison_width 0.5
+- note INSTR.FM E7 tune -8..8c delay 115ms hold 500ms gain 6% pan -10% with fm_ratio 3.5 fm_env 1.5..2.5 fm_decay 0.04 decay 0.2 unison 2 unison_detune 10..18 unison_width 0.5
+- note INSTR.FM A7 tune -8..8c delay 180ms hold 500ms gain 5% pan 20% with fm_ratio 3.5 fm_env 1.5..2.5 fm_decay 0.04 decay 0.35 unison 2 unison_detune 10..18 unison_width 0.5
+- sine A6 delay 200ms env 50ms 800ms gain 1% reverb 60%
 
 sfx SFX.MAGIC bus 1 priority 8 gain 122%
 - note GM 11 C5 steps 60ms 0 4 7 11 14 16 19 24 hold 200ms gain 15% with release 0.7
