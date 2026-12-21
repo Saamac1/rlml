@@ -317,9 +317,20 @@ sfx SFX.MENU.OK bus BUS_UI
 - note DRUMS.ORCHESTRA 36 delay 100ms
 ```
 
-- Soitin on `instrument`-lohkon nimi, `GM P` (General MIDI -soitin 1–128) tai `DRUMS` ja `DRUMS.SETTI`. Sävel on nuotti (`C5`, C4 on MIDI-nuotti 60) tai MIDI-nuotti 0–127, joka rummuissa valitsee rummun.
-- Kerroksen kentät ovat `vel` (1–127, oletus 100), `hold` (kuinka kauan nuotti pidetään, oletus 200 ms), `gain`, `pan` ja `delay`. Muut kerroksen kentät eivät koske nuottia.
-- Nuotti soi releasensa loppuun itse, joten tehoste ei tarvitse kenttää `length`. `play`-kutsun `pitch` siirtää nuottia sävelaskelin. Muut kerrokset voivat soida samassa tehosteessa.
+- Soitin on `instrument`-lohkon nimi, `GM P` (General MIDI -soitin 1–128) tai `DRUMS` ja `DRUMS.SETTI`.
+- **Sävel** on nuotti (`C5`, C4 on MIDI-nuotti 60), taajuus (`440hz`) tai MIDI-nuotti 0–127, joka rummuissa valitsee rummun. Väli `900..1800hz` arpoo minkä tahansa taajuuden ja väli `60..64` kokonaisen nuotin.
+- **Nuotin omat kentät:** `vel` (1–127, oletus 100), `hold` (kuinka kauan nuotti pidetään, oletus 200 ms ja silmukassa koko ajan), `tune` (siirtymä sävelaskelina tai sentteinä, `tune -3..2st`) ja `with`.
+- **`with avain arvo …`** säätää soitinta vain tässä kerroksessa samoilla avaimilla kuin `instrument`-lohko. Se on rivin viimeinen kenttä: kaikki sen jälkeen on soittimen avaimia. `with bank scifi` valitsee äänipankin.
+- **Muut kerroksen kentät** (luku [12.5](#125-tehosteet-sfx)) toimivat nuotille kuten muillekin lähteille: `glide`, `vibrato`, `steps`, `ring`, `drive`, suodin, `env`, `lfo`, `gain`, `pan` ja `delay`. Nuotilla on aina soittimensa verhokäyrä, ja `env` kertoo sen päälle. `pwm`, `sync` ja `fm` tulevat soittimesta (`with sync 2`), eikä nuotti voi olla seuraavan kerroksen `fm`-modulaattori. Rumpuun sävel vaikuttaa vain lyöntihetkellä.
+- **Välit soittimessa.** Lukuarvo saa olla väli sekä `with`-kentässä että `instrument`-lohkossa (`release 0.3..0.6`), ja jokainen arvotaan erikseen joka soitolla. Näin toistuva ääni ei kuulosta kahdesti samalta.
+- Nuotti soi releasensa loppuun itse, joten tehoste ei tarvitse kenttää `length`. `play`-kutsun `pitch` siirtää nuottia, myös sävelaskelen osilla.
+
+```
+sfx SFX.SWORD bus BUS_SFX max 3
+- noise band 1200hz q 1.4 sweep 5200hz 90ms env 45ms 70ms gain 26%
+- note INSTR.FM 1750..2100hz delay 75ms hold 700ms gain 12% with fm_ratio 1.71..1.83 fm_env 3..5 decay 0.7 detune 14
+```
+
 - Moottorin tukemat MIDI-viestit kuvataan moottoridokumentissa (luku [7.6](../moottori/07-esitys.md#76-ääni)).
 
 ## 12.10 Puhe: voice ja mood

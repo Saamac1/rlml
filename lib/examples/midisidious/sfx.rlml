@@ -1,0 +1,206 @@
+> Tehosteet midisidiouksen koko sointivalikoimalla: ehdokkaat STD:n
+> efektikirjaston (lib/std/sfx.rlml) seuraajiksi, samoilla nimillä.
+> Kerros `note` kulkee saman ketjun läpi kuin muutkin (glide, vibrato, steps,
+> suodin, särö, env, lfo, ring), `with` säätää soitinta paikallaan, ja väli
+> (`fm_index 2..5`) arvotaan joka soitolla (D 12.9).
+> Kuuntelu: `rlml audio lib/examples/midisidious/sfx.rlml SFX.SWORD --play`.
+
+namespace MDS
+
+bus 1 reverb 100% role sfx
+bus 4 role ambience
+
+room ROOM.HALL reverb 18% size 35% damp 30%
+room ROOM.CAVE reverb 80% size 35% damp 30%
+
+## Soittimet
+
+> Puhtaat pohjat: ei suodinta, vibratoa eikä virittelyä, joten tehoste
+> lisää vain sen, mitä tarvitsee.
+
+instrument INSTR.FM program 99
+- wave fm attack 0.001 decay 0.5 sustain 0 release 0.2 volume 1 filter none
+- detune 0 vibrato 0 tremolo 0 sub 0 drive 0 ring 0 sync 0 drift 0 spread 0 noise 0 unison 1
+- fm_ratio 1.41 fm_index 0 fm_env 3 fm_decay 0.2 fm_vel 0 fm_feedback 0
+
+instrument INSTR.TABLE program 99
+- wave table table glass attack 0.005 decay 0.6 sustain 0 release 0.3 volume 1 filter none
+- detune 0 vibrato 0 tremolo 0 sub 0 drive 0 ring 0 sync 0 drift 0 spread 0 noise 0 unison 1
+- fm_index 0 fm_env 0 fm_vel 0 morph 0 morph_env 0 mod_rate 0
+
+instrument INSTR.SYNC program 82
+- wave saw attack 0.001 decay 0.3 sustain 0 release 0.1 volume 1 filter none pwm 0
+- detune 0 vibrato 0 tremolo 0 sub 0 drive 0 ring 0 drift 0 spread 0 noise 0 unison 1
+- fm_index 0 fm_env 0 fm_vel 0 sync 2 sync_env 2 sync_decay 0.2
+
+> Kuiva puu ja kivi: hyvin lyhyt epäharmoninen FM-isku.
+
+instrument INSTR.KNOCK program 116
+- wave fm attack 0.0005 decay 0.07 sustain 0 release 0.05 volume 1 filter none
+- detune 0 vibrato 0 tremolo 0 sub 0 drive 0 ring 0 sync 0 drift 0 spread 0 noise 0 unison 1
+- fm_ratio 2.76 fm_index 0 fm_env 2.5 fm_decay 0.025 fm_vel 1 fm_feedback 0.1
+
+## Liike
+
+sfx SFX.STEP bus 1 max 2 gap 40ms gain 156%
+- noise low 600..900hz q 1 env 2ms 55ms gain 38%
+- note INSTR.KNOCK 105..135hz vel 70..105 glide -5st 50ms gain 20% with decay 0.06..0.1 fm_ratio 1.5..1.9 fm_env 1..2.5
+- note INSTR.KNOCK 330..420hz vel 60..100 gain 5% with decay 0.03..0.05
+
+sfx SFX.STEP.STONE bus 1 max 2 gap 40ms gain 148%
+- noise band 1700..2600hz q 1.2 env 1ms 35ms gain 34%
+- note INSTR.KNOCK 480..640hz vel 60..105 gain 9% with fm_ratio 2.3..3.1 fm_env 2..4 decay 0.03..0.05
+- note INSTR.KNOCK 90..110hz glide -6st 40ms gain 15% with fm_env 0..1 decay 0.06
+
+sfx SFX.BUMP bus 1 gap 60ms gain 90%
+- noise low 320hz q 1 env 2ms 90ms gain 40%
+- note DRUMS 36 vel 90..110 tune -2..2st gain 22%
+- note INSTR.KNOCK 150..180hz glide -7st 90ms gain 18% with fm_ratio 1.5 decay 0.14 drive 0.3
+
+sfx SFX.TRAVEL bus 1 gain 96%
+- noise band 380hz q 0.8 sweep 1400hz 420ms env 140ms 420ms gain 26%
+- note INSTR.TABLE 160hz hold 260ms glide +12st 500ms low 900hz sweep 3khz 420ms gain 10% with attack 0.14 decay 0.5 sustain 0.6 release 0.35 table vocal morph 0.2 morph_env 0.6 morph_decay 0.6 unison 3 unison_detune 18 unison_width 0.8
+
+## Taistelu
+
+sfx SFX.HIT bus 1 max 3 gain 49%
+- noise low 1100..1700hz q 0.9 drive 40% env 1ms 70ms gain 38%
+- note DRUMS 36 vel 100..120 tune 1..5st gain 24%
+- note INSTR.KNOCK 200..260hz vel 90..127 glide -9st 70ms drive 30% gain 20% with fm_ratio 1.41 fm_env 3..6 fm_decay 0.03 decay 0.1
+
+> Terä: ilman viillon perään epäharmoninen FM-teräs, jonka kaksi
+> osasäveltä huojuvat toisiaan vasten.
+
+sfx SFX.SWORD bus 1 max 3 gain 91%
+- noise band 1200hz q 1.4 sweep 5200hz 90ms env 45ms 70ms gain 26%
+- note INSTR.FM 1750..2100hz hold 700ms delay 75ms gain 12% with fm_ratio 1.71..1.83 fm_index 0.6 fm_env 3..5 fm_decay 0.12 decay 0.7 detune 14
+- note INSTR.FM 2900..3300hz hold 350ms delay 75ms pan -20..20% gain 6% with fm_ratio 2.41 fm_env 4 fm_decay 0.06 decay 0.35 detune 20
+- noise high 6khz delay 75ms env 1ms 30ms gain 16%
+
+sfx SFX.SWING bus 1 max 2 gain 68%
+- noise band 500..700hz q 1.6 sweep 2200hz 90ms env 60ms 80ms gain 34%
+
+sfx SFX.SHOT bus 1 max 3 gain 56%
+- noise high 900hz q 0.7 drive 60% env 1ms 45ms gain 34%
+- noise band 700hz q 0.7 env 1ms 220ms gain 40%
+- note DRUMS 36 vel 127 tune 2..5st drive 40% gain 38%
+- noise low 500hz q 0.7 delay 20ms env 5ms 420ms gain 22%
+
+## Esineet
+
+sfx SFX.PICKUP bus 1 gap 40ms gain 191%
+- note INSTR.FM E6 hold 90ms gain 9% with fm_ratio 2 fm_env 1.2 decay 0.12
+- note INSTR.FM B6 hold 300ms delay 45ms gain 9% with fm_ratio 2 fm_env 1.2 decay 0.28
+
+> Kolikot: jokainen kilahdus on oma epäharmoninen FM-kellonsa, joka
+> saa joka kerralla uuden sävelen, suhteen ja paikan.
+
+sfx SFX.COINS bus 1 gap 60ms gain 180%
+- note INSTR.FM 2300..2900hz hold 350ms gain 8% pan -30..30% with fm_ratio 1.35..1.55 fm_env 2..4 decay 0.2..0.35
+- note INSTR.FM 3100..3900hz hold 300ms delay 35..60ms gain 7% pan -30..30% with fm_ratio 1.6..1.9 fm_env 2..4 decay 0.15..0.3
+- note INSTR.FM 2500..3300hz hold 400ms delay 90..130ms gain 7% pan -30..30% with fm_ratio 1.35..1.55 fm_env 2..4 decay 0.2..0.4
+- note INSTR.FM 3500..4300hz hold 400ms delay 160..220ms gain 5% pan -30..30% with fm_ratio 1.6..1.9 fm_env 1..3 decay 0.2..0.4
+- noise high 7khz env 1ms 25ms gain 8%
+
+sfx SFX.TREASURE bus 1 gain 111%
+- note GM 10 C5 steps 60ms 0 4 7 12 hold 160ms gain 14% with release 0.5
+- note INSTR.TABLE C5 steps 60ms 0 4 7 12 hold 120ms gain 4% with unison 3 unison_detune 14 unison_width 1 decay 0.5 morph_env 0.7
+- note INSTR.FM C7 delay 240ms hold 300ms gain 4% with fm_ratio 3.5 fm_env 2 decay 0.9 tremolo 0.4 tremolo_rate 9
+
+sfx SFX.KEY bus 1 gain 148%
+- note INSTR.FM 2600..2900hz gain 8% with fm_ratio 2.76 fm_env 4 fm_decay 0.05 decay 0.12
+- note INSTR.FM 3400..3800hz delay 55..75ms gain 7% with fm_ratio 1.71 fm_env 4 fm_decay 0.05 decay 0.18
+- note GM 9 A5 delay 110ms hold 120ms gain 14%
+- note GM 9 D6 delay 190ms hold 200ms gain 14%
+
+sfx SFX.MAGIC bus 1 priority 8 gain 122%
+- note GM 11 C5 steps 60ms 0 4 7 11 14 16 19 24 hold 200ms gain 15% with release 0.7
+- note INSTR.TABLE C4 hold 500ms glide +12st 700ms low 700hz q 1.5 sweep 6khz 600ms gain 9% with attack 0.15 decay 1 sustain 0.6 release 0.9 table glass morph_env 0.5 morph_decay 1 unison 5 unison_detune 24 unison_width 1
+- noise band 3khz q 3 sweep 9khz 700ms lfo gain 17hz 80% env 250ms 700ms gain 9%
+
+sfx SFX.CHEST bus 1 gain 107%
+- note INSTR.SYNC 62..74hz hold 420ms glide +5st 450ms vibrato 13..19hz 160c band 850hz q 2.2 sweep 1300hz 420ms env 40ms 80ms 75% 90ms gain 34% with sustain 1 sync 3 sync_env 0 drift 45 noise 0.15
+- note DRUMS 36 delay 400ms vel 80 tune 5st gain 12%
+- note GM 12 E6 steps 50ms 0 3 5 8 delay 430ms hold 90ms gain 9% with release 0.5
+
+sfx SFX.BELL bus 1 gain 96%
+- note GM 15 A3 hold 1500ms gain 20% with release 2.5
+- note INSTR.FM A3 hold 3500ms gain 9% with fm_ratio 1.4 fm_index 0.4 fm_env 3 fm_decay 0.9 decay 3.5 detune 5
+- note INSTR.FM 1056hz hold 600ms gain 3% with fm_ratio 2.41 fm_env 3 fm_decay 0.1 decay 0.6
+
+## Ovet
+
+> Narina on kitkaa: matala sync-saha, jonka vire vaeltaa (drift) ja
+> vapisee, ja kaksi resonanssia tekee puun.
+
+sfx SFX.DOOR bus 1 gain 151%
+- note INSTR.SYNC 58..72hz hold 480ms glide -6st 550ms vibrato 11..17hz 180c band 780..950hz q 3 env 50ms 120ms 70% 120ms gain 42% with sustain 1 sync 3..4 sync_env 0 drift 50 noise 0.2
+- note INSTR.SYNC 58..72hz hold 480ms glide -6st 550ms vibrato 11..17hz 180c band 2100hz q 4 env 90ms 120ms 70% 90ms gain 15% with sustain 1 sync 5 sync_env 0 drift 50
+- note INSTR.KNOCK 300..360hz gain 11% with fm_ratio 2.3 decay 0.05
+
+sfx SFX.DOOR_CLOSE bus 1 gain 43%
+- note INSTR.SYNC 60..70hz hold 180ms glide -3st 220ms vibrato 13..19hz 160c band 900hz q 3 env 30ms 60ms 80% 40ms gain 30% with sustain 1 sync 3 sync_env 0 drift 45
+- noise low 420hz q 0.9 delay 220ms env 2ms 130ms gain 42%
+- note DRUMS 36 delay 220ms vel 110 tune -3..1st gain 26%
+- note INSTR.KNOCK 170hz delay 220ms glide -4st 80ms gain 18% with fm_ratio 1.6 decay 0.16
+- note INSTR.FM 1900hz delay 245ms gain 4% with fm_ratio 2.76 fm_env 4 fm_decay 0.04 decay 0.08
+
+sfx SFX.UNLOCK bus 1 gain 131%
+- note INSTR.FM 2100..2400hz gain 7% with fm_ratio 2.76 fm_env 5 fm_decay 0.02 decay 0.05
+- note INSTR.FM 1500..1700hz delay 70..90ms gain 8% with fm_ratio 1.71 fm_env 5 fm_decay 0.02 decay 0.06
+- note INSTR.KNOCK 240..280hz delay 190ms vel 110 gain 20% with fm_ratio 2.3 fm_env 4 decay 0.09
+- note INSTR.FM 1150hz delay 190ms gain 7% with fm_ratio 2.41 fm_env 4 fm_decay 0.03 decay 0.12
+
+## Ruuti
+
+sfx SFX.BOOM bus 1 priority 9 gain 32%
+- noise high 700hz q 0.7 drive 50% env 1ms 60ms gain 24%
+- noise low 2400hz q 0.8 sweep 90hz 700ms drive 60% env 2ms 1300ms gain 46%
+- note DRUMS.ORCHESTRA 36 vel 127 tune -3..0st drive 40% gain 34%
+- note INSTR.FM 74hz hold 1100ms glide -14st 600ms drive 40% gain 30% with fm_ratio 0.5 fm_env 5 fm_decay 0.25 fm_feedback 0.4 decay 1.1
+- noise brown low 160hz q 0.7 delay 120ms lfo gain 9hz 50% env 150ms 1500ms gain 40%
+
+## Taikuus
+
+sfx SFX.TELEPORT bus 1 priority 7 gain 98%
+- note INSTR.SYNC 220hz hold 300ms glide +24st 380ms low 5khz gain 9% with sustain 1 decay 0.6 release 0.06 sync 1.5 sync_env 2.5 sync_decay 0.4 unison 3 unison_detune 25 unison_width 1
+- note INSTR.TABLE 1760hz hold 60ms delay 330ms glide -24st 600ms gain 9% with table digi morph 1 morph_env -1 morph_decay 0.6 decay 0.8 unison 3 unison_detune 20 unison_width 1
+- noise band 600hz q 2 sweep 7khz 340ms env 320ms 60ms gain 16%
+
+sfx SFX.HEAL bus 1 gain 126%
+- note INSTR.TABLE F4 steps 90ms 0 4 7 12 hold 250ms gain 6% with table vocal attack 0.05 sustain 0.7 decay 0.6 release 0.7 morph_env 0.4 morph_decay 0.5 unison 3 unison_detune 14 unison_width 0.9 vibrato 14 vibrato_rate 5
+- note GM 11 F5 steps 90ms 0 4 7 12 hold 150ms delay 30ms gain 11% with release 0.6
+
+sfx SFX.CURSE bus 1 priority 7 gain 94%
+- note INSTR.TABLE 98hz hold 700ms glide -5st 1100ms low 1800hz q 2 sweep 250hz 1100ms drive 30% gain 17% with table metal attack 0.06 sustain 0.8 decay 1 release 0.7 ring 1.41 ring_mix 0.5 unison 3 unison_detune 40 unison_width 1 morph_lfo 0.5 mod_rate 5 mod_shape random
+- note INSTR.TABLE 139hz hold 700ms glide -6st 1100ms lfo gain 6.5hz 60% gain 9% with table vocal attack 0.2 sustain 0.8 decay 1 release 0.7 detune 30
+
+sfx SFX.GHOST bus 1 gain 145%
+- note INSTR.TABLE 392..440hz hold 900ms glide -7st 1500ms vibrato 5..6hz 45c after 200ms gain 9% pan -40..40% with table vocal morph 0.6 morph_lfo 0.4 mod_rate 1.3 attack 0.35 sustain 0.9 decay 1 release 0.8 noise 0.12 unison 2 unison_detune 22 unison_width 0.8 filter low cutoff 2200
+
+sfx SFX.FIREBALL bus 1 priority 6 gain 58%
+- noise band 400hz q 0.9 sweep 1800hz 160ms drive 40% env 90ms 260ms gain 32%
+- noise low 1500hz q 0.8 sweep 200hz 600ms drive 60% delay 180ms lfo gain 23hz 45% env 4ms 750ms gain 42%
+- note INSTR.FM 160hz hold 600ms delay 180ms glide -16st 400ms drive 30% gain 24% with fm_ratio 0.71 fm_env 7 fm_decay 0.3 fm_feedback 0.6 decay 0.6
+
+## Taustaäänet
+
+> Kissalokki huutaa kolmesti: vokaalitaulu liukuu a:sta u:hun.
+
+sfx SFX.GULL bus 4 gain 94%
+- note INSTR.TABLE 1150..1450hz hold 170ms glide -6st 230ms gain 3% with table vocal morph 0.5 morph_env -0.5 morph_decay 0.2 attack 0.03 sustain 0.8 decay 0.2 release 0.08 noise 0.08 fm_index 0.8 fm_ratio 0.5
+- note INSTR.TABLE 1150..1450hz hold 170ms delay 290..380ms glide -6st 230ms gain 3% with table vocal morph 0.5 morph_env -0.5 morph_decay 0.2 attack 0.03 sustain 0.8 decay 0.2 release 0.08 noise 0.08 fm_index 0.8 fm_ratio 0.5
+- note INSTR.TABLE 1100..1350hz hold 260ms delay 600..760ms glide -8st 330ms gain 3% with table vocal morph 0.5 morph_env -0.5 morph_decay 0.3 attack 0.03 sustain 0.8 decay 0.3 release 0.12 noise 0.08 fm_index 0.8 fm_ratio 0.5
+
+sfx SFX.DRIP bus 1 gain 246%
+- note INSTR.FM 700..1500hz glide +9st 70ms gain 7% with fm_ratio 1 fm_env 0.5 fm_decay 0.02 decay 0.09..0.16
+- note INSTR.FM 1500..2600hz delay 60..110ms glide +5st 40ms gain 2% pan -40..40% with fm_env 0.3 decay 0.06
+
+> Luolan henki: vaeltava aaltotaulu vedon alla.
+
+sfx AMB.CAVE bus 4 loop gain 50%
+- noise low 140hz q 0.7 gain 14% lfo gain 0.03hz 50%
+- note INSTR.TABLE 55hz gain 7% with table digi morph 0.2 morph_lfo 0.25 mod_rate 0.09 mod_shape random attack 3 sustain 1 release 2 filter low cutoff 420 filter_lfo 0.8 unison 4 unison_detune 16 unison_width 1
+- note INSTR.TABLE 82.5hz lfo gain 0.05hz 70% gain 3% with table vocal morph 0.7 morph_lfo 0.3 mod_rate 0.07 mod_shape random attack 4 sustain 1 release 2 filter low cutoff 600 noise 0.2 unison 3 unison_detune 20 unison_width 1
+events:
+- SFX.DRIP every 1500ms..5500ms pan -70..70%

@@ -112,3 +112,113 @@ fn a_stopped_note_ends() {
     let _ = e.render_for(0.3);
     assert_eq!(e.active(), 0);
 }
+
+/// The frequency of a tone from its rising zero crossings.
+fn hz(x: &[f32]) -> f32 {
+    let l: Vec<f32> = x.iter().step_by(2).copied().collect();
+    let up = l.windows(2).filter(|w| w[0] <= 0.0 && w[1] > 0.0).count();
+    up as f32 * RATE as f32 / l.len() as f32
+}
+
+const SINE: &str = "instrument INSTR.S program 81\n\
+    - wave sine filter none detune 0 vibrato 0 sub 0 drive 0 sync 0 ring 0 pwm 0 unison 1\n\
+    - fm_index 0 fm_env 0 fm_vel 0 attack 0.002 decay 0.1 sustain 1 release 0.05\n\n";
+
+#[test]
+fn a_note_goes_through_the_layers_chain() {
+    let src = format!(
+        "{SINE}sfx SFX.G\n- note INSTR.S 300hz hold 900ms glide +24st 400ms\n\n\
+         sfx SFX.P\n- note INSTR.S 1000hz hold 900ms\n\n\
+         sfx SFX.F\n- note INSTR.S 1000hz hold 900ms low 100hz\n\n\
+         sfx SFX.E\n- note INSTR.S 1000hz hold 900ms env 2ms 60ms\n\n\
+         sfx SFX.T\n- note INSTR.S 69 tune +12st hold 900ms\n"
+    );
+    let w = RATE as usize * 2;
+    let at = |x: &[f32], a: f32, b: f32| -> Vec<f32> {
+        x[(w as f32 * a) as usize / 2 * 2..(w as f32 * b) as usize / 2 * 2].to_vec()
+    };
+    let g = hz(&at(&render(&src, "SFX.G"), 0.5, 0.8));
+    assert!((g - 1200.0).abs() < 15.0, "glide {g}");
+    let p = render(&src, "SFX.P");
+    let h = hz(&at(&p, 0.2, 0.7));
+    assert!((h - 1000.0).abs() < 8.0, "a frequency {h}");
+    let f = rms(&at(&render(&src, "SFX.F"), 0.2, 0.7)) / rms(&at(&p, 0.2, 0.7));
+    assert!(f < 0.05, "the filter leaves {f}");
+    let e = render(&src, "SFX.E").len() as f32 / w as f32;
+    assert!((0.05..0.12).contains(&e), "the envelope ends it at {e}");
+    let t = hz(&at(&render(&src, "SFX.T"), 0.2, 0.7));
+    assert!((t - 880.0).abs() < 8.0, "tune {t}");
+}
+
+#[test]
+fn with_sets_the_instrument_and_ranges_are_drawn() {
+    let src = "instrument INSTR.A program 10\n- release 0.2..0.6 fm_index 1\n\n\
+        sfx SFX.R\n- note INSTR.A C5..E5 vel 60..120 with fm_index 2..5\n\n\
+        sfx SFX.S\n- note GM 11 C5 steps 60ms 0 4 7\n- note DRUMS 36 tune -5st\n";
+    let r = read(src);
+    assert!(r.errors.is_empty(), "{:?}", r.errors);
+    let n = &r.bank.notes[0];
+    assert_eq!((n.instrument.fm_index, n.to.fm_index), (2.0, 5.0));
+    assert_eq!((n.instrument.release, n.to.release), (0.2, 0.6));
+    let i = r.bank.find("SFX.R").unwrap();
+    let play = |seed| Engine::new(r.bank.clone(), seed).render_one(i, 5.0);
+    assert_eq!(play(1), play(1), "the same seed is the same sound");
+    assert_ne!(play(1), play(2), "another play is another sound");
+    assert_eq!(r.bank.sfx[r.bank.find("SFX.S").unwrap()].layers.len(), 4);
+}
+
+#[test]
+fn a_note_holds_as_long_as_its_loop() {
+    let r = read(&format!("{SINE}sfx AMB.X loop\n- note INSTR.S A3\n"));
+    let i = r.bank.find("AMB.X").unwrap();
+    let mut e = Engine::new(r.bank, 1);
+    e.set_ambience(Some(i), 0);
+    let _ = e.render_for(3.0);
+    assert!(rms(&e.render_for(0.5)) > 0.05);
+}
+
+#[test]
+fn note_field_errors() {
+    for (row, want) in [
+        ("- note GM 1 C4 with fm_index", "pairs"),
+        ("- note GM 1 C4 with nonsense 3", "nonsense"),
+        ("- note GM 1 C4 with wave saw..sine", "two numbers"),
+        ("- note GM 1 C4 vel 0..100", "`vel` is 1–127"),
+        ("- note GM 1 C4 pwm 1hz 10%", "with pwm"),
+        (
+            "- note GM 1 C4\n- sine 100hz env 1ms 9ms fm 2 100%",
+            "does not modulate",
+        ),
+    ] {
+        let r = read(&format!("sfx SFX.X\n{row}\n"));
+        assert!(
+            r.errors.iter().any(|e| e.text.contains(want)),
+            "{row}: {:?}",
+            r.errors
+        );
+    }
+}
+
+#[test]
+fn the_midisidious_set_renders() {
+    let src = include_str!("../../../lib/examples/midisidious/sfx.rlml");
+    let r = read(src);
+    assert!(r.errors.is_empty(), "{:?}", r.errors);
+    for (i, s) in r.bank.sfx.iter().enumerate() {
+        let sec = if s.looped { 6.0 } else { 10.0 };
+        let mut e = Engine::new(r.bank.clone(), 3);
+        let out = if s.looped {
+            e.set_ambience(Some(i), 0);
+            e.render_for(sec)
+        } else {
+            e.render_one(i, sec)
+        };
+        let peak = out.iter().fold(0.0f32, |p, x| p.max(x.abs()));
+        assert!(peak > 0.005 && peak < 0.95, "{}: peak {peak}", s.name);
+        assert!(
+            s.looped || out.len() < RATE as usize * 2 * 9,
+            "{} ends",
+            s.name
+        );
+    }
+}
