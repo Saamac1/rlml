@@ -108,8 +108,13 @@ sfx SFX.SWORD bus 1 max 3 pitch -3..3st gain 87%
 - note INSTR.FM 1648hz tune -60..60c hold 750ms vibrato 5.5..6.5hz 18c after 350ms gain 9% with fm_ratio 1.71..1.83 fm_index 0.5 fm_env 3..5 fm_decay 0.15 decay 1.8 release 0.15 detune 8
 - note INSTR.FM 2334hz tune -60..60c hold 750ms vibrato 5.5..6.5hz 18c after 350ms gain 6% with fm_ratio 1.41 fm_env 2..4 fm_decay 0.1 decay 1.44 release 0.15 detune 10
 
-sfx SFX.SWING bus 1 max 2 gain 68%
-- noise band 500..700hz q 1.6 sweep 2200hz 90ms env 60ms 80ms gain 34%
+> Huitaisu ohi: raskas humahdus, joka nousee ja painuu matalaksi.
+
+sfx SFX.SWING bus 1 max 2 pitch -3..3st gain 34%
+- noise band 350hz q 2.2 sweep 1200hz 90ms env 80ms 50ms gain 34%
+- noise low 1200..1400hz q 2.6 sweep 240..300hz 220ms delay 80ms env 20ms 230ms gain 38%
+- noise low 600hz q 0.7 sweep 250hz 280ms env 90ms 230ms gain 18%
+- note INSTR.TABLE 120hz delay 40ms hold 200ms glide -7st 240ms low 1200hz sweep 300hz 240ms gain 5% with table vocal attack 0.08 decay 0.35 sustain 0.7 release 0.12 noise 0.3
 
 sfx SFX.SHOT bus 1 max 3 gain 56%
 - noise high 900hz q 0.7 drive 60% env 1ms 45ms gain 34%
