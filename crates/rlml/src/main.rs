@@ -8,9 +8,11 @@ use std::process::ExitCode;
 use rlml_core::load::{Files, Root};
 use rlml_core::model::Kind;
 
+mod audio;
 mod mapeditor;
 mod server;
 
+#[derive(Clone)]
 struct DiskFiles {
     game: PathBuf,
     engine: Option<PathBuf>,
@@ -112,6 +114,36 @@ impl<'m> rlml_tui::term::DevFiles<'m> for Dev {
     }
 }
 
+/// The circuit's bank from the game's files in load order (D 12); its
+/// errors and warnings go into `report`.
+fn game_sound(
+    files: &DiskFiles,
+    model: &rlml_core::model::Model,
+    report: &mut rlml_core::error::Report,
+) -> rlml_audio::bank::Bank {
+    let list: Vec<_> = model
+        .files
+        .iter()
+        .filter_map(|p| {
+            let path = files.root(p.root)?.join(&p.path);
+            let src = std::fs::read_to_string(&path).ok()?;
+            let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
+            Some(rlml_tui::sound::game_file(p.display(), src, dir))
+        })
+        .collect();
+    let read = rlml_tui::sound::read_game(&list, &files.game);
+    let main = list.first().map(|f| f.name.clone()).unwrap_or_default();
+    for n in &read.errors {
+        let file = if n.file.is_empty() { &main } else { &n.file };
+        report.error(file, n.line, n.text.clone());
+    }
+    for n in &read.warnings {
+        let file = if n.file.is_empty() { &main } else { &n.file };
+        report.warning(file, n.line, n.text.clone());
+    }
+    read.bank
+}
+
 impl Files for DiskFiles {
     fn read(&self, root: Root, path: &str) -> Option<String> {
         let p = self.root(root)?.join(path);
@@ -138,7 +170,7 @@ impl Files for DiskFiles {
 
 const USAGE: &str = "usage: rlml check GAME [--lib DIR]
        rlml run GAME [--seed N] [--choice KEY] [--keys \"KEY KEY …\"] [--log-out FILE] [--break FILE:LINE …] [--lib DIR]
-       rlml play GAME [--seed N] [--log-out FILE] [--data DIR] [--dev [--break FILE:LINE …]] [--lib DIR]
+       rlml play GAME [--seed N] [--log-out FILE] [--data DIR] [--mute] [--dev [--break FILE:LINE …]] [--lib DIR]
        (every command also takes --mod NAME, again for more mods)
        rlml replay GAME LOG [--lib DIR]
        rlml inspect GAME [--seed N] [--choice KEY] [--keys \"KEY …\"] [--set PATH=VALUE …] [PATH …] [--lib DIR]
@@ -148,8 +180,16 @@ const USAGE: &str = "usage: rlml check GAME [--lib DIR]
        rlml gen GAME MAP [--seed N] [--set NAME=VALUE …] [--show NAME] [--samples N] [--json] [--lib DIR]
        rlml mapeditor GAME [MAP | --new NAME [--size WxH] [--file PATH]] [--editor EDITOR]
                 [--port N] [--app DIR] [--no-open] [--lib DIR]
+       rlml audio FILE [SOUND [-o OUT.wav] [--play] [--room ROOM] [--seconds N] [--seed N] | --list]
 
 check loads the game and reports load errors and warnings (M 2).
+audio renders the sound effect SOUND of FILE at 44.1 kHz into a 16-bit
+stereo WAV file (SOUND.wav by default) without an audio device; without
+SOUND or with --list it lists the effects. A loop plays as the ambience
+for --seconds (10 by default), an effect until it ends; --room puts the
+reverb of ROOM around it. --play plays it through the audio device at
+44.1 kHz instead of writing a file (and writes one too with -o). It reads the sound blocks of
+D 12 that the circuit plays so far (RLML-aanipiiri).
 gen makes the generated map MAP alone and prints it in the game's ASCII
 style, with its attempts and rejections (RS 8.5). --set gives a
 generator parameter instead of the map line's (`--set wet=70%`), --show
@@ -249,10 +289,14 @@ fn main() -> ExitCode {
     let mut data: Option<PathBuf> = None;
     let mut i = 0;
     let command = args.first().cloned().unwrap_or_default();
+    if command == "audio" {
+        return audio::main(&args[1..]);
+    }
     let mut repeat: u32 = 1;
     let mut paths: Vec<String> = vec![];
     let mut mods: Vec<String> = vec![];
     let mut dev = false;
+    let mut mute = false;
     let mut sets: Vec<(String, String)> = vec![];
     let mut breaks: Vec<String> = vec![];
     let mut sub: Option<String> = None;
@@ -315,6 +359,7 @@ fn main() -> ExitCode {
                 i += 1;
             }
             "--dev" if command == "play" => dev = true,
+            "--mute" if command == "play" => mute = true,
             "--mod" if i + 1 < args.len() => {
                 mods.push(args[i + 1].clone());
                 i += 1;
@@ -559,6 +604,10 @@ fn main() -> ExitCode {
     let loading = std::time::Instant::now();
     let (mut model, mut report) = rlml_core::check_game_with(&files, &main, &layers);
     let loaded = loading.elapsed();
+    // the sound circuit reads its own blocks from the same files (D 12):
+    // `check` and `play` tell of its errors
+    let sound = (["check", "play"].contains(&command.as_str()) && !report.has_errors())
+        .then(|| game_sound(&files, &model, &mut report));
     // `play` reads the player's overrides/ too (D 3.2): the game's name
     // tells where its data folder is
     if command == "play" && !report.has_errors() {
@@ -612,6 +661,7 @@ fn main() -> ExitCode {
                 }),
             }
         });
+        let sound_files = files.clone();
         let reloader: Option<rlml_tui::term::Reloader<'_>> = dev.then(|| {
             Box::new(Dev {
                 files,
@@ -624,6 +674,32 @@ fn main() -> ExitCode {
             "seed {seed} (rlml play {} --seed {seed} plays it again)",
             game.display()
         );
+        // the device opens before the terminal is taken, so what it says
+        // stays readable
+        let out: Option<Box<dyn rlml_tui::sound::SoundOut>> = match sound {
+            Some(bank) if !mute && !bank.sfx.is_empty() => {
+                match rlml_tui::sound::DeviceSound::open(bank, seed) {
+                    Ok(d) => {
+                        // `f5` reads the sounds from the same files
+                        let d = d.with_reader(Box::new(move |m| {
+                            let mut report = rlml_core::error::Report::default();
+                            let bank = game_sound(&sound_files, m, &mut report);
+                            match report.errors().next() {
+                                Some(e) => Err(e.to_string()),
+                                None => Ok(bank),
+                            }
+                        }));
+                        eprintln!("sound on {} (--mute plays silently)", d.name());
+                        Some(Box::new(d))
+                    }
+                    Err(e) => {
+                        eprintln!("no sound: {e}");
+                        None
+                    }
+                }
+            }
+            _ => None,
+        };
         return match rlml_tui::term::play(
             &model,
             seed,
@@ -631,6 +707,7 @@ fn main() -> ExitCode {
             data.as_deref(),
             reloader,
             debug,
+            out,
         ) {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {

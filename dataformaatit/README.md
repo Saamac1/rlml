@@ -89,7 +89,7 @@ Muutoshistoria: [muutokset.md](muutokset.md).
   - [12.6 Piirretyt käyrät ja aallot](12-aanten-ilmoitukset.md#126-piirretyt-käyrät-ja-aallot)
   - [12.7 Muunnelmat tilen mukaan](12-aanten-ilmoitukset.md#127-muunnelmat-tilen-mukaan)
   - [12.8 Taustaäänet ja tilat](12-aanten-ilmoitukset.md#128-taustaäänet-ja-tilat)
-  - [12.9 MIDI: soittimet ja rummut](12-aanten-ilmoitukset.md#129-midi-soittimet-ja-rummut)
+  - [12.9 MIDI: kappaleet ja soittimet](12-aanten-ilmoitukset.md#129-midi-kappaleet-ja-soittimet)
   - [12.10 Puhe: voice ja mood](12-aanten-ilmoitukset.md#1210-puhe-voice-ja-mood)
   - [12.11 Piirin ja pelaajan asetukset](12-aanten-ilmoitukset.md#1211-piirin-ja-pelaajan-asetukset)
 - [13. Avoimet kysymykset](13-avoimet-kysymykset.md)

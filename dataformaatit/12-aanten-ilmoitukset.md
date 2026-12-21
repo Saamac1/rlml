@@ -2,7 +2,7 @@
 
 # 12. Äänet
 
-Äänet kirjoitetaan RLML:n lohkoina: tehosteet (`sfx`), soittimet ja rummut (`instrument`, `drums`), piirretyt käyrät ja aallot (`curve`, `wave`), tilat (`room`) ja puheäänet (`voice`, `mood`). Valmiit äänitiedostot (WAV, OGG, MP3) ja MIDI-kappaleet ilmoitetaan nimillä. Soittaminen kuuluu pelilogiikkaan ja moottorin esitykseen (moottoridokumentti, luku [7.6](../moottori/07-esitys.md#76-ääni)). Ääni on esitystä: se ei muuta pelin tilaa eikä tallennu. Jos yhtään ääntä ei ole ilmoitettu, pelissä ei ole ääntä.
+Äänet kirjoitetaan RLML:n lohkoina: tehosteet (`sfx`), soittimet (`instrument`), piirretyt käyrät ja aallot (`curve`, `wave`), tilat (`room`) ja puheäänet (`voice`, `mood`). Valmiit äänitiedostot (WAV, OGG, MP3) ja MIDI-kappaleet ilmoitetaan nimillä. Soittaminen kuuluu pelilogiikkaan ja moottorin esitykseen (moottoridokumentti, luku [7.6](../moottori/07-esitys.md#76-ääni)). Ääni on esitystä: se ei muuta pelin tilaa eikä tallennu. Jos yhtään ääntä ei ole ilmoitettu, pelissä ei ole ääntä.
 
 Suunnitelma ja perustelut: [RLML-äänipiiri](../RLML-aanipiiri.md).
 
@@ -18,13 +18,15 @@ preload midi "voitto.mid" as SONG.VICTORY bus BUS_MUSIC
 ```
 
 - **`audio`** ilmoittaa valmiin äänen. Muodot ovat WAV (PCM 8, 16, 24 ja 32 bittiä sekä liukuluku), OGG Vorbis ja MP3, ja muoto tunnistetaan tiedoston sisällöstä. Laji tulee sanasta eikä tiedostopäätteestä. Tuntematon tai rikkinäinen tiedosto on latausvirhe, joka kertoo tiedoston ja syyn.
-- **`midi`** ilmoittaa MIDI-kappaleen (SMF, tyyppi 0 tai 1). Kanavien soittimet annetaan alilohkossa `channels:` (luku [12.9](#129-midi-soittimet-ja-rummut)).
+- **`midi`** ilmoittaa MIDI-kappaleen (SMF, tyyppi 0 tai 1). Soittimet tulevat kappaleen vieressä olevasta `.himmeli.cfg`-tiedostosta ja ilmoituksen kohdista (luku [12.9](#129-midi-kappaleet-ja-soittimet)). Otsikon `bank NIMI` valitsee äänipankin.
 - `as NIMI` antaa äänelle nimen, jolla siihen viitataan. Nimi kuuluu yhteiseen nimiavaruuteen (luku [4.3](04-nimiavaruudet.md#43-nimiavaruuteen-kuuluvat-nimet)), ja ryhmä (`SFX.*`) kattaa koko ryhmän.
 - **Määreet** rivin lopussa:
   - `stream` soittaa äänen virtana, joka puretaan soiton aikana. Ilman sitä ääni puretaan kokonaan muistiin. Musiikki ja pitkät taustaäänet kannattaa soittaa virtana. Lyhyt tehoste virtana antaa latausvaroituksen, koska virran alku voi viivästyä.
   - `loop` soittaa äänen silmukkana. `loop from AIKA` palaa silmukan lopussa kohtaan AIKA, joten johdanto soi kerran, ja `loop from AIKA to AIKA` rajaa silmukan molemmista päistä. MIDI-kappaleessa silmukan alun voi merkitä myös merkkitapahtumalla (meta-tapahtuma marker) `loop`.
   - `bus N` valitsee väylän (luku [12.2](#122-väylät)), ja `gain P%` säätää voimakkuutta.
-- `preload` ilmoituksen edessä lataa äänen etukäteen. Muuten ääni ladataan ensimmäisellä soitolla.
+- `preload` ilmoituksen edessä lataa äänen etukäteen. Muuten ääni ladataan ensimmäisellä soitolla. *Toistaiseksi* (kunnes moottorin lataaja lukee äänilohkot, RLML-aanipiiri vaihe 6) kaikki äänet ladataan pelin latauksessa, ja `stream` aloittaa purkunsa omassa säikeessään jo silloin. Puretut näytteet pysyvät muistissa.
+- Ääni, joka soi virtana nopeammin kuin se ehtii purkautua, on hiljaa siihen asti, kunnes purku ehtii kohdalle. Piiri laskee nämä alitukset.
+- `audio`-ilmoitus on myös samanniminen ääni, jonka voi soittaa `play`-kutsulla ja antaa taustaääneksi tai väistön lähteeksi. `loop from` ja `to` ovat äänen sisällä, ja `from` on ennen `to`-kohtaa. Muuten ilmoitus on latausvirhe.
 - `workdir "/audio"` asettaa työkansion, johon sen jälkeen kirjoitetut tiedostopolut liitetään. Loppukauttaviiva on valinnainen, ja alkukauttaviiva kiinnittää polun pelin juureen. Muuten polku on suhteessa tiedostoon, jossa ilmoitus on. `workdir` on tiedostokohtainen ja nollautuu jokaisen tiedoston alussa.
 - **`audioscript` ja `render audioscript`** on varattu erilliselle äänen DSL:lle (TerminalTracker), joka ei noudata tämän dokumentin sääntöjä. `audioscript "fireball.sfx" as SFX.FIREBALL` ilmoittaa skriptatun äänen, ja `render audioscript "door.sfx" [to "muu.wav"] [as NIMI]` renderöi sen WAV-tiedostoksi. Kehityksessä WAV kirjoitetaan skriptin viereen, ja jakelussa valmis WAV on mukana tai moottori renderöi sen käyttäjädatan välimuistiin. Ilmoitukset ovat latausvirhe, kunnes DSL on määritelty.
 
@@ -46,7 +48,7 @@ bus BUS_AMB volume 50% reverb 100% role ambience
 ```
 
 - Väylä on numero 0–15. Väylä 0 on oletusväylä. Nimetty väylä on vakio (`- BUS_SFX 1`, luku [2.4](02-yleinen-syntaksi.md#24-arvot)).
-- **Kentät:** `volume` on väylän voimakkuus (oletus 100 %), `reverb` lähetys kaikuun (oletus 0 %), joka kerrotaan tilan kaiulla (luku [12.8](#128-taustaäänet-ja-tilat)), `echo` lähetys kaiuttimeen (oletus 0 %, luku [12.11](#1211-piirin-ja-pelaajan-asetukset)) ja `role` väylän laji pelaajan voimakkuusasetuksille: `sfx`, `music`, `speech` tai `ambience` (oletus `sfx`).
+- **Kentät:** `volume` on väylän voimakkuus (oletus 100 %), `reverb` lähetys kaikuun (oletus 0 %), joka kerrotaan tilan kaiulla (luku [12.8](#128-taustaäänet-ja-tilat)), `echo` lähetys kaiuttimeen (oletus 0 %, luku [12.11](#1211-piirin-ja-pelaajan-asetukset); ensimmäinen toisto soi lähetyksen voimakkuudella, ja jokainen seuraava `feedback`-kertoimella hiljempaa) ja `role` väylän laji pelaajan voimakkuusasetuksille: `sfx`, `music`, `speech` tai `ambience` (oletus `sfx`).
 
 **Väistö.** `duck` vaimentaa väyliä, kun toinen väylä tai ääni soi:
 
@@ -55,7 +57,10 @@ duck BUS_AMB BUS_MUSIC under BUS_SPEECH to 60% attack 80ms release 400ms
 duck BUS_SFX BUS_SPEECH BUS_AMB under SONG.VICTORY to 35%
 ```
 
-- Rivi on `duck VÄYLÄT under LÄHDE to P% [attack AIKA] [release AIKA]`. Lähde on väylä, jolloin vaimennus seuraa väylän voimakkuutta, tai ääni, jolloin vaimennus kestää niin kauan kuin ääni soi. `attack` on oletuksena 50 ms ja `release` 300 ms.
+- Rivi on `duck VÄYLÄT under LÄHDE to P% [attack AIKA] [release AIKA]`. Lähde on väylä, jolloin vaimennus seuraa väylän voimakkuutta, tai ääni tai `midi`-kappale, jolloin vaimennus kestää niin kauan kuin se soi. `attack` on oletuksena 50 ms ja `release` 300 ms.
+- **Väylä lähteenä.** Väylän huippu mitataan sen voimakkuuden jälkeen mutta ennen väistöä. Vaimennus on täysi −30 dBFS:stä ylöspäin, eikä sitä ole −50 dBFS:n alapuolella. Siltä väliltä se kasvaa tasaisesti. Väylä ei voi väistää itseään. Vaimennus liukuu lineaarisesti: `attack` on aika olemattomasta täyteen ja `release` takaisin.
+- **Ääni lähteenä.** Ääni vaikuttaa siitä hetkestä, kun sen viive on kulunut, siihen asti, kun se loppuu tai sen häivytys alkaa.
+- Väistö vaimentaa väylän myös sen kaiku- ja kaiutinlähetyksissä. Sääntöjä on enintään 16.
 - Useampi sääntö samalle väylälle kertoutuu, joten kaksi 50 %:n väistöä vaimentaa 25 %:iin.
 
 ## 12.3 Pelimaailman äänet
@@ -85,7 +90,7 @@ sounds
 Äänten lohkoissa on luvun [2.4](02-yleinen-syntaksi.md#24-arvot) arvojen lisäksi neljä mittaa:
 
 - **Taajuus:** `440hz`, `2.5khz`.
-- **Sävel:** `A4`, `C#5`, `Eb3`. A4 on 440 Hz, ja oktaavi vaihtuu C:n kohdalla. Soittimessa (luku [12.9](#129-midi-soittimet-ja-rummut)) sävelen antaa nuotti, ja kerroksen arvo on siirtymä.
+- **Sävel:** `A4`, `C#5`, `Eb3`. A4 on 440 Hz, ja oktaavi vaihtuu C:n kohdalla. Kerroksessa `note` sävel on nuotti (luku [12.9](#129-midi-kappaleet-ja-soittimet)).
 - **Sävelaskel ja sentti:** `+7st`, `-12st`, `20c`.
 - **Kerroin:** desimaaliluku ilman yksikköä (`1.4`, `0.5`), suotimen `q`-arvossa ja FM-suhteessa.
 
@@ -127,7 +132,7 @@ sfx SFX.DOOR bus BUS_SFX priority 3
 | `pulse` | `- pulse 25% A4` | pulssinleveys 1–99 %, oletus 50 % |
 | `noise` | `- noise`, `- noise metal 2khz` | laji `white` (oletus), `pink`, `brown` tai `metal` (lyhytjaksoinen metallinen kohina); taajuus tahdittaa kohinan |
 | `wave` | `- wave WAVE.KANTELE C4` | piirretty aalto (luku [12.6](#126-piirretyt-käyrät-ja-aallot)) |
-| `sample` | `- sample SFX.HIT +3st` | `audio`-ääni kerroksena; sävelsiirto, suodin ja verhokäyrä toimivat sen päällä |
+| `sample` | `- sample SFX.HIT +3st` | `audio`-ääni kerroksena; sävelsiirto, suodin ja verhokäyrä toimivat sen päällä. Ilman säveltä ja sävelellä A4 (440 Hz) ääni soi omalla korkeudellaan, ja `+3st` tai `C5` soittaa sen kolme puolisävelaskelta ylempää. Kerros soi tiedoston loppuun tai silmukkana, joten se ei tarvitse `length`-kenttää. Stereotiedosto pysyy stereona |
 
 **Sävel ja modulaatio:**
 
@@ -135,7 +140,7 @@ sfx SFX.DOOR bus BUS_SFX priority 3
 | --- | --- | --- |
 | `glide` | `glide 60hz 40ms`, `glide -12st 200ms` | sävel liukuu kohteeseen |
 | `vibrato` | `vibrato 6hz 20c [after 80ms]` | sävelkorkeuden vaihtelu; `after` aloittaa sen myöhemmin |
-| `steps` | `steps 60ms 0 4 7 12 [loop]` | arpeggio sävelaskelina, yksi askel ajassa |
+| `steps` | `steps 60ms 0 4 7 12 [loop]` | arpeggio sävelaskelina: jokainen askel on oma nuottinsa koko verhokäyrällä, askelajan välein. `loop` vaihtaa säveltä paikallaan ilman uutta verhokäyrää |
 | `pwm` | `pwm 0.3hz 15%` | pulssinleveyden vaihtelu |
 | `fm` | `fm 2.0 150%` | taajuusmodulaatio edellisellä kerroksella: suhde ja syvyys. Pelkkä modulaattori merkitään `gain 0%` |
 | `ring` | `ring` | rengasmodulaatio edellisellä kerroksella |
@@ -148,7 +153,7 @@ sfx SFX.DOOR bus BUS_SFX priority 3
 
 | Kenttä | Muoto | Merkitys |
 | --- | --- | --- |
-| `env` | `env 2ms 60ms` | iskevä: nousu ja lasku |
+| `env` | `env 2ms 60ms` | iskevä: lineaarinen nousu ja eksponentiaalinen lasku, joka vaimenee 60 dB laskun ajassa |
 | `env` | `env 5ms 120ms 60% 200ms` | ADSR; tehosteessa pito kestää `length`-ajan, soittimessa nuotin loppuun |
 | `env` | `env CURVE.BELL` | piirretty käyrä |
 | `gain` | `gain 45%` | kerroksen voimakkuus |
@@ -185,8 +190,10 @@ wave WAVE.KANTELE
          ####        #
 ```
 
-- **`curve NIMI length AIKA`** on verhokäyrä tai suotimen käyrä. Sarakkeet jakavat ajan tasan, ja niiden välillä arvo muuttuu lineaarisesti. Ylin rivi on 100 % ja alin 0 %.
-- **`wave NIMI`** on aaltomuodon yksi jakso. Piirroksen keskikohta on nolla, joten puolet riveistä on sen yläpuolella ja puolet alapuolella. Moottori tasoittaa aallon, joten korkeatkaan sävelet eivät laskostu.
+- **`curve NIMI length AIKA`** on verhokäyrä tai suotimen käyrä. Sarakkeet jakavat ajan tasan: ensimmäinen on alussa ja viimeinen `length`-ajan kohdalla, ja niiden välillä arvo muuttuu lineaarisesti. Ylin rivi on 100 % ja alin 0 %, joten sarake, jossa on vain alin rivi, on nolla kuten tyhjäkin. Piirros on 2–1024 saraketta leveä ja vähintään 2 riviä korkea. Leveys on pisimmän rivin pituus, joten tyhjät sarakkeet lopussa eivät näy: käyrä päättyy viimeiseen piirrettyyn sarakkeeseen, ja `length` on sen kohta.
+- **Verhokäyränä** (`env KÄYRÄ`) käyrä on kerroksen voimakkuus. Kerros päättyy käyrän loppuun, ja jos viimeinen sarake ei ole nolla, se häivytetään 5 ms:ssa. Lopetus ei katkaise käyrää, kuten ei `env A D`:täkään.
+- **Suotimen käyränä** (`low 4khz cutoff KÄYRÄ`) 100 % on suotimen taajuus ja 0 % 20 Hz, ja väli kulkee tasaisesti oktaaveina. `cutoff KÄYRÄ` ja `sweep` eivät käy samaan suotimeen. `track` ja `lfo cutoff` vaikuttavat käyrän päälle.
+- **`wave NIMI`** on aaltomuodon yksi jakso. Piirroksen keskikohta on nolla, joten puolet riveistä on sen yläpuolella ja puolet alapuolella. Ylin rivi on 1 ja alin −1. Sarakkeen arvo on sen ylimmän `#`-merkin korkeus, ja jyrkkä reuna piirretään pystyviivana. Tyhjä sarake on nolla, ja sarakkeet yhdistetään suorilla viivoilla, myös viimeinen takaisin ensimmäiseen. Moottori tasoittaa aallon, joten korkeatkaan sävelet eivät laskostu: aallosta tehdään taulut puolen oktaavin välein (512 harmonista alaspäin), ja soiva sävel lukee kahta taulua, joiden ylin harmoninen on alle 19 kHz. Harmoniset häivyttyvät siksi pois viimeisellä puolella oktaavilla 19 kHz:n alapuolella.
 - Piirroksessa saa olla vain merkkejä `#` ja välilyönti. Sarakkeen keskellä oleva aukko on latausvirhe.
 
 ## 12.7 Muunnelmat tilen mukaan
@@ -231,7 +238,7 @@ events:
 - SFX.GULL every 4s..15s pan -100..100%
 ```
 
-- **`events:`** -alilohkon rivi on `- ÄÄNI every VÄLI [gain P%] [pan P%]`, ja väli arvotaan joka kerta uudelleen.
+- **`events:`** -alilohkon rivi on `- ÄÄNI every VÄLI [gain P%] [pan P%]`, ja väli arvotaan joka kerta uudelleen. Ensimmäinen soitto osuu satunnaiseen kohtaan ensimmäistä väliä, joten tapahtumat eivät ala yhtä aikaa taustaäänen kanssa. Tapahtumat soivat niin kauan kuin taustaääni soi, eikä niitä soiteta enää, kun se häivytetään pois. Tapahtuma on tavallinen tehoste (ei `loop`), ja rivejä on enintään 8.
 
 **Tila** antaa kaiun pelaajan ympärille:
 
@@ -241,7 +248,7 @@ room ROOM.HOLD reverb 18% size 30% damp 60%
 room ROOM.DECK reverb 0%
 ```
 
-- Kentät ovat `reverb` (kaiun määrä), `size` (tilan koko), `damp` (korkeiden vaimeneminen) ja `predelay` (viive ennen kaikua). Oletukset ovat 0 %, 50 %, 50 % ja 0 ms.
+- Kentät ovat `reverb` (kaiun määrä), `size` (tilan koko), `damp` (korkeiden vaimeneminen) ja `predelay` (viive ennen kaikua, enintään 250 ms). Oletukset ovat 0 %, 50 %, 50 % ja 0 ms. Koko on kaiun jälkikaiunta-aika: 0 % on 0,2 s ja 100 % 3,4 s (60 dB:n vaimeneminen). Arvot ovat kiinteitä eivätkä välejä.
 
 **Kartan äänet.** Kartan otsikko saa määreet `room NIMI`, `ambience NIMI` ja `music NIMI` (luku [8.1](08-kartat-ja-prefabit.md#81-karttatiedosto)):
 
@@ -251,7 +258,7 @@ map CAVE.1 size 60x30 room ROOM.CAVE ambience AMB.CAVE music SONG.CAVE
 
 - Nimetyn alueen rivi (luku [8.11](08-kartat-ja-prefabit.md#811-nimetyt-alueet-areas)) saa samat määreet, ja ne annetaan alueen yhdellä rivillä. Kun pelaajan ruudun tarkin alue, jolla määre on, antaa tilan, taustaäänen tai musiikin, se voittaa kartan.
 - `ambience` on taustaääni (`sfx … loop` tai `audio … loop`) ja `music` kappale (`midi` tai `audio`).
-- **Musiikki tilasta.** `game`-lohkon kenttä `music KYSELY` voittaa kartan ja alueen, kun kysely palauttaa kappaleen nimen, ja arvolla `none` soi kartan tai alueen musiikki. Musiikki ei tallennu, joten pelin tilasta riippuva musiikki kirjoitetaan kyselynä, ja se soi oikein myös latauksen jälkeen:
+- **Musiikki tilasta.** `game`-lohkon kenttä `music KYSELY` voittaa kartan ja alueen, kun kysely palauttaa kappaleen nimen, ja arvolla `none` soi kartan tai alueen musiikki. Musiikki ei tallennu, joten pelin tilasta riippuva musiikki kirjoitetaan kyselynä, ja se soi oikein myös latauksen jälkeen. Kysely on muotoa `query Q() -> name` eikä ota parametreja:
 
 ```roguescript
 query MUSIC_NOW() -> name:
@@ -265,47 +272,54 @@ game ADVENTURE
 - music MUSIC_NOW
 ```
 
-## 12.9 MIDI: soittimet ja rummut
+## 12.9 MIDI: kappaleet ja soittimet
 
-**Soitin** on tehoste, jonka säveltä soittaa MIDI-nuotti. Se kirjoitetaan kuten `sfx`, ja kerrosten sävel on siirtymä nuotista (oletus `+0st`):
+MIDI-kappaleet ja `note`-kerrokset soittaa midisidious, ja soittimet kirjoitetaan sen avaimilla. Sama kappale kuulostaa samalta kuin midisidiouksen omilla työkaluilla.
 
-```
-instrument INSTR.LEAD
-- pulse 25% pwm 0.3hz 15% env 5ms 120ms 60% 200ms vibrato 5.5hz 8c after 150ms
-- pulse 50% +12st env 5ms 80ms 0% 80ms gain 20%
-
-instrument INSTR.BASS
-- triangle env 2ms 300ms 70% 60ms
-- sine -12st env 2ms 300ms 70% 60ms gain 40%
-
-instrument INSTR.BELL
-- sine gain 0% env 1ms 2s
-- sine fm 3.5 200% env CURVE.BELL
-```
-
-**Rummut** liittävät MIDI-nuotin (0–127) tehosteeseen, ja nuotin voimakkuus kertoo tehosteen voimakkuuden:
+**Kappale.** Kanavien soittimet tulevat General MIDI -oletuksista kappaleen soitinvaihtojen mukaan. Jos kappaleen vieressä on tiedosto `TIEDOSTO.himmeli.cfg` (midisidiouksen INI-asetukset), se luetaan. `midi`-ilmoituksen kohdat kirjoitetaan sen jälkeen, ja ne voittavat tiedoston:
 
 ```
-drums DRUMS.KIT
-- 36 SFX.DRUM.KICK
-- 38 SFX.DRUM.SNARE
-- 42 SFX.DRUM.HAT_CLOSED
-- 46 SFX.DRUM.HAT_OPEN
+midi "teema.mid" as SONG.THEME loop from 4s bus BUS_MUSIC bank scifi
+- song reverb 0.3
+- default release 0.2
+- 1 wave saw cutoff 1800
+- 2 program 33 wave triangle
+- 3 volume 0.8 pan -0.3
+- 10 kit orchestra
 ```
 
-**Kanavat.** `midi`-ilmoituksen alilohko `channels:` liittää MIDI-kanavan 1–16 soittimeen tai rumpuihin:
+- Kohta alkaa osiolla, kuten himmeli.cfg: `song` (koko kappale), `default` (kaikki kanavat), kanava `1`–`16`, `program P` (soitin 1–128 millä tahansa kanavalla) tai `KANAVA program P`. Sen jälkeen tulevat arvoparit `avain arvo`. Avaimet, arvot ja rajat ovat samat kuin himmeli.cfg:ssä, ja virhe kertoo rivin.
+- **Etusija** kasvaa tässä järjestyksessä: GM-oletus, äänipankin `[DEFAULT]`, äänipankin `[program P]`, `default`, `program P`, kanava ja lopuksi `KANAVA program P`.
+- **`bank NIMI`** otsikossa valitsee äänipankin, kuten `[song] bank` (midisidiouksen pankki `scifi`).
+- **`loop`** soittaa kappaleen silmukkana. Silmukka palaa kohtaan `loop from AIKA`, kappaleen merkkitapahtumaan (meta-tapahtuma marker) `loop` tai kappaleen alkuun, tässä järjestyksessä.
+- **Kaiku.** Kappaleen oma kaiku (`song reverb`) soi midisidiouksen kaiulla. Väylän `reverb` lähettää kappaleen lisäksi tilan kaikuun (luku [12.8](#128-taustaäänet-ja-tilat)).
+
+**Soitin** on midisidiouksen soitin tehosteita varten:
 
 ```
-midi "teema.mid" as SONG.THEME loop bus BUS_MUSIC
-channels:
-- 1 INSTR.LEAD
-- 2 INSTR.BASS pan -20%
-- 3 INSTR.BELL gain 70% reverb 30%
-- 10 DRUMS.KIT
+instrument INSTR.CHIME program 10 bank scifi
+- release 0.6 fm_index 2
+
+instrument INSTR.KIT drums orchestra
 ```
 
-- Rivin `gain`, `pan` ja `reverb` ovat kanavan alkuarvot, ja kappaleen ohjausviestit muuttavat niitä soiton aikana.
-- **Oletukset.** Kanava ilman riviä saa soittimen kappaleen ensimmäisestä soitinvaihdosta General MIDI -ryhmän mukaan vakiokirjastosta, ja kanava 10 saa vakiokirjaston GM-rummut (vakiokirjasto, luku [9](../vakiokirjasto/09-aanet-viestit-ja-tekstit.md)). Peli korvaa ne `override`-rivillä tai omalla `channels:`-rivillä.
+- Otsikko on `instrument NIMI [program P] [bank B] [drums [SETTI]]`. Pohjana on GM-soitin P (1–128, oletus 1) tai rumpusetti, ja sen päällä äänipankki B.
+- Kohdat ovat arvopareja `avain arvo` kanavaosion avaimilla.
+
+**Nuotti tehosteessa.** Kerros `note` soittaa yhden nuotin soittimella:
+
+```
+sfx SFX.MENU.OK bus BUS_UI
+- note INSTR.CHIME C5 vel 100 hold 80ms
+- note INSTR.CHIME G5 vel 90 hold 80ms delay 60ms
+- note GM 10 E6 hold 50ms delay 120ms
+- note DRUMS 38 vel 110
+- note DRUMS.ORCHESTRA 36 delay 100ms
+```
+
+- Soitin on `instrument`-lohkon nimi, `GM P` (General MIDI -soitin 1–128) tai `DRUMS` ja `DRUMS.SETTI`. Sävel on nuotti (`C5`, C4 on MIDI-nuotti 60) tai MIDI-nuotti 0–127, joka rummuissa valitsee rummun.
+- Kerroksen kentät ovat `vel` (1–127, oletus 100), `hold` (kuinka kauan nuotti pidetään, oletus 200 ms), `gain`, `pan` ja `delay`. Muut kerroksen kentät eivät koske nuottia.
+- Nuotti soi releasensa loppuun itse, joten tehoste ei tarvitse kenttää `length`. `play`-kutsun `pitch` siirtää nuottia sävelaskelin. Muut kerrokset voivat soida samassa tehosteessa.
 - Moottorin tukemat MIDI-viestit kuvataan moottoridokumentissa (luku [7.6](../moottori/07-esitys.md#76-ääni)).
 
 ## 12.10 Puhe: voice ja mood
@@ -339,7 +353,7 @@ entity CREW.VILLE extends CREW
 | `falloff P%` | `80%` | kuullun äänen voimakkuus tasoa kohti: lähteen tasolla 100 %, yhtä hiljempaa 80 % ja niin edelleen |
 | `pan_width P%` | `60%` | kuinka leveälle paikka panoroi äänen |
 | `voices N` | `64` | tehosteiden ja musiikin äänien määrä kummallekin |
-| `echo AIKA [feedback P%] [damp P%]` | `3/16 feedback 35% damp 40%` | jaettu kaiutin; aika millisekunteina tai musiikin tahtina (`3/16` = kolme kuudestoistaosaa soivan kappaleen tempossa) |
+| `echo AIKA [feedback P%] [damp P%]` | `3/16 feedback 35% damp 40%` | jaettu kaiutin; aika millisekunteina tai musiikin tahtina (`3/16` = kolme kuudestoistaosaa soivan kappaleen tempossa). Kun mikään kappale ei soi, tempo on 120 iskua minuutissa (`3/16` = 375 ms). Aika on 1 ms–2 s, ja pidempi tahtiaika lyhenee 2 sekuntiin. Tahtiaika on `N/D`, jossa N on 1–32 ja D 1, 2, 4, 8, 16 tai 32. `feedback` on enintään 95 %. Kun tempo vaihtuu, toistot liukuvat uuteen aikaan noin 50 ms:ssa |
 
 Pelaajan asetukset (luku [3.2](03-tiedostot-ja-include.md#32-pelaajan-oma-data)):
 
@@ -352,6 +366,7 @@ settings
 ```
 
 - `volume` on koko äänen voimakkuus, ja `volume_sfx`, `volume_music`, `volume_speech` ja `volume_ambience` kertovat väylät, joiden `role` on sama (oletus 100 %). `volume 0%` vaientaa äänen. `speech off` vaientaa puhesynteesin, ja repliikit näkyvät silti.
+- Voimakkuudet ovat 0–100 %. Kun pelaaja muuttaa niitä kesken pelin, muutos liukuu yhden ohjauslohkon (0,7 ms) ajan, joten se ei naksahda. Voimakkuus kertoo väylän myös sen kaiku- ja kaiutinlähetyksissä, mutta ei väylää väistön lähteenä: musiikin hiljentäminen ei muuta sitä, miten musiikki väistää muita.
 
 ---
 

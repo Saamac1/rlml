@@ -1,0 +1,173 @@
+# STD: Efektikirjasto
+
+> Vakiokirjaston äänet (STD 9, dataformaatit luku 12). Pohjana ovat Kapteeni
+> Aaltolan synth.c:n tehosteet (lib/examples/aaltola/sfx.rlml) ja niiden
+> sävelmäiset versiot midisidiouksen soittimilla. Peli käyttää niitä nimillä
+> (`play(SFX.DOOR)`, kartan `room ROOM.CAVE ambience AMB.CAVE`) ja korvaa
+> minkä tahansa `override`-lohkolla (`override sfx STD.SFX.DOOR`).
+>
+> Väylät: 1 tehosteet, 2 musiikki, 3 puhe ja 4 taustaäänet. Vain tehosteet
+> menevät tilan kaikuun.
+
+namespace STD
+
+bus 1 reverb 100% role sfx
+bus 2 role music
+bus 3 role speech
+bus 4 role ambience
+
+## Tilat
+
+room ROOM.OPEN reverb 0%
+room ROOM.HALL reverb 18% size 35% damp 30%
+room ROOM.CAVE reverb 80% size 35% damp 30%
+
+## Taustaäänet
+
+> Meri ja tuuli lokkeineen ja narinoineen, laivan ruuma ja luolan veto
+> tippuvine vesineen.
+
+sfx AMB.SEA bus 4 loop gain 50%
+- noise low 420hz q 0.7 gain 30% lfo gain 0.11hz 57% lfo cutoff 0.11hz 180hz
+- noise band 1800hz q 0.5 gain 5% lfo gain 0.07hz 80%
+- noise band 650hz q 1.4 gain 7% lfo gain 0.06hz 71% lfo cutoff 0.045hz 350hz
+events:
+- SFX.GULL every 4s..13s pan -80..80%
+- SFX.CREAK every 5s..15s
+
+sfx AMB.HOLD bus 4 loop gain 50%
+- noise low 170hz q 0.7 gain 32% lfo gain 0.11hz 56%
+events:
+- SFX.CREAK every 5s..15s
+
+sfx AMB.CAVE bus 4 loop gain 50%
+- noise low 140hz q 0.7 gain 10% lfo gain 0.03hz 50%
+events:
+- SFX.DRIP every 1500ms..5500ms
+
+sfx SFX.GULL bus 4
+- triangle 2000..2720hz glide -7st 180ms env 20ms 240ms gain 2%
+- triangle 2000..2720hz glide -7st 180ms delay 280..400ms env 20ms 240ms gain 2%
+- triangle 2000..2720hz glide -7st 180ms delay 560..800ms env 20ms 240ms gain 2%
+
+sfx SFX.CREAK bus 4
+- saw 110..150hz glide 90hz 1100ms vibrato 19..27hz 200c band 900hz q 2 delay 50ms env 40ms 800..1400ms gain 3%
+
+sfx SFX.DRIP bus 1
+- sine 900..1800hz glide +10st 120ms delay 50ms env 4ms 120ms gain 7%
+
+## Liike ja taistelu
+
+> `SFX.STEP` on puulattia, `SFX.STEP.STONE` kivi. Tilen ominaisuus valitsee
+> lattian äänen: `- FLOOR effect STD.SOUND.STEP SFX.STEP.STONE`.
+
+sfx SFX.STEP bus 1 max 2 gap 40ms
+- noise low 650..900hz q 1 env 3ms 80ms gain 50%
+- triangle 130hz glide 80hz 70ms env 4ms 70ms gain 13%
+
+sfx SFX.STEP.STONE bus 1 max 2 gap 40ms
+- noise band 1500..2100hz q 1.4 env 3ms 60ms gain 45%
+- pulse 95hz glide 60hz 40ms env 4ms 40ms gain 5%
+
+sfx SFX.SNEAK bus 1 max 2 gap 40ms
+- noise low 500..700hz q 1 env 3ms 60ms gain 18%
+
+sfx SFX.BUMP bus 1 gap 60ms
+- pulse 150hz glide 45hz 180ms env 4ms 180ms gain 16%
+- noise low 280hz q 1 env 3ms 120ms gain 50%
+
+sfx SFX.HIT bus 1 max 3
+- noise low 900..1300hz q 1 env 2ms 90ms gain 50%
+- triangle 120hz glide 60hz 80ms env 2ms 90ms gain 20%
+
+sfx SFX.SHOT bus 1 max 3
+- noise band 2500hz q 0.8 env 1ms 120ms gain 50%
+- noise low 400hz env 1ms 200ms gain 30%
+
+sfx SFX.TRAVEL bus 1
+- noise band 500hz q 0.6 env 3ms 450ms gain 30%
+- triangle 320hz glide 90hz 400ms env 4ms 400ms gain 7%
+
+## Esineet
+
+> Sävelmäiset tehosteet soivat midisidiouksen General MIDI -soittimilla
+> (dataformaatit luku 12.9); sävelet ovat synth.c:n.
+
+instrument INSTR.GLOCK program 10
+- release 0.4
+
+instrument INSTR.MUSIC_BOX program 11
+- release 0.6
+
+instrument INSTR.CELESTA program 9
+- release 0.3
+
+instrument INSTR.VIBES program 12
+- release 0.3
+
+instrument INSTR.BELL program 15
+- release 2.5
+
+sfx SFX.PICKUP bus 1 gap 40ms
+- note INSTR.CELESTA E6 hold 80ms gain 20%
+
+sfx SFX.TREASURE bus 1
+- note INSTR.GLOCK C5 hold 100ms gain 16%
+- note INSTR.GLOCK E5 hold 100ms delay 60ms gain 16%
+- note INSTR.GLOCK G5 hold 100ms delay 120ms gain 16%
+- note INSTR.GLOCK C6 hold 160ms delay 180ms gain 16%
+
+sfx SFX.KEY bus 1
+- note INSTR.CELESTA A5 hold 120ms gain 20%
+- note INSTR.CELESTA D6 hold 150ms delay 80ms gain 20%
+- noise high 5khz q 1 env 3ms 50ms gain 20%
+
+sfx SFX.MAGIC bus 1 priority 8
+- note INSTR.MUSIC_BOX C5 hold 150ms gain 21%
+- note INSTR.MUSIC_BOX E5 hold 150ms delay 70ms gain 21%
+- note INSTR.MUSIC_BOX G5 hold 150ms delay 140ms gain 21%
+- note INSTR.MUSIC_BOX B5 hold 150ms delay 210ms gain 21%
+- note INSTR.MUSIC_BOX D6 hold 150ms delay 280ms gain 21%
+- note INSTR.MUSIC_BOX E6 hold 150ms delay 350ms gain 21%
+- note INSTR.MUSIC_BOX G6 hold 150ms delay 420ms gain 21%
+- note INSTR.MUSIC_BOX C7 hold 400ms delay 490ms gain 21%
+
+sfx SFX.CHEST bus 1
+- saw 170hz glide 120hz 450ms vibrato 19..27hz 200c band 900hz q 2 env 40ms 450ms gain 12%
+- note INSTR.VIBES E6 hold 60ms delay 380ms gain 12%
+- note INSTR.VIBES G6 hold 60ms delay 430ms gain 12%
+- note INSTR.VIBES A6 hold 60ms delay 480ms gain 12%
+- note INSTR.VIBES C7 hold 120ms delay 530ms gain 12%
+
+sfx SFX.BELL bus 1
+- note INSTR.BELL A4 hold 1200ms gain 22%
+
+## Ovet
+
+sfx SFX.DOOR bus 1
+- saw 200hz glide 135hz 550ms vibrato 19..27hz 200c band 900hz q 2 env 40ms 550ms gain 12%
+
+sfx SFX.DOOR_CLOSE bus 1
+- saw 150hz glide 125hz 220ms vibrato 19..27hz 200c band 900hz q 2 env 40ms 220ms gain 12%
+- noise low 240hz q 1 delay 220ms env 3ms 140ms gain 60%
+
+sfx SFX.UNLOCK bus 1
+- pulse 1800hz glide 1200hz 40ms env 4ms 40ms gain 7%
+- pulse 900hz glide 650hz 50ms delay 80ms env 4ms 50ms gain 7%
+- saw 200hz glide 135hz 500ms vibrato 19..27hz 200c band 900hz q 2 delay 160ms env 40ms 500ms gain 12%
+
+## Ruuti
+
+sfx SFX.FUSE bus 1 gap 100ms
+- noise high 3khz q 0.8 env 1ms 30ms gain 12%
+- noise band 6khz q 2 env 1ms 15ms gain 6%
+
+sfx SFX.BOOM bus 1 priority 9
+- noise low 180hz q 0.8 env 2ms 1200ms gain 70%
+- sine 70hz glide 35hz 500ms env 2ms 700ms gain 40%
+- noise band 1200hz q 0.7 env 1ms 150ms gain 25%
+
+sfx SFX.BLAST bus 1 priority 9
+- noise brown low 300hz q 0.7 env 3ms 1800ms gain 80%
+- sine 55hz glide 28hz 900ms env 3ms 1000ms gain 45%
+- noise band 2000hz q 0.6 env 1ms 250ms gain 30%

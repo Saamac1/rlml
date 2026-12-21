@@ -214,6 +214,12 @@ pub struct App<'m> {
     idle_wait: Option<(SeatId, i64, Option<rlml_core::rt::value::EntityId>)>,
     /// In-between frames waiting to be shown, `frame` apart.
     pub frames: Vec<Frame>,
+    /// The game's sound: silent until the front end gives it a circuit
+    /// (M 7.6).
+    pub sound: crate::sound::Sound,
+    /// The sounds of each frame in `frames`, to play as it shows (M 7.6):
+    /// a front end that shows the frames plays them with `play_cues`.
+    pub frame_cues: Vec<Vec<crate::sound::Cue>>,
     /// The last in-between frame, to keep only changed moments.
     last_frame: Option<Frame>,
     /// The time of the last `tick`, and the member whose turn started
@@ -533,6 +539,8 @@ impl<'m> App<'m> {
             last_key: Duration::ZERO,
             idle_wait: None,
             frames: vec![],
+            sound: crate::sound::Sound::default(),
+            frame_cues: vec![],
             last_frame: None,
             clock: Duration::ZERO,
             turn_start: None,
@@ -801,6 +809,7 @@ impl<'m> App<'m> {
         self.r = r;
         // the app runs the timelines' clock (RS 9.5)
         self.r.scene_clock = true;
+        self.r.w.hear_sounds = self.sound.out.is_some();
         self.shake = None;
         self.pan = None;
         self.chosen_devices = false;
@@ -810,12 +819,14 @@ impl<'m> App<'m> {
         };
         self.menus.clear();
         self.frames.clear();
+        self.frame_cues.clear();
         self.last_frame = None;
         self.anchor = None;
         self.buffers.clear();
         self.paused_at = None;
         self.paced_frames.clear();
         self.shown_paced = None;
+        self.sound.reset();
         self.status = Status::NoPlayer { rounds: 0 };
         self.playing = true;
         self.assign_devices();
@@ -1390,12 +1401,17 @@ impl<'m> App<'m> {
         fresh.keyboard = self.keyboard;
         fresh.clock = self.clock;
         fresh.games = self.games;
+        // the sounds change from the next one on (M 5.7)
+        let mut sound = self.sound.out.take();
+        let sound_error = sound.as_mut().and_then(|s| s.reload(m).err());
         let r = std::mem::replace(&mut self.r, Runner::new(World::new(m, self.seed)));
         *self = fresh;
+        self.set_sound(sound);
         self.play(r)?;
-        self.note = Some(match warnings.len() {
-            0 => "reloaded".to_string(),
-            n => format!("reloaded with {n} warnings: {}", warnings[0]),
+        self.note = Some(match (warnings.len(), sound_error) {
+            (_, Some(e)) => format!("reloaded, but the sounds stay as they were: {e}"),
+            (0, None) => "reloaded".to_string(),
+            (n, None) => format!("reloaded with {n} warnings: {}", warnings[0]),
         });
         Ok(())
     }
@@ -1929,11 +1945,14 @@ impl<'m> App<'m> {
         let keep = !self.frame.is_zero() || paced;
         let (w, h) = self.size;
         let lang = self.lang.clone();
-        let (view, frames, last, timed) = (
+        let m = self.m;
+        let (view, frames, last, timed, sound, frame_cues) = (
             &mut self.view,
             &mut self.frames,
             &mut self.last_frame,
             &mut self.paced_frames,
+            &mut self.sound,
+            &mut self.frame_cues,
         );
         self.status = self.r.run_with(rounds, &mut |world| {
             if !keep {
@@ -1947,6 +1966,22 @@ impl<'m> App<'m> {
                     timed.push_back((world.s.game.time, f));
                 } else {
                     frames.push(f);
+                    // the sounds of the microsteps up to this frame play
+                    // when it shows (M 7.6)
+                    if sound.out.is_some() {
+                        let ear = ear_of(world, view);
+                        let effects = std::mem::take(&mut world.effects);
+                        let mut rest = Vec::with_capacity(effects.len());
+                        let mut cues = vec![];
+                        for e in effects {
+                            if !sound.hold_effect(m, world, ear, &e, &mut cues) {
+                                rest.push(e);
+                            }
+                        }
+                        world.effects = rest;
+                        frame_cues.resize(frames.len() - 1, vec![]);
+                        frame_cues.push(cues);
+                    }
                 }
             }
         })?;
@@ -3047,7 +3082,12 @@ impl<'m> App<'m> {
     fn effects(&mut self, now: Duration) {
         use rlml_core::rt::value::Value;
         let ms = now.as_millis() as i64;
+        let ear = self.ear();
+        self.r.w.hear_sounds = self.sound.out.is_some();
         for e in std::mem::take(&mut self.r.w.effects) {
+            if self.sound.effect(self.m, &self.r.w, ear, &e) {
+                continue;
+            }
             let span = Duration::from_millis(e.span.max(0) as u64);
             let arg = |name: &str, i: usize| {
                 e.args
@@ -3091,6 +3131,22 @@ impl<'m> App<'m> {
             }
         }
         self.r.w.palette_tick(ms);
+        if self.playing {
+            // `game … music QUERY` wins over the place (M 7.6)
+            let music = match self.r.w.music_query() {
+                Ok(m) => m,
+                Err(e) => {
+                    let note = format!("music: {e}");
+                    if self.note.as_ref() != Some(&note) {
+                        self.note = Some(note);
+                    }
+                    None
+                }
+            };
+            self.sound
+                .place(self.m, &self.r.w, ear.map(|e| e.at), music);
+            self.sound.follow(self.m, &self.r.w, ear);
+        }
         if !self.r.in_scene() {
             self.pan = None;
         }
@@ -3111,6 +3167,24 @@ impl<'m> App<'m> {
             }
             _ => (0, 0),
         };
+    }
+
+    /// Plays the sounds of a frame the front end shows now (M 7.6).
+    pub fn play_cues(&mut self, cues: Vec<crate::sound::Cue>) {
+        self.sound.play(cues);
+    }
+
+    /// Gives the game a sound circuit (M 7.6); `None` makes it silent.
+    pub fn set_sound(&mut self, out: Option<Box<dyn crate::sound::SoundOut>>) {
+        self.sound.out = out;
+        self.sound.reset();
+        self.r.w.hear_sounds = self.sound.out.is_some();
+    }
+
+    /// Where the sound is heard from (M 7.6): the camera's target, or the
+    /// middle of what the map's area shows, and half the area's width.
+    fn ear(&self) -> Option<crate::sound::Ear> {
+        ear_of(&self.r.w, &self.view)
     }
 
     /// The clock at `now`: rounds without the player's turn and `idle`.
@@ -4565,4 +4639,34 @@ enum Latch {
     Held(Device, Press),
     /// Until the finger or the mouse button on a panel's button goes up.
     Button,
+}
+
+/// Where the sound is heard from (M 7.6): the camera's target, or the
+/// middle of what the map's area shows, and half the area's width.
+fn ear_of(w: &World, view: &View) -> Option<crate::sound::Ear> {
+    let s = &w.s;
+    let map = s.area_map()?;
+    let half = view.map_rect.map_or(20.0, |r| r.w as f32 / 2.0);
+
+    let target = s
+        .camera
+        .and_then(|e| s.outer_at(e))
+        .or_else(|| s.player.filter(|&p| s.get(p).alive).and_then(|p| s.at(p)))
+        .filter(|p| p.map == map);
+    let at = match target {
+        Some(p) => p,
+        None => {
+            let (x, y) = view.camera.get(&map).copied()?;
+            let r = view.map_rect?;
+            rlml_core::rt::value::Pos {
+                map,
+                x: x + r.w as i32 / 2,
+                y: y + r.h as i32 / 2,
+            }
+        }
+    };
+    Some(crate::sound::Ear {
+        at,
+        half_width: half.max(1.0),
+    })
 }

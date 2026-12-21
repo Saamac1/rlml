@@ -35,6 +35,15 @@ pub enum Kind {
     Sound,
     Color,
     Constant,
+    /// A sound the circuit plays: `sfx` or `audio` (D 12).
+    Sfx,
+    /// A `midi` song (D 12.1).
+    Song,
+    /// A midisidious `instrument` for `note` layers (D 12.3).
+    Instrument,
+    Room,
+    Curve,
+    Wave,
     Event,
     Handler,
     Function,
@@ -65,6 +74,12 @@ impl fmt::Display for Kind {
             Kind::Sound => "sound kind",
             Kind::Color => "color",
             Kind::Constant => "constant",
+            Kind::Sfx => "sound effect",
+            Kind::Song => "song",
+            Kind::Instrument => "instrument",
+            Kind::Room => "room",
+            Kind::Curve => "curve",
+            Kind::Wave => "wave",
             Kind::Event => "event",
             Kind::Handler => "handler",
             Kind::Function => "function",
@@ -564,6 +579,12 @@ fn block_kind(kind: &str) -> Option<Kind> {
         "panel" => Kind::Panel,
         "layout" => Kind::Layout,
         "log" => Kind::Log,
+        "sfx" | "audio" => Kind::Sfx,
+        "midi" => Kind::Song,
+        "instrument" => Kind::Instrument,
+        "room" => Kind::Room,
+        "curve" => Kind::Curve,
+        "wave" => Kind::Wave,
         _ => return None,
     })
 }

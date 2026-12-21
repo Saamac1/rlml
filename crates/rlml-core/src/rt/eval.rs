@@ -1903,6 +1903,34 @@ impl World<'_> {
         self.depth = self.depth.saturating_sub(1);
     }
 
+    /// The `game` block's `music QUERY` (M 7.6): the song it gives for
+    /// now, `None` for `none` or with no such field. The query runs for the
+    /// player, on its map, on a copy of the game stream; it changes no
+    /// state. An error is the caller's to show.
+    pub fn music_query(&mut self) -> RtResult<Option<String>> {
+        let Some(q) = self.music_field() else {
+            return Ok(None);
+        };
+        let mut env = Env::new(BodyKind::Handler, "music", None, "<engine>");
+        env.self_ = self.s.player;
+        env.actor = self.s.player;
+        env.map = self.s.player.and_then(|p| self.s.at(p)).map(|p| p.map);
+        Ok(match self.call_function(&q, vec![], &mut env)? {
+            Value::Name(n) => Some(n),
+            _ => None,
+        })
+    }
+
+    /// The query `game … music` names, as a full name.
+    pub fn music_field(&self) -> Option<String> {
+        let game = self.m.named_game()?;
+        let name = game.items.iter().find(|i| i.key() == "music")?.word(1)?;
+        self.m
+            .resolve_kind(game.namespace.as_deref(), name, &[Kind::Query])
+            .ok()
+            .map(|d| d.full.clone())
+    }
+
     /// Calls a `fn` or `query` (RS 5.1). A query runs on a copy of its
     /// caller's stream (M 4.1).
     pub fn call_function(
@@ -2812,6 +2840,26 @@ impl World<'_> {
                     _ => return Err(self.rt_err(env, pos, "`noise` takes a sound kind")),
                 };
                 let source = self.arg(&args, 2, "source").and_then(Value::as_entity);
+                // what the players hear goes to the front end, which plays
+                // the kind's `effect` (M 7.6)
+                if self.hear_sounds
+                    && (!self.scene_skipping || self.row_always)
+                    && let Some((heard, level)) = self.heard_by_players(p, &kind)
+                {
+                    if self.effects.len() >= 256 {
+                        self.effects.drain(..128);
+                    }
+                    self.effects.push(super::world::Effect {
+                        call: "heard".to_string(),
+                        args: vec![
+                            (None, Value::Name(kind.clone())),
+                            (Some("at".into()), Value::Pos(p)),
+                            (Some("heard".into()), Value::Number(heard)),
+                            (Some("level".into()), Value::Number(level)),
+                        ],
+                        span: 0,
+                    });
+                }
                 self.sounds.push(Noise {
                     at: p,
                     kind,
@@ -2973,10 +3021,21 @@ impl World<'_> {
             }
             // presentation goes to the front end; a skip leaves it out but
             // for an `always` row (RS 9.8)
-            "fly" | "play" | "pan" | "shake" | "fade" | "reveal" | "palette" => {
+            "fly" | "play" | "pan" | "shake" | "fade" | "reveal" | "palette" | "room"
+            | "ambience" | "music" | "stinger" | "bus_volume" => {
+                // a sound's handle lives for the session only (M 9.3): it
+                // is not state, and a skipped row still gives one
+                let handle = (f == "play").then(|| {
+                    self.sound_handles += 1;
+                    super::value::SOUND_HANDLE | self.sound_handles
+                });
                 if !self.scene_skipping || self.row_always {
                     if self.effects.len() >= 256 {
                         self.effects.drain(..128);
+                    }
+                    let mut args = args;
+                    if let Some(h) = handle {
+                        args.push((Some("handle".into()), Value::Handle(h)));
                     }
                     self.effects.push(super::world::Effect {
                         call: f.to_string(),
@@ -2984,7 +3043,7 @@ impl World<'_> {
                         span: self.row_span,
                     });
                 }
-                Value::None
+                handle.map_or(Value::None, Value::Handle)
             }
             // a light is the cells it lights (M 9.3)
             "light" => Value::Area(self.area(&a0, env, pos)?),
@@ -3012,7 +3071,27 @@ impl World<'_> {
                 }
                 // a background scene ends (RS 9.9); a handle already ended
                 // does nothing
+                // a sound stops in the front end, after `fade` (M 9.3)
+                (_, Value::Handle(h)) if h & super::value::SOUND_HANDLE != 0 => {
+                    let fade = self
+                        .arg(&args, 1, "fade")
+                        .cloned()
+                        .unwrap_or(Value::Time(0));
+                    self.effects.push(super::world::Effect {
+                        call: "stop".to_string(),
+                        args: vec![(None, Value::Handle(*h)), (Some("fade".into()), fade)],
+                        span: 0,
+                    });
+                    Value::None
+                }
                 (_, Value::Handle(h)) => {
+                    if self.arg(&args, 1, "fade").is_some() {
+                        return Err(self.rt_err(
+                            env,
+                            pos,
+                            "a scene's handle stops without `fade` (M 9.3)",
+                        ));
+                    }
                     self.s.backgrounds.retain(|b| b.handle != *h);
                     Value::None
                 }

@@ -457,6 +457,38 @@ impl World<'_> {
         dist
     }
 
+    /// How loud the players hear a sound made now at `at` (M 7.6): the
+    /// loudest level a living member on that map hears it at, and the
+    /// sound's level at its source. `None` when no one hears it. It reads
+    /// the state and changes nothing.
+    pub fn heard_by_players(&self, at: Pos, kind: &str) -> Option<(i64, i64)> {
+        let level = self.sound_level(kind);
+        if level <= 0 {
+            return None;
+        }
+        let reach = self.spread(at, level);
+        let mut best: Option<i64> = None;
+        for e in self.s.players() {
+            let Some(p) = self.s.at(e) else { continue };
+            if p.map != at.map {
+                continue;
+            }
+            let acuity = self
+                .s
+                .get(e)
+                .get("hearing")
+                .and_then(|h| h.get("acuity").and_then(Value::as_number))
+                .unwrap_or(0);
+            if let Some(d) = reach.get(&(p.x, p.y)) {
+                let heard = level - d + acuity;
+                if heard > 0 && best.is_none_or(|b| heard > b) {
+                    best = Some(heard);
+                }
+            }
+        }
+        best.map(|b| (b, level))
+    }
+
     /// The sounds `e` hears since its last wake, loudest first, with the
     /// masked ones left out (M 6.8). Moves `e`'s mark past them.
     pub fn listen(&mut self, e: EntityId) -> Vec<Sound> {

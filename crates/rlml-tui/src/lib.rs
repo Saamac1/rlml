@@ -3,4 +3,5 @@
 
 pub mod pad;
 pub mod saves;
+pub mod sound;
 pub mod term;

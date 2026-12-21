@@ -63,6 +63,11 @@ pub struct World<'m> {
     /// Presentation calls for the front end, oldest first (M 7): it takes
     /// them out. Not state.
     pub effects: Vec<Effect>,
+    /// The front end plays sound: world sounds the players hear go to
+    /// `effects` as `heard` (M 7.6). Off, nothing is worked out for them.
+    pub hear_sounds: bool,
+    /// `play` handles given so far (M 9.3): not state.
+    pub sound_handles: u64,
     /// `checkpoint`, `rollback`, `delete_save` and `autosave` calls waiting
     /// for the action's end (M 6.1.7 steps 2–5).
     pub saves: SaveCalls,
@@ -284,6 +289,8 @@ impl<'m> World<'m> {
             row_span: 0,
             stop_tracks: vec![],
             effects: vec![],
+            hear_sounds: false,
+            sound_handles: 0,
             saves: SaveCalls::default(),
             depth: 0,
             debug: None,
