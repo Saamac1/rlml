@@ -42,10 +42,16 @@ instrument INSTR.KNOCK program 116
 
 ## Liike
 
-sfx SFX.STEP bus 1 max 2 gap 40ms gain 156%
-- noise low 600..900hz q 1 env 2ms 55ms gain 38%
-- note INSTR.KNOCK 105..135hz vel 70..105 glide -5st 50ms gain 20% with decay 0.06..0.1 fm_ratio 1.5..1.9 fm_env 1..2.5
-- note INSTR.KNOCK 330..420hz vel 60..100 gain 5% with decay 0.03..0.05
+> Lankku: laskeva kohinaisku ja sen alla hiljaa soiva lauta (moodit noin
+> 107, 295 ja 580 Hz).
+
+sfx SFX.STEP bus 1 max 2 gap 40ms gain 47%
+- noise low 5khz q 1.1 sweep 350hz 45ms drive 40% env 0ms 70ms gain 32..44%
+- note DRUMS 37 vel 70..100 tune -3..2st gain 9%
+- note INSTR.KNOCK 102..113hz vel 80..110 hold 400ms gain 6% with decay 0.3..0.38 fm_ratio 2.76 fm_env 0.8..1.8 fm_decay 0.06
+- note INSTR.KNOCK 282..310hz vel 70..110 hold 280ms gain 4% with decay 0.18..0.25 fm_ratio 1.96 fm_env 0.5..1.2 fm_decay 0.04
+- note INSTR.KNOCK 550..605hz vel 60..105 hold 160ms gain 2% with decay 0.09..0.13 fm_env 0.3..0.8
+- note INSTR.KNOCK 52..56hz hold 220ms glide -2st 60ms gain 5% with decay 0.18 fm_env 0.4
 
 sfx SFX.STEP.STONE bus 1 max 2 gap 40ms gain 148%
 - noise band 1700..2600hz q 1.2 env 1ms 35ms gain 34%
