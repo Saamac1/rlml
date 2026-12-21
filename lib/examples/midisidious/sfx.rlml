@@ -185,7 +185,7 @@ sfx SFX.KEY bus 1 pitch -4st gain 346%
 > Loitsu: siniaallot ja huilut nousevat riitasointuna 1,7 s, ja nousu purkautuu
 > säröiseen kuorokvinttiin, jonka päällä on tähtipölyä. Vaikutus 1,7 s kohdalla.
 
-sfx SFX.MAGIC bus 1 priority 8 gain 78%
+sfx SFX.MAGIC bus 1 priority 8 gain 54%
 - sine C5 glide +12st 1700ms env 1700ms 500ms pan -30% gain 2% reverb 200%
 - sine F#5 delay 225ms glide +12st 1475ms vibrato 4.6hz 18c after 400ms env 1475ms 500ms pan 40% gain 1% reverb 200%
 - note INSTR.TABLE G3 delay 450ms hold 1330ms glide +9st 1250ms drive 15% low 400hz q 1.6 sweep 4500hz 1250ms env 1250ms 350ms gain 15% reverb 40% with table flute morph 0 morph_lfo 0 mod_rate 0 attack 0.05 sustain 1 decay 1 release 0.3 drift 8 noise 0.14 vibrato 16 vibrato_rate 5 vibrato_delay 0.5 unison 2 unison_detune 9 unison_width 0.6
