@@ -2,8 +2,11 @@
 # every push to main is tested, built with crates/rlml-web/build.sh and
 # published to the gh-pages branch, which Pages serves at
 # https://saamac1.github.io/rlml/, https://saamac1.github.io/rlml/kohtaus/
-# https://saamac1.github.io/rlml/luolasto/, https://saamac1.github.io/rlml/biomit/
-# and https://saamac1.github.io/rlml/adventure/.
+# https://saamac1.github.io/rlml/luolasto/, https://saamac1.github.io/rlml/biomit/,
+# https://saamac1.github.io/rlml/adventure/ and, from the private repo
+# Saamac1/kapteeni-aaltola, https://saamac1.github.io/rlml/aaltola/.
+# Aaltola needs the secret AALTOLA_TOKEN: a fine-grained token that reads
+# that repo's contents. Without it the site is published without Aaltola.
 # The branch holds only the last build.
 name: Pages
 
@@ -23,6 +26,9 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    # a step's `if` cannot read secrets: the token is seen through env
+    env:
+      AALTOLA_TOKEN: ${{ secrets.AALTOLA_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -53,6 +59,17 @@ jobs:
       - name: Build
         run: crates/rlml-web/build.sh esimerkit/mini
 
+      # Kapteeni Aaltola's RLML adventure lives in its own private repo:
+      # only its roguelike/ folder is read
+      - name: Kapteeni Aaltola
+        if: env.AALTOLA_TOKEN != ''
+        uses: actions/checkout@v4
+        with:
+          repository: Saamac1/kapteeni-aaltola
+          token: ${{ secrets.AALTOLA_TOKEN }}
+          path: aaltola
+          sparse-checkout: roguelike
+
       # the wasm module generates what the native engine does: the same
       # JSON as `rlml gen --json` (RLML-kartografi.md step 3b)
       - name: Wasm and native generate the same
@@ -80,11 +97,17 @@ jobs:
           mkdir "$site/adventure"
           cp -r $www/index.html $www/main.js $www/worker.js $www/audio.js $www/pkg "$site/adventure"/
           crates/rlml-web/bundle.sh esimerkit/adventure "$site/adventure/game.json"
+          # Kapteeni Aaltola, when its repo could be read
+          if [ -d aaltola/roguelike ]; then
+            mkdir "$site/aaltola"
+            cp -r $www/index.html $www/main.js $www/worker.js $www/audio.js $www/pkg "$site/aaltola"/
+            crates/rlml-web/bundle.sh aaltola/roguelike "$site/aaltola/game.json"
+          fi
           cd "$site"
           touch .nojekyll
           git init -q -b gh-pages
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -q -m "The STD minigame, the scene example, the dungeon, the biome world and the Adventure in the browser, built from main ${GITHUB_SHA::7}"
+          git commit -q -m "The STD minigame, the scene example, the dungeon, the biome world, the Adventure and Kapteeni Aaltola in the browser, built from main ${GITHUB_SHA::7}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages
