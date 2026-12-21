@@ -182,10 +182,25 @@ sfx SFX.KEY bus 1 pitch -4st gain 346%
 - note INSTR.FM A7 tune -8..8c delay 180ms hold 500ms gain 5% pan 20% with fm_ratio 3.5 fm_env 1.5..2.5 fm_decay 0.04 decay 0.35 unison 2 unison_detune 10..18 unison_width 0.5
 - sine A6 delay 200ms env 50ms 800ms gain 1% reverb 60%
 
-sfx SFX.MAGIC bus 1 priority 8 gain 122%
-- note GM 11 C5 steps 60ms 0 4 7 11 14 16 19 24 hold 200ms gain 15% with release 0.7
-- note INSTR.TABLE C4 hold 500ms glide +12st 700ms low 700hz q 1.5 sweep 6khz 600ms gain 9% with attack 0.15 decay 1 sustain 0.6 release 0.9 table glass morph_env 0.5 morph_decay 1 unison 5 unison_detune 24 unison_width 1
-- noise band 3khz q 3 sweep 9khz 700ms lfo gain 17hz 80% env 250ms 700ms gain 9%
+> Loitsu: siniaallot ja huilut nousevat riitasointuna 1,7 s, ja nousu purkautuu
+> säröiseen kuorokvinttiin, jonka päällä on tähtipölyä. Vaikutus 1,7 s kohdalla.
+
+sfx SFX.MAGIC bus 1 priority 8 gain 78%
+- sine C5 glide +12st 1700ms env 1700ms 500ms pan -30% gain 2% reverb 200%
+- sine F#5 delay 225ms glide +12st 1475ms vibrato 4.6hz 18c after 400ms env 1475ms 500ms pan 40% gain 1% reverb 200%
+- note INSTR.TABLE G3 delay 450ms hold 1330ms glide +9st 1250ms drive 15% low 400hz q 1.6 sweep 4500hz 1250ms env 1250ms 350ms gain 15% reverb 40% with table flute morph 0 morph_lfo 0 mod_rate 0 attack 0.05 sustain 1 decay 1 release 0.3 drift 8 noise 0.14 vibrato 16 vibrato_rate 5 vibrato_delay 0.5 unison 2 unison_detune 9 unison_width 0.6
+- note INSTR.TABLE Db3 delay 750ms hold 1030ms glide +7st 950ms drive 15% low 400hz q 1.6 sweep 4500hz 950ms env 950ms 350ms gain 12% reverb 40% with table flute morph 0 morph_lfo 0 mod_rate 0 attack 0.05 sustain 1 decay 1 release 0.3 drift 8 noise 0.14 vibrato 16 vibrato_rate 5 vibrato_delay 0.5 unison 2 unison_detune 9 unison_width 0.6
+- noise band 600hz q 3 sweep 6khz 950ms delay 750ms lfo gain 9hz 60% env 950ms 200ms gain 8% reverb 40%
+- note INSTR.TABLE C3 delay 1700ms hold 900ms drive 45% low 3khz q 1 sweep 400hz 1400ms gain 21% reverb 100% with table vocal morph 0.6 attack 0.02 decay 1.2 sustain 0.6 release 1.2 drift 12 unison 3 unison_detune 26 unison_width 1
+- note INSTR.TABLE G3 delay 1700ms hold 900ms drive 45% low 3khz q 1 sweep 400hz 1400ms gain 16% reverb 100% with table vocal morph 0.6 attack 0.02 decay 1.2 sustain 0.6 release 1.2 drift 12 unison 3 unison_detune 26 unison_width 1
+- sine F#6 delay 1740ms vibrato 5hz 16c after 300ms env 60ms 2000ms pan -40% gain 5% reverb 150%
+- sine C7 delay 1790ms vibrato 5.5hz 16c after 300ms env 60ms 2000ms pan 40% gain 3% reverb 150%
+- sine 3000..3700hz delay 1700..1760ms env 4ms 450ms pan -60% gain 2% reverb 220%
+- sine 4200..5200hz delay 1790..1870ms env 4ms 400ms pan 50% gain 2% reverb 220%
+- sine 3500..4400hz delay 1900..2000ms env 4ms 450ms pan -20% gain 2% reverb 220%
+- sine 4800..6000hz delay 2040..2150ms env 4ms 350ms pan 70% gain 2% reverb 220%
+- sine 3200..4000hz delay 2190..2320ms env 4ms 500ms pan -70% gain 1% reverb 220%
+- sine 4400..5600hz delay 2360..2520ms env 4ms 400ms pan 30% gain 1% reverb 220%
 
 sfx SFX.CHEST bus 1 gain 107%
 - note INSTR.SYNC 62..74hz hold 420ms glide +5st 450ms vibrato 13..19hz 160c band 850hz q 2.2 sweep 1300hz 420ms env 40ms 80ms 75% 90ms gain 34% with sustain 1 sync 3 sync_env 0 drift 45 noise 0.15
