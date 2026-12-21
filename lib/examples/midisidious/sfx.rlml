@@ -156,10 +156,19 @@ sfx SFX.COINS bus 1 gap 60ms gain 231%
 - sine 2450..2750hz delay 20ms env 25ms 1100ms pan -25% gain 1% reverb 60%
 - sine 3250..3600hz delay 75ms env 25ms 900ms pan 25% gain 1% reverb 60%
 
-sfx SFX.TREASURE bus 1 gain 111%
-- note GM 10 C5 steps 60ms 0 4 7 12 hold 160ms gain 14% with release 0.5
-- note INSTR.TABLE C5 steps 60ms 0 4 7 12 hold 120ms gain 4% with unison 3 unison_detune 14 unison_width 1 decay 0.5 morph_env 0.7
-- note INSTR.FM C7 delay 240ms hold 300ms gain 4% with fm_ratio 3.5 fm_env 2 decay 0.9 tremolo 0.4 tremolo_rate 9
+> Aarre: harppu juoksee ylös C-duuriin, kellopeli samat sävelet oktaavia
+> ylempänä, ja perään siniaaltojen hohto kaiussa.
+
+sfx SFX.TREASURE bus 1 gain 178%
+- note GM 47 G4 steps 75ms 0 5 9 12 hold 200ms gain 13% with release 0.4
+- note GM 47 C6 vel 115 hold 800ms delay 320ms gain 17% with release 0.8
+- note GM 47 G5 vel 100 hold 800ms delay 320ms gain 11% with release 0.8
+- note GM 47 C5 vel 100 hold 800ms delay 320ms gain 12% with release 0.8
+- note GM 47 E5 vel 95 hold 800ms delay 320ms gain 9% with release 0.8
+- sine C6 delay 330ms env 60ms 1300ms pan -30% gain 1% reverb 100%
+- sine G6 delay 380ms env 60ms 1200ms pan 30% gain 1% reverb 100%
+- note GM 10 G5 steps 75ms 0 5 9 12 hold 200ms gain 6% with release 0.5 unison 2 unison_detune 12..20 unison_width 0.5
+- note GM 10 C7 delay 320ms hold 300ms gain 5% with release 0.5 unison 2 unison_detune 12..20 unison_width 0.5
 
 sfx SFX.KEY bus 1 gain 148%
 - note INSTR.FM 2600..2900hz gain 8% with fm_ratio 2.76 fm_env 4 fm_decay 0.05 decay 0.12
