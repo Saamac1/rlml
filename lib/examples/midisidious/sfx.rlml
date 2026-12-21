@@ -266,10 +266,15 @@ sfx SFX.BELL.SMALL bus 1 gain 200%
 > Narina on kitkaa: matala sync-saha, jonka vire vaeltaa (drift) ja
 > vapisee, ja kaksi resonanssia tekee puun.
 
-sfx SFX.DOOR bus 1 gain 151%
-- note INSTR.SYNC 58..72hz hold 480ms glide -6st 550ms vibrato 11..17hz 180c band 780..950hz q 3 env 50ms 120ms 70% 120ms gain 42% with sustain 1 sync 3..4 sync_env 0 drift 50 noise 0.2
-- note INSTR.SYNC 58..72hz hold 480ms glide -6st 550ms vibrato 11..17hz 180c band 2100hz q 4 env 90ms 120ms 70% 90ms gain 15% with sustain 1 sync 5 sync_env 0 drift 50
-- note INSTR.KNOCK 300..360hz gain 11% with fm_ratio 2.3 decay 0.05
+> Ovi auki: kahva, viipyvä suhina ja tukeva töks, kun ovi pysähtyy.
+
+sfx SFX.DOOR bus 1 gain 55%
+- note INSTR.KNOCK 330..380hz vel 80..100 gain 12% with fm_ratio 2.3 fm_env 2 decay 0.05
+- noise low 650..850hz q 1.6 sweep 2200hz 480ms delay 40ms env 288ms 432ms gain 20%
+- noise band 3800hz q 0.8 delay 60ms env 264ms 288ms gain 5%
+- noise low 5khz q 1.1 sweep 300hz 30ms drive 40% delay 540ms env 0ms 50ms gain 32%
+- note INSTR.KNOCK 150..170hz delay 540ms glide -3st 40ms hold 120ms gain 32% with fm_ratio 2.1 fm_env 1.8 fm_decay 0.02 decay 0.09
+- note INSTR.KNOCK 88hz delay 540ms glide -4st 60ms hold 140ms gain 25% with fm_ratio 1.5 fm_env 0.5 decay 0.12
 
 sfx SFX.DOOR_CLOSE bus 1 gain 43%
 - note INSTR.SYNC 60..70hz hold 180ms glide -3st 220ms vibrato 13..19hz 160c band 900hz q 3 env 30ms 60ms 80% 40ms gain 30% with sustain 1 sync 3 sync_env 0 drift 45
