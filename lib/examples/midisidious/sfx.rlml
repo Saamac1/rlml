@@ -103,11 +103,13 @@ sfx SFX.HIT bus 1 max 3 pitch -5..5st gain 49%
 > Terä: ilman viillon perään epäharmoninen FM-teräs, jonka kaksi
 > osasäveltä huojuvat toisiaan vasten.
 
-sfx SFX.SWORD bus 1 max 3 gain 91%
-- noise band 1200hz q 1.4 sweep 5200hz 90ms env 45ms 70ms gain 26%
-- note INSTR.FM 1750..2100hz hold 700ms delay 75ms gain 12% with fm_ratio 1.71..1.83 fm_index 0.6 fm_env 3..5 fm_decay 0.12 decay 0.7 detune 14
-- note INSTR.FM 2900..3300hz hold 350ms delay 75ms pan -20..20% gain 6% with fm_ratio 2.41 fm_env 4 fm_decay 0.06 decay 0.35 detune 20
-- noise high 6khz delay 75ms env 1ms 30ms gain 16%
+> Miekka teräkseen: isku, soiva teräs tritonuksen päässä toisistaan ja lopussa
+> pieni vibrato ennen katkaisua.
+
+sfx SFX.SWORD bus 1 max 3 pitch -3..3st gain 87%
+- noise low 9khz q 1.1 sweep 1500hz 30ms drive 50% env 0ms 45ms gain 24..32%
+- note INSTR.FM 1648hz tune -60..60c hold 750ms vibrato 5.5..6.5hz 18c after 350ms gain 9% with fm_ratio 1.71..1.83 fm_index 0.5 fm_env 3..5 fm_decay 0.15 decay 1.8 release 0.15 detune 8
+- note INSTR.FM 2334hz tune -60..60c hold 750ms vibrato 5.5..6.5hz 18c after 350ms gain 6% with fm_ratio 1.41 fm_env 2..4 fm_decay 0.1 decay 1.44 release 0.15 detune 10
 
 sfx SFX.SWING bus 1 max 2 gain 68%
 - noise band 500..700hz q 1.6 sweep 2200hz 90ms env 60ms 80ms gain 34%
