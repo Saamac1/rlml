@@ -15,6 +15,7 @@
 //! - `out` (feature `device`): the audio device
 
 pub mod bank;
+pub mod circuit;
 pub mod dsp;
 pub mod engine;
 #[cfg(feature = "device")]

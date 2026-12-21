@@ -62,23 +62,23 @@ jobs:
         run: |
           site=$(mktemp -d)
           www=crates/rlml-web/www
-          cp -r $www/index.html $www/main.js $www/worker.js $www/game.json $www/pkg "$site"/
+          cp -r $www/index.html $www/main.js $www/worker.js $www/audio.js $www/game.json $www/pkg "$site"/
           # the scene example beside it: the same page and module, its own
           # game, and its saves in a folder of its own name
           mkdir "$site/kohtaus"
-          cp -r $www/index.html $www/main.js $www/worker.js $www/pkg "$site/kohtaus"/
+          cp -r $www/index.html $www/main.js $www/worker.js $www/audio.js $www/pkg "$site/kohtaus"/
           crates/rlml-web/bundle.sh esimerkit/kohtaus "$site/kohtaus/game.json"
           # the generated dungeon (RLML-generointi.md step 7) the same way
           mkdir "$site/luolasto"
-          cp -r $www/index.html $www/main.js $www/worker.js $www/pkg "$site/luolasto"/
+          cp -r $www/index.html $www/main.js $www/worker.js $www/audio.js $www/pkg "$site/luolasto"/
           crates/rlml-web/bundle.sh esimerkit/luolasto "$site/luolasto/game.json"
           # the standard library's biome world
           mkdir "$site/biomit"
-          cp -r $www/index.html $www/main.js $www/worker.js $www/pkg "$site/biomit"/
+          cp -r $www/index.html $www/main.js $www/worker.js $www/audio.js $www/pkg "$site/biomit"/
           crates/rlml-web/bundle.sh esimerkit/biomit "$site/biomit/game.json"
           # the Adventure test (RLML-adventure.md)
           mkdir "$site/adventure"
-          cp -r $www/index.html $www/main.js $www/worker.js $www/pkg "$site/adventure"/
+          cp -r $www/index.html $www/main.js $www/worker.js $www/audio.js $www/pkg "$site/adventure"/
           crates/rlml-web/bundle.sh esimerkit/adventure "$site/adventure/game.json"
           cd "$site"
           touch .nojekyll

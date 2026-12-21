@@ -118,6 +118,8 @@ struct Reader {
     /// read.
     root: std::path::PathBuf,
     file: String,
+    /// Where the sound files come from, if not the disk.
+    blobs: Option<Blobs>,
 }
 
 /// Reads RLML text; a `.md` file's text is read from its code blocks.
@@ -148,7 +150,19 @@ pub struct GameFile {
 /// shared, and namespaces, `workdir` and blocks end with their file. A
 /// path from `/` starts at `root`.
 pub fn read_game(files: &[GameFile], root: &std::path::Path) -> Read {
+    read_game_from(files, root, None)
+}
+
+/// Reads a file's bytes by its path: the browser's game holds its sound
+/// files in memory, not on a disk.
+pub type Blobs = Box<dyn Fn(&std::path::Path) -> Result<Vec<u8>, String>>;
+
+/// As [`read_game`], with the sound files (MIDI, `.himmeli.cfg`, samples)
+/// read through `blobs` when it is given. A `stream` is then decoded
+/// whole, as there is no thread to decode it while it plays.
+pub fn read_game_from(files: &[GameFile], root: &std::path::Path, blobs: Option<Blobs>) -> Read {
     let mut r = Reader::new(root.to_path_buf());
+    r.blobs = blobs;
     for f in files {
         r.file = f.name.clone();
         r.dir = f.dir.clone();
@@ -180,6 +194,15 @@ impl Reader {
             resolve: vec![],
             duck_ns: vec![],
             curve_refs: vec![],
+            blobs: None,
+        }
+    }
+
+    /// A sound file's bytes: from `blobs`, or else the disk.
+    fn bytes(&self, path: &std::path::Path) -> Result<Vec<u8>, String> {
+        match &self.blobs {
+            Some(b) => b(path),
+            None => std::fs::read(path).map_err(|e| e.to_string()),
         }
     }
 
@@ -574,7 +597,14 @@ impl Reader {
             i += 1;
         }
         let path = self.path(file);
-        let loaded = if stream {
+        let loaded = if self.blobs.is_some() {
+            self.bytes(&path)
+                .and_then(crate::sample::load_bytes)
+                .map(|p| {
+                    let s = p.seconds();
+                    (std::sync::Arc::new(p), Some(s))
+                })
+        } else if stream {
             crate::sample::stream(&path)
         } else {
             crate::sample::load(&path).map(|p| {
@@ -855,7 +885,7 @@ impl Reader {
                 text,
             })
         };
-        let data = match std::fs::read(&path) {
+        let data = match self.bytes(&path) {
             Ok(d) => d,
             Err(e) => {
                 fail(self, format!("`{}` ({}): {e}", song.name, path.display()));
@@ -864,7 +894,10 @@ impl Reader {
         };
         let mut cfg_path = path.clone().into_os_string();
         cfg_path.push(".himmeli.cfg");
-        let cfg = std::fs::read_to_string(&cfg_path).ok();
+        let cfg = self
+            .bytes(std::path::Path::new(&cfg_path))
+            .ok()
+            .and_then(|b| String::from_utf8(b).ok());
         let shown = path
             .file_name()
             .map(|f| f.to_string_lossy().into_owned())
