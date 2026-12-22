@@ -294,13 +294,13 @@ sfx SFX.MAGIC bus 1 priority 8 gain 54%
 sfx SFX.CHEST bus 1 gain 124%
 - note INSTR.MODAL G5 vel 100 gain 10% with decay 0.12 release 0.12 hardness 0.95 strike 0.4 noise 0.3
 - note INSTR.MODAL D5 vel 80 delay 70ms gain 10% with decay 0.12 release 0.12 hardness 0.95 strike 0.4 noise 0.3
-- note INSTR.MODAL Ab5 tune -1..1st delay 330ms hold 900..1050ms gain 26% with material plank decay 0.028 release 0.03 attack 0.12 hardness 0.95 creak 36..48 creak_var 0.9 noise 0
-- note INSTR.MODAL E2 vel 120 delay 1450ms gain 26% with material plank decay 0.3 release 0.3 hardness 0.35 noise 0.15
-- note INSTR.MODAL G2 vel 55 delay 1540ms gain 26% with material plank decay 0.3 release 0.3 hardness 0.35 noise 0.15
-- sine C6 delay 1370ms env 120ms 1200ms gain 2% reverb 150%
-- sine G6 delay 1470ms env 100ms 1200ms gain 1% reverb 150%
-- sine 3000..3700hz delay 1570..1650ms env 4ms 400ms gain 1% reverb 140%
-- sine 4200..5200hz delay 1710..1810ms env 4ms 400ms gain 1% reverb 140%
+- note INSTR.MODAL Ab5 tune -1..1st delay 330ms hold 600..750ms gain 26% with material plank decay 0.028 release 0.03 attack 0.12 hardness 0.95 creak 36..48 creak_var 0.9 noise 0
+- note INSTR.MODAL E2 vel 120 delay 1150ms gain 26% with material plank decay 0.3 release 0.3 hardness 0.35 noise 0.15
+- note INSTR.MODAL G2 vel 55 delay 1240ms gain 26% with material plank decay 0.3 release 0.3 hardness 0.35 noise 0.15
+- sine C6 delay 1070ms env 120ms 1200ms gain 2% reverb 150%
+- sine G6 delay 1170ms env 100ms 1200ms gain 1% reverb 150%
+- sine 3000..3700hz delay 1270..1350ms env 4ms 400ms gain 1% reverb 140%
+- sine 4200..5200hz delay 1410..1510ms env 4ms 400ms gain 1% reverb 140%
 
 > Tyhjä arkku: sama avaus ilman hohtoa, ja lopuksi yksi matala harpun nuotti,
 > jossa on tritonus.
@@ -308,12 +308,12 @@ sfx SFX.CHEST bus 1 gain 124%
 sfx SFX.CHEST.EMPTY bus 1 gain 124%
 - note INSTR.MODAL G5 vel 100 gain 10% with decay 0.12 release 0.12 hardness 0.95 strike 0.4 noise 0.3
 - note INSTR.MODAL D5 vel 80 delay 70ms gain 10% with decay 0.12 release 0.12 hardness 0.95 strike 0.4 noise 0.3
-- note INSTR.MODAL Ab5 tune -1..1st delay 330ms hold 900..1050ms gain 26% with material plank decay 0.028 release 0.03 attack 0.12 hardness 0.95 creak 36..48 creak_var 0.9 noise 0
-- note INSTR.MODAL E2 vel 120 delay 1450ms gain 26% with material plank decay 0.3 release 0.3 hardness 0.35 noise 0.15
-- note INSTR.MODAL G2 vel 55 delay 1540ms gain 26% with material plank decay 0.3 release 0.3 hardness 0.35 noise 0.15
-- note GM 47 C4 vel 95 delay 1650ms hold 800ms gain 24% with volume 0.25 release 0.6
-- note GM 47 F#3 vel 85 delay 1650ms hold 800ms gain 16% with volume 0.25 release 0.6
-- note GM 47 C3 vel 90 delay 1650ms hold 800ms gain 14% with volume 0.25 release 0.6
+- note INSTR.MODAL Ab5 tune -1..1st delay 330ms hold 600..750ms gain 26% with material plank decay 0.028 release 0.03 attack 0.12 hardness 0.95 creak 36..48 creak_var 0.9 noise 0
+- note INSTR.MODAL E2 vel 120 delay 1150ms gain 26% with material plank decay 0.3 release 0.3 hardness 0.35 noise 0.15
+- note INSTR.MODAL G2 vel 55 delay 1240ms gain 26% with material plank decay 0.3 release 0.3 hardness 0.35 noise 0.15
+- note GM 47 C4 vel 95 delay 1350ms hold 800ms gain 24% with volume 0.25 release 0.6
+- note GM 47 F#3 vel 85 delay 1350ms hold 800ms gain 16% with volume 0.25 release 0.6
+- note GM 47 C3 vel 90 delay 1350ms hold 800ms gain 14% with volume 0.25 release 0.6
 
 > Temppelikello: pehmeä isku ja pitkä, hitaasti huojuva sointi.
 
@@ -445,7 +445,7 @@ sfx SFX.TELEPORT bus 1 priority 7 gain 48%
 > Parannus: harppu nousee F-duurissa kahden huilun päällä, ja lopussa on hohto
 > ja tähtipölyä.
 
-sfx SFX.HEAL bus 1 gain 139%
+sfx SFX.HEAL bus 1 gain 78%
 - note GM 47 F4 steps 90ms 0 4 7 12 hold 500ms gain 17% with volume 0.4 release 0.6
 - note INSTR.TABLE F4 hold 970ms gain 7% reverb 40% with table flute attack 0.06 sustain 1 decay 1 release 0.8 noise 0.12 vibrato 14 vibrato_rate 5 vibrato_delay 0.4 unison 2 unison_detune 9 unison_width 0.6
 - note INSTR.TABLE C5 hold 970ms gain 6% reverb 40% with table flute attack 0.09 sustain 1 decay 1 release 0.8 noise 0.12 vibrato 14 vibrato_rate 5 vibrato_delay 0.4 unison 2 unison_detune 9 unison_width 0.6
@@ -458,7 +458,7 @@ sfx SFX.HEAL bus 1 gain 139%
 
 > Kirous: kolme kuiskausta eri tahtiin, vajoava kuoro ja lopuksi harpun tritonus.
 
-sfx SFX.CURSE bus 1 priority 7 gain 147%
+sfx SFX.CURSE bus 1 priority 7 gain 82%
 - noise band 1800hz q 3 lfo gain 7hz 90% env 250ms 1100ms gain 14% reverb 80%
 - noise band 3200hz q 4 lfo gain 9.3hz 95% env 300ms 900ms pan -50% gain 10% reverb 80%
 - noise band 2500hz q 4 lfo gain 5.7hz 95% env 350ms 1000ms pan 50% gain 10% reverb 80%
