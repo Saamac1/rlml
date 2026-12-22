@@ -1,8 +1,8 @@
 # STD: Efektikirjasto
 
-> Vakiokirjaston äänet (STD 9, dataformaatit luku 12). Äänet on
+> Vakiokirjaston äänet (STD 9, dataformaatit luku 12). Ne on
 > tehty midisidiouksen soittimilla ja äänipiirin omilla kerroksilla, ja
-> jokainen on valittu kuuntelemalla. käyttää niitä nimillä
+> jokainen on valittu kuuntelemalla. Peli käyttää niitä nimillä
 > (`play(SFX.DOOR)`, kartan `room ROOM.CAVE ambience AMB.CAVE`) ja korvaa
 > minkä tahansa `override`-lohkolla (`override sfx STD.SFX.DOOR`).
 >
