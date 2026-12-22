@@ -393,10 +393,26 @@ sfx SFX.BOOM bus 1 priority 9 pitch -2..2st gain 45%
 - note INSTR.FM 185hz tune -80..80c glide -12st 500ms hold 700ms drive 80% gain 20% with fm_ratio 1.41 fm_index 2 fm_env 8 fm_decay 0.3 fm_feedback 0.8 decay 0.7
 - note INSTR.FM 262hz tune -80..80c glide -12st 500ms hold 700ms drive 80% gain 16% with fm_ratio 0.71 fm_index 2 fm_env 7 fm_decay 0.25 fm_feedback 0.7 decay 0.6
 
-sfx SFX.BLAST bus 1 priority 9
-- noise brown low 300hz q 0.7 env 3ms 1800ms gain 80%
-- sine 55hz glide 28hz 900ms env 3ms 1000ms gain 45%
-- noise band 2000hz q 0.6 env 1ms 250ms gain 30%
+> Valtava räjähdys: ketju kolmesta, putoavia paloja ja noin neljä sekuntia
+> järinää. Isompi kuin SFX.BOOM.
+
+sfx SFX.BLAST bus 1 priority 9 pitch -2..2st gain 45%
+- noise high 1100hz q 0.7 drive 80% env 0ms 70ms gain 50%
+- noise low 7500hz q 1 sweep 130hz 600ms drive 90% env 0ms 1000ms gain 95%
+- noise band 380..560hz q 1 drive 90% env 2ms 650ms gain 95%
+- note INSTR.KNOCK 100hz glide -19st 400ms hold 900ms drive 70% gain 36% with fm_ratio 1.41 fm_env 7 fm_decay 0.15 decay 0.85
+- note INSTR.FM 46hz delay 10ms glide -8st 1300ms hold 2200ms drive 60% gain 34% with fm_ratio 0.5 fm_env 6 fm_decay 0.6 fm_feedback 0.5 decay 2.2
+- noise low 1100hz q 0.8 sweep 110hz 4500ms drive 60% delay 60ms env 80ms 4500ms pan -50% gain 75%
+- noise low 800hz q 0.8 sweep 90hz 5500ms drive 60% delay 130ms env 120ms 5500ms pan 50% gain 75%
+- noise brown low 150hz q 0.8 delay 200ms lfo gain 5hz 55% env 300ms 5500ms gain 100%
+- noise low 6000hz q 1 sweep 160hz 350ms drive 90% delay 480..620ms env 0ms 600ms pan -35% gain 160%
+- noise low 5000hz q 1 sweep 140hz 400ms drive 90% delay 1000..1250ms env 0ms 700ms pan 40% gain 130%
+- note INSTR.KNOCK 420..700hz delay 1300..1520ms vel 50..110 pan -40% gain 85% reverb 60% with fm_ratio 1.5..2.8 fm_env 2..4 decay 0.05..0.14
+- note INSTR.KNOCK 420..700hz delay 1560..1780ms vel 50..110 pan -70% gain 77% reverb 60% with fm_ratio 1.5..2.8 fm_env 2..4 decay 0.05..0.14
+- note INSTR.KNOCK 260..420hz delay 1820..2040ms vel 50..110 pan -70% gain 69% reverb 60% with fm_ratio 1.5..2.8 fm_env 2..4 decay 0.05..0.14
+- noise brown low 130hz q 1 drive 60% delay 700ms lfo gain 6.5hz 75% env 900ms 5500ms gain 34%
+- noise band 260hz q 1.6 drive 50% delay 780ms lfo gain 9hz 85% lfo cutoff 0.7hz 90hz env 900ms 4950ms pan -30% gain 27%
+- noise band 390hz q 2 drive 50% delay 900ms lfo gain 11.3hz 90% env 900ms 4400ms pan 35% gain 18%
 
 ## Taikuus
 
