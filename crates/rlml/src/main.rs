@@ -678,7 +678,7 @@ fn main() -> ExitCode {
         // stays readable
         let out: Option<Box<dyn rlml_tui::sound::SoundOut>> = match sound {
             Some(bank) if !mute && !bank.sfx.is_empty() => {
-                match rlml_tui::sound::DeviceSound::open(bank, seed) {
+                match rlml_tui::sound::open(bank, seed) {
                     Ok(d) => {
                         // `f5` reads the sounds from the same files
                         let d = d.with_reader(Box::new(move |m| {
@@ -689,7 +689,7 @@ fn main() -> ExitCode {
                                 None => Ok(bank),
                             }
                         }));
-                        eprintln!("sound on {} (--mute plays silently)", d.name());
+                        eprintln!("sound on {} (--mute plays silently)", d.circuit().name);
                         Some(Box::new(d))
                     }
                     Err(e) => {

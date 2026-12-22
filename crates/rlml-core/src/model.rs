@@ -41,6 +41,8 @@ pub enum Kind {
     Song,
     /// A midisidious `instrument` for `note` layers (D 12.3).
     Instrument,
+    /// A kuiskaaja `voice` for speech (RLML-aanipiiri 7).
+    Voice,
     Room,
     Curve,
     Wave,
@@ -77,6 +79,7 @@ impl fmt::Display for Kind {
             Kind::Sfx => "sound effect",
             Kind::Song => "song",
             Kind::Instrument => "instrument",
+            Kind::Voice => "voice",
             Kind::Room => "room",
             Kind::Curve => "curve",
             Kind::Wave => "wave",
@@ -582,6 +585,7 @@ fn block_kind(kind: &str) -> Option<Kind> {
         "sfx" | "audio" => Kind::Sfx,
         "midi" => Kind::Song,
         "instrument" => Kind::Instrument,
+        "voice" => Kind::Voice,
         "room" => Kind::Room,
         "curve" => Kind::Curve,
         "wave" => Kind::Wave,

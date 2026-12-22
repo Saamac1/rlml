@@ -9,6 +9,10 @@
 // Time is performance.now(). Each frame goes to the page as its changed
 // cells (cells.rs).
 //
+// The game's sound: once the page may sound, it gives a MessagePort to
+// its audio worklet (audio.js). The circuit renders here a piece at a
+// time, a little ahead of what the worklet has played (pump).
+//
 // Saves and the profile live in the origin private file system (OPFS), in
 // rlml/GAME/ as the data folder (D 3.2): saves/auto-1, profile. The game
 // keeps them in memory (store.rs); the folder is read before it starts,
@@ -27,6 +31,41 @@ let writing = Promise.resolve();
 let showing = false;
 // a new size that came while the game was loading
 let size = null;
+
+// the sound: the worklet's port, frames rendered and played (44.1 kHz)
+let audio = null;
+let rendered = 0;
+let played = 0;
+let pumping = null;
+// a piece is 1024 frames (32 control blocks), and the worker keeps about
+// a tenth of a second ahead
+const PIECE = 1024;
+const AHEAD = 4 * PIECE;
+
+function pump() {
+  if (!game || !audio) return;
+  try {
+    while (rendered - played < AHEAD) {
+      const piece = game.render(PIECE);
+      audio.postMessage(piece.buffer, [piece.buffer]);
+      rendered += PIECE;
+    }
+  } catch (e) {
+    fail(e);
+  }
+}
+
+function startAudio(port) {
+  if (!game || !game.has_sound() || audio) return;
+  audio = port;
+  audio.onmessage = (e) => {
+    played = e.data.played;
+    pump();
+  };
+  pump();
+  // the worklet's messages drive the pump; the timer is for when they lag
+  pumping = setInterval(pump, 25);
+}
 
 const SAMPLES = 300;
 const times = { draw: [], input: [], tick: [] };
@@ -58,6 +97,7 @@ function sendStats() {
 
 function fail(e) {
   clearTimeout(timer);
+  clearInterval(pumping);
   timer = null;
   game = null;
   postMessage({ t: 'error', text: `Ajonaikainen virhe: ${e && e.message ? e.message : e}` });
@@ -207,9 +247,13 @@ onmessage = async (e) => {
       postMessage({ t: 'error', text: `Pelin lataus ei onnistunut:\n\n${err && err.message ? err.message : err}` });
       return;
     }
-    postMessage({ t: 'ready', keys: game.bound_keys() });
+    const why = game.sound_error();
+    if (why) console.warn('rlml-web: the game plays silently:', why);
+    postMessage({ t: 'ready', keys: game.bound_keys(), sound: game.has_sound() });
     tellField();
     show();
+  } else if (m.t === 'audio') {
+    startAudio(m.port);
   } else if (m.t === 'resize' && !game) {
     size = m;
   } else if (game) {

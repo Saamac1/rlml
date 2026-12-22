@@ -128,6 +128,9 @@ fn engine_menu(saves: bool, profile: bool) -> Menu {
     }
 }
 
+/// The player's speech mode, in the profile's store.
+pub const SPEECH_FILE: &str = "speech";
+
 /// The list of saves `load_game` opens; a row loads its slot.
 pub const LOAD_MENU: &str = "<load>";
 
@@ -174,6 +177,9 @@ pub struct App<'m> {
     pub quit: bool,
     /// A line for the player: a key that did nothing, a menu not there yet.
     pub note: Option<String>,
+    /// What is spoken (D 12.11): the game's `speech` setting, then the
+    /// player's choice kept with the profile.
+    pub speech: crate::sound::SpeechMode,
     round: Option<Duration>,
     idle: Option<Idle>,
     /// The player's `hurry` setting (D 3.2): the game's hurry times this,
@@ -520,6 +526,10 @@ impl<'m> App<'m> {
             status: Status::NoPlayer { rounds: 0 },
             quit: false,
             note: None,
+            speech: setting("speech")
+                .as_deref()
+                .and_then(crate::sound::SpeechMode::from_word)
+                .unwrap_or_default(),
             round: setting("round").as_deref().and_then(time),
             idle,
             hurry_scale,
@@ -642,6 +652,16 @@ impl<'m> App<'m> {
     /// game reads it; `restart` starts the game being played over with it.
     pub fn set_profile_store(&mut self, store: Box<dyn Store>, restart: bool) -> RtResult<()> {
         self.profile = Some(Profile::new(store, self.m));
+        // the player's speech mode is kept beside the profile
+        if let Some(mode) = self
+            .profile
+            .as_ref()
+            .and_then(|p| p.store.read(SPEECH_FILE))
+            .and_then(|t| crate::sound::SpeechMode::from_word(t.trim()))
+        {
+            self.speech = mode;
+            self.sound.set_speech(mode);
+        }
         if restart && self.playing {
             self.games -= 1;
             self.start(self.seed)?;
@@ -827,6 +847,8 @@ impl<'m> App<'m> {
         self.paced_frames.clear();
         self.shown_paced = None;
         self.sound.reset();
+        // a loaded game's log is not read again
+        self.sound.said_up_to(self.r.w.log.len());
         self.status = Status::NoPlayer { rounds: 0 };
         self.playing = true;
         self.assign_devices();
@@ -2538,6 +2560,22 @@ impl<'m> App<'m> {
                 self.last_round = now;
             }
             "save" => self.save_game(),
+            // the speech mode turns: the speakers, also the narrator, none
+            "speech" => {
+                self.speech = self.speech.next();
+                self.sound.set_speech(self.speech);
+                let (key, words) = self.speech.text();
+                self.note = Some(if self.m.text_item(&self.lang, key).is_some() {
+                    self.r.w.text(&self.lang, key, &[])
+                } else {
+                    words.to_string()
+                });
+                if let Some(p) = self.profile.as_mut()
+                    && let Err(e) = p.store.write(SPEECH_FILE, self.speech.word())
+                {
+                    self.note = Some(format!("the speech mode was not kept: {e}"));
+                }
+            }
             // the seat whose device opened the menu leaves (M 8.2)
             "leave_seat" if self.playing => {
                 let owner = self.menu_owner.unwrap_or(self.last_device);
@@ -3146,6 +3184,7 @@ impl<'m> App<'m> {
             self.sound
                 .place(self.m, &self.r.w, ear.map(|e| e.at), music);
             self.sound.follow(self.m, &self.r.w, ear);
+            self.sound.speak(&self.r.w, &self.lang);
         }
         if !self.r.in_scene() {
             self.pan = None;
@@ -3178,6 +3217,15 @@ impl<'m> App<'m> {
     pub fn set_sound(&mut self, out: Option<Box<dyn crate::sound::SoundOut>>) {
         self.sound.out = out;
         self.sound.reset();
+        // a game that has not begun its first turn yet is read from its
+        // start, a game that has played on from where it is
+        let from = if self.r.w.s.game.time == 0 {
+            0
+        } else {
+            self.r.w.log.len()
+        };
+        self.sound.said_up_to(from);
+        self.sound.set_speech(self.speech);
         self.r.w.hear_sounds = self.sound.out.is_some();
     }
 

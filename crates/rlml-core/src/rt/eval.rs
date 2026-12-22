@@ -4243,13 +4243,39 @@ impl World<'_> {
         let Some(item) = self.m.text_item(lang, key) else {
             return vec![(key.to_string(), None)];
         };
+        self.runs_of(lang, item.rest(1), args)
+    }
+
+    /// What a speaker says of a text (RLML-aanipiiri 7): the text after
+    /// its speech mark `{>}`, or all of it. The part before the mark, such
+    /// as the speaker's name, is shown but not spoken.
+    pub fn spoken_text(&self, lang: &str, key: &str, args: &[(String, Value)]) -> String {
+        let Some(item) = self.m.text_item(lang, key) else {
+            return String::new();
+        };
+        let text = item.rest(1);
+        let said = text.split_once("{>}").map_or(text, |(_, s)| s);
+        self.runs_of(lang, said, args)
+            .into_iter()
+            .map(|(t, _)| t)
+            .collect::<String>()
+            .trim()
+            .to_string()
+    }
+
+    fn runs_of(
+        &self,
+        lang: &str,
+        text: &str,
+        args: &[(String, Value)],
+    ) -> Vec<(String, Option<super::view::Look>)> {
         let mut out: Vec<(String, Option<super::view::Look>)> = Vec::new();
         let plain =
             |out: &mut Vec<(String, Option<super::view::Look>)>, t: &str| match out.last_mut() {
                 Some((last, None)) => last.push_str(t),
                 _ => out.push((t.to_string(), None)),
             };
-        let mut rest = item.rest(1);
+        let mut rest = text;
         while let Some(open) = rest.find('{') {
             plain(&mut out, &rest[..open]);
             let Some(close) = rest[open..].find('}') else {
@@ -4257,7 +4283,9 @@ impl World<'_> {
                 return out;
             };
             let inner = &rest[open + 1..open + close];
-            if let Some(tile) = inner.strip_prefix('#') {
+            // the speech mark shows nothing
+            if inner == ">" {
+            } else if let Some(tile) = inner.strip_prefix('#') {
                 let look = self.look(tile);
                 out.push((look.ch.to_string(), Some(look)));
             } else if let Some(key) = inner.strip_prefix('@') {

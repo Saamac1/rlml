@@ -10,7 +10,8 @@ edition = "2024"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-rlml-app = { path = "../rlml-app" }
+rlml-app = { path = "../rlml-app", features = ["audio"] }
+rlml-audio = { path = "../rlml-audio" }
 rlml-core = { path = "../rlml-core" }
 # Termplate's frame, styles and keys (github.com/Saamac1/termplate)
 termplate-core = { git = "https://github.com/Saamac1/termplate", rev = "bebd8e356589ba6809732429b46c45d2da995a28" }
@@ -21,4 +22,4 @@ wasm-bindgen = "=0.2.130"
 js-sys = "0.3"
 # pads through the Gamepad API, on the page (pads.rs)
 gilrs = "0.11"
-rlml-app = { path = "../rlml-app", features = ["gilrs"] }
+rlml-app = { path = "../rlml-app", features = ["gilrs", "audio"] }

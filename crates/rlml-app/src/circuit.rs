@@ -1,0 +1,496 @@
+//! The app's cues played on the sound circuit (M 7.6), by name: the
+//! terminal plays them on the audio device, the browser on a circuit its
+//! worker renders.
+
+use crate::sound::{Cue, SoundOut};
+use rlml_audio::bank::{Bank, Speech as SpeechSetting, VoiceDef};
+use rlml_audio::circuit::Circuit;
+use rlml_audio::parse::{GameFile, Note, Read};
+use rlml_audio::sample::Pcm;
+use rlml_audio::speech;
+use rlml_audio::voice::Play;
+use std::sync::Arc;
+
+pub use rlml_audio::parse::{read_game, read_game_from};
+
+/// Reads the bank from a model's files, or tells of the first error.
+pub type BankReader = Box<dyn FnMut(&rlml_core::model::Model) -> Result<Bank, String>>;
+
+/// The circuit's bank and the circuit that plays it: a device, or one the
+/// front end renders itself.
+pub struct CircuitSound<C: Circuit> {
+    bank: Bank,
+    circuit: C,
+    reader: Option<BankReader>,
+    /// The continuous sounds playing, by the app's handle.
+    sources: Vec<(u64, rlml_audio::engine::Handle)>,
+    /// The game's `play` handles and the device's, newest last; the oldest
+    /// go when there are many, as their sounds have long ended.
+    handles: std::collections::VecDeque<(u64, rlml_audio::engine::Handle)>,
+    speech: Speech,
+}
+
+/// A narrated line that has waited this long is not spoken
+/// (RLML-aanipiiri 7.1).
+const NARRATE_WAIT: u64 = 2 * rlml_audio::RATE as u64;
+
+/// Lines being rendered and waiting to speak, and the one speaking.
+#[derive(Default)]
+struct Speech {
+    /// In the order they speak: a `say` line goes first.
+    lines: std::collections::VecDeque<Line>,
+    next: u64,
+    /// The line speaking: its handle and when it ends, on the clock.
+    speaking: Option<(rlml_audio::engine::Handle, u64, bool)>,
+    /// The last lines' samples: the audio thread lets its copy go when the
+    /// line ends, and this one is freed here.
+    kept: std::collections::VecDeque<Arc<Pcm>>,
+    #[cfg(not(target_arch = "wasm32"))]
+    done: Option<(
+        std::sync::mpsc::Sender<Rendered>,
+        std::sync::mpsc::Receiver<Rendered>,
+    )>,
+}
+
+/// A line's id and its samples, from the thread that rendered it.
+#[cfg(not(target_arch = "wasm32"))]
+type Rendered = (u64, Option<Arc<Pcm>>);
+
+struct Line {
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    id: u64,
+    narrate: bool,
+    /// When it was asked for, on the circuit's clock.
+    asked: u64,
+    bus: usize,
+    gain: f32,
+    /// What it says, until its rendering starts.
+    text: Option<(String, VoiceDef)>,
+    /// `None` while it renders; `Some(None)` had nothing to say.
+    pcm: Option<Option<Arc<Pcm>>>,
+}
+
+impl<C: Circuit> CircuitSound<C> {
+    /// Asks for a line. A `say` line renders at once and goes before the
+    /// narration; the narration renders when its turn comes, as one
+    /// utterance with the messages waiting with it (as Kapteeni Aaltola's
+    /// narrator reads them).
+    fn ask_line(&mut self, text: String, voice: VoiceDef, narrate: bool) {
+        let s = &mut self.speech;
+        s.next += 1;
+        let mut line = Line {
+            id: s.next,
+            narrate,
+            asked: self.circuit.clock(),
+            bus: self.bank.voice_bus(&voice),
+            gain: voice.gain,
+            text: Some((text, voice)),
+            pcm: None,
+        };
+        if narrate {
+            s.lines.push_back(line);
+        } else {
+            s.render(&mut line);
+            s.lines.retain(|l| l.narrate);
+            s.lines.push_front(line);
+        }
+    }
+
+    /// Starts the first line when it has rendered and nothing speaks
+    /// before it: a `say` line cuts the narration.
+    fn speak_lines(&mut self) {
+        let clock = self.circuit.clock();
+        let s = &mut self.speech;
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some((_, rx)) = &s.done {
+            while let Ok((id, pcm)) = rx.try_recv() {
+                if let Some(l) = s.lines.iter_mut().find(|l| l.id == id) {
+                    l.pcm = Some(pcm);
+                }
+            }
+        }
+        if s.speaking.is_some_and(|(_, end, _)| clock >= end) {
+            s.speaking = None;
+        }
+        // narration that has waited too long is passed over
+        s.lines.retain(|l| {
+            !l.narrate || l.text.is_none() || clock.saturating_sub(l.asked) < NARRATE_WAIT
+        });
+        if s.speaking.is_none()
+            && s.lines
+                .front()
+                .is_some_and(|l| l.narrate && l.text.is_some())
+        {
+            // the messages waiting speak as one
+            let mut first = s.lines.pop_front().unwrap();
+            while let Some(l) = s
+                .lines
+                .front_mut()
+                .filter(|l| l.narrate && l.text.is_some())
+            {
+                let (more, _) = l.text.take().unwrap();
+                s.lines.pop_front();
+                if let Some((text, _)) = &mut first.text {
+                    text.push(' ');
+                    text.push_str(&more);
+                }
+            }
+            s.render(&mut first);
+            s.lines.push_front(first);
+        }
+        let Some(first) = s.lines.front() else { return };
+        if first.pcm.is_none() || (first.narrate && s.speaking.is_some()) {
+            return;
+        }
+        let first = s.lines.pop_front().unwrap();
+        let Some(Some(pcm)) = first.pcm else { return };
+        if let Some((h, _, _)) = s.speaking.take() {
+            self.circuit.stop(h, speech::CUT_FADE);
+        }
+        let end = clock + pcm.frames() as u64;
+        let h = self.circuit.speak(pcm.clone(), first.bus, first.gain);
+        s.speaking = Some((h, end, first.narrate));
+        if s.kept.len() >= 4 {
+            s.kept.pop_front();
+        }
+        s.kept.push_back(pcm);
+    }
+}
+
+impl Speech {
+    /// Renders a line: on a thread of its own where there are threads.
+    fn render(&mut self, line: &mut Line) {
+        let Some((text, voice)) = line.text.take() else {
+            return;
+        };
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let (tx, _) = self.done.get_or_insert_with(std::sync::mpsc::channel);
+            let tx = tx.clone();
+            let id = line.id;
+            std::thread::spawn(move || {
+                let _ = tx.send((id, speech::render_pcm(&text, &voice)));
+            });
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            line.pcm = Some(speech::render_pcm(&text, &voice));
+        }
+    }
+}
+
+/// `play` handles kept for `stop`.
+const HANDLES: usize = 512;
+
+impl<C: Circuit> CircuitSound<C> {
+    /// Plays `bank` on `circuit`, which plays the same bank.
+    pub fn new(bank: Bank, circuit: C) -> CircuitSound<C> {
+        CircuitSound {
+            bank,
+            circuit,
+            reader: None,
+            sources: vec![],
+            handles: std::collections::VecDeque::new(),
+            speech: Speech::default(),
+        }
+    }
+
+    /// How `f5` reads the sounds again (M 5.7).
+    pub fn with_reader(mut self, reader: BankReader) -> CircuitSound<C> {
+        self.reader = Some(reader);
+        self
+    }
+
+    pub fn circuit(&self) -> &C {
+        &self.circuit
+    }
+}
+
+/// Fades in samples at 44.1 kHz.
+fn samples(seconds: f32) -> u32 {
+    (seconds.max(0.0) * rlml_audio::RATE as f32) as u32
+}
+
+impl<C: Circuit> SoundOut for CircuitSound<C> {
+    fn reload(&mut self, m: &rlml_core::model::Model) -> Result<(), String> {
+        let Some(read) = self.reader.as_mut() else {
+            return Ok(());
+        };
+        let bank = read(m)?;
+        self.circuit.swap_bank(bank.clone());
+        // the player's speech mode stays
+        let speech = self.bank.speech;
+        self.bank = bank;
+        self.bank.speech = speech;
+        // the old handles name the old bank's sounds, which play out
+        Ok(())
+    }
+
+    fn cue(&mut self, cue: Cue) {
+        match cue {
+            Cue::Play {
+                sound,
+                gain,
+                pan,
+                pitch,
+                handle,
+                far,
+            } => {
+                // a name the circuit does not know stays silent; `check`
+                // has told of it
+                if let Some(i) = self.bank.find(&sound) {
+                    let args = Play {
+                        gain,
+                        pan,
+                        pitch,
+                        far,
+                        ..Play::default()
+                    };
+                    let h = self.circuit.play(i, args, 0);
+                    if let Some(game) = handle {
+                        // a continuous sound's handle stays until it stops
+                        if game & crate::sound::SOURCE_HANDLE != 0 {
+                            self.sources.push((game, h));
+                            return;
+                        }
+                        if self.handles.len() >= HANDLES {
+                            self.handles.pop_front();
+                        }
+                        self.handles.push_back((game, h));
+                    }
+                }
+            }
+            Cue::Steer {
+                handle,
+                gain,
+                pan,
+                far,
+            } => {
+                if let Some((_, h)) = self.sources.iter().find(|(g, _)| *g == handle) {
+                    self.circuit.steer(*h, gain, pan, far);
+                }
+            }
+            Cue::Stop { handle, fade } if handle & crate::sound::SOURCE_HANDLE != 0 => {
+                if let Some(k) = self.sources.iter().position(|(g, _)| *g == handle) {
+                    let (_, h) = self.sources.swap_remove(k);
+                    self.circuit.stop(h, samples(fade));
+                }
+            }
+            Cue::Stop { handle, fade } => {
+                if let Some(k) = self.handles.iter().position(|(g, _)| *g == handle) {
+                    let (_, h) = self.handles.remove(k).unwrap();
+                    self.circuit.stop(h, samples(fade));
+                }
+            }
+            Cue::Room(name, fade) => {
+                let room = name.and_then(|n| self.bank.find_room(&n));
+                self.circuit.set_room(room, samples(fade));
+            }
+            Cue::Ambience(name, fade) => {
+                let sfx = name.and_then(|n| self.bank.find(&n));
+                self.circuit.set_ambience(sfx, samples(fade));
+            }
+            // a song, or a sound (`audio … loop`) as the music
+            Cue::Music(name, fade, from) => {
+                let song = name.as_ref().and_then(|n| self.bank.find_song(n));
+                let sound = name.as_ref().and_then(|n| self.bank.find(n));
+                match (song, sound) {
+                    (None, Some(s)) => self.circuit.set_music_sound(Some(s), samples(fade)),
+                    _ => {
+                        self.circuit
+                            .set_music(song, samples(fade), (from.max(0.0) * 1000.0) as u32)
+                    }
+                }
+            }
+            Cue::Stinger(name) => {
+                if let Some(i) = self.bank.find_song(&name) {
+                    self.circuit.stinger(i);
+                }
+            }
+            Cue::BusVolume { bus, to, fade } => self.circuit.set_bus_volume(bus, to, fade),
+            Cue::Say {
+                text,
+                voice,
+                narrate,
+            } => {
+                let on = match self.bank.speech {
+                    SpeechSetting::Off => false,
+                    SpeechSetting::Say => !narrate,
+                    SpeechSetting::All => true,
+                };
+                let name = if narrate {
+                    Some(self.bank.narrator.clone())
+                } else {
+                    voice
+                };
+                // a speaker without a voice says nothing
+                if let Some(v) = name.and_then(|n| self.bank.find_voice(&n))
+                    && on
+                {
+                    let v = self.bank.voices[v].clone();
+                    self.ask_line(text, v, narrate);
+                    self.speak_lines();
+                }
+            }
+            Cue::Speech(mode) => {
+                self.bank.speech = match mode {
+                    crate::sound::SpeechMode::Speakers => SpeechSetting::Say,
+                    crate::sound::SpeechMode::All => SpeechSetting::All,
+                    crate::sound::SpeechMode::Off => SpeechSetting::Off,
+                };
+                // what is no longer spoken stops
+                let s = &mut self.speech;
+                let keep = |narrate: bool| match mode {
+                    crate::sound::SpeechMode::Off => false,
+                    crate::sound::SpeechMode::Speakers => !narrate,
+                    crate::sound::SpeechMode::All => true,
+                };
+                s.lines.retain(|l| keep(l.narrate));
+                if let Some((h, _, narrate)) = s.speaking
+                    && !keep(narrate)
+                {
+                    self.circuit.stop(h, speech::CUT_FADE);
+                    s.speaking = None;
+                }
+            }
+            Cue::Hush => {
+                self.speech.lines.retain(|l| l.narrate);
+                if let Some((h, _, false)) = self.speech.speaking {
+                    self.circuit.stop(h, speech::CUT_FADE);
+                    self.speech.speaking = None;
+                }
+            }
+        }
+    }
+
+    fn tick(&mut self) {
+        self.speak_lines();
+    }
+}
+
+/// A read's errors and warnings as `FILE:LINE: …` lines.
+pub fn notes(read: &Read) -> (Vec<String>, Vec<String>) {
+    let line = |kind: &str, n: &Note| match (n.file.as_str(), n.line) {
+        ("", _) => format!("{kind}: {}", n.text),
+        (f, 0) => format!("{f}: {kind}: {}", n.text),
+        (f, l) => format!("{f}:{l}: {kind}: {}", n.text),
+    };
+    (
+        read.errors.iter().map(|n| line("error", n)).collect(),
+        read.warnings.iter().map(|n| line("warning", n)).collect(),
+    )
+}
+
+/// A file of the game for the circuit's reader.
+pub fn game_file(name: String, src: String, dir: std::path::PathBuf) -> GameFile {
+    let markdown = name.ends_with(".md");
+    GameFile {
+        name,
+        src,
+        dir,
+        markdown,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rlml_audio::circuit::Local;
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    fn bank() -> Bank {
+        let src = "bus 3 role speech\n\nvoice V.A base mies\nvoice V.N base kertoja\n\n\
+                   settings\n- speech all\n- narrator V.N\n";
+        let r = rlml_audio::parse::read(src, false);
+        assert!(r.errors.is_empty(), "{:?}", r.errors);
+        r.bank
+    }
+
+    fn say(text: &str, narrate: bool) -> Cue {
+        Cue::Say {
+            text: text.into(),
+            voice: (!narrate).then(|| "V.A".into()),
+            narrate,
+        }
+    }
+
+    /// Renders `n` frames and gives their peak, ticking as a game does.
+    fn run(s: &mut CircuitSound<Rc<RefCell<Local>>>, l: &Rc<RefCell<Local>>, n: usize) -> f32 {
+        let mut peak = 0.0f32;
+        let mut buf = vec![0.0f32; 2048];
+        for _ in 0..n / 1024 {
+            s.tick();
+            l.borrow_mut().render(&mut buf);
+            peak = buf.iter().fold(peak, |m, x| m.max(x.abs()));
+        }
+        peak
+    }
+
+    /// Waits for the lines that render on their threads.
+    fn rendered(s: &mut CircuitSound<Rc<RefCell<Local>>>) {
+        for _ in 0..500 {
+            s.tick();
+            if s.speech
+                .lines
+                .iter()
+                .all(|l| l.pcm.is_some() || l.text.is_some())
+            {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        panic!("the lines did not render");
+    }
+
+    #[test]
+    fn lines_speak_in_turn_and_a_confirm_cuts() {
+        let b = bank();
+        let l = Rc::new(RefCell::new(Local::new(b.clone(), 1)));
+        l.borrow_mut().render(&mut [0.0; 64]);
+        let mut s = CircuitSound::new(b, l.clone());
+        assert_eq!(run(&mut s, &l, 4096), 0.0);
+        s.cue(say("Hei vaan.", false));
+        rendered(&mut s);
+        assert!(run(&mut s, &l, 8192) > 0.05, "the line speaks");
+        // narration waits for the line
+        s.cue(say("Kertoja puhuu.", true));
+        s.cue(say("Ja jatkaa.", true));
+        rendered(&mut s);
+        run(&mut s, &l, 2048);
+        assert_eq!(s.speech.lines.len(), 2, "they wait");
+        assert!(matches!(s.speech.speaking, Some((_, _, false))));
+        // the confirm cuts the line, and the narration speaks
+        s.cue(Cue::Hush);
+        rendered(&mut s);
+        run(&mut s, &l, 8192);
+        assert!(matches!(s.speech.speaking, Some((_, _, true))));
+        assert!(s.speech.lines.is_empty(), "the two speak as one");
+        // a `say` line cuts the narration
+        s.cue(say("Hiljaa!", false));
+        rendered(&mut s);
+        run(&mut s, &l, 2048);
+        assert!(matches!(s.speech.speaking, Some((_, _, false))));
+        // and confirmed, all is quiet after the fade
+        s.cue(Cue::Hush);
+        run(&mut s, &l, 8192);
+        assert_eq!(run(&mut s, &l, 4096), 0.0);
+    }
+
+    #[test]
+    fn speech_off_and_a_speaker_without_a_voice_say_nothing() {
+        let mut b = bank();
+        let l = Rc::new(RefCell::new(Local::new(b.clone(), 1)));
+        let mut s = CircuitSound::new(b.clone(), l.clone());
+        s.cue(Cue::Say {
+            text: "Hei.".into(),
+            voice: None,
+            narrate: false,
+        });
+        assert!(s.speech.lines.is_empty());
+        b.speech = rlml_audio::bank::Speech::Say;
+        let mut s = CircuitSound::new(b, l);
+        s.cue(say("Kertoja.", true));
+        assert!(s.speech.lines.is_empty(), "narration is `speech all`");
+    }
+}

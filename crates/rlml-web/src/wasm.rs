@@ -102,9 +102,29 @@ fn tree(bundle: &JsValue, field: &str) -> Result<Vec<(String, String)>, JsValue>
     Ok(out)
 }
 
+/// The bundle's sound files (`blobs`, base64), if it has any.
+fn blobs(bundle: &JsValue) -> Result<crate::bundle::Blobs, String> {
+    let mut out = crate::bundle::Blobs::new();
+    let Ok(obj) = Reflect::get(bundle, &JsValue::from_str("blobs")) else {
+        return Ok(out);
+    };
+    if !obj.is_object() {
+        return Ok(out);
+    }
+    for pair in Object::entries(obj.unchecked_ref::<Object>()) {
+        let pair: js_sys::Array = pair.unchecked_into();
+        if let (Some(p), Some(t)) = (pair.get(0).as_string(), pair.get(1).as_string()) {
+            let data = crate::bundle::base64(&t).map_err(|e| format!("game.json: `{p}`: {e}"))?;
+            out.insert(p, data);
+        }
+    }
+    Ok(out)
+}
+
 #[wasm_bindgen]
 pub struct WebGame {
     g: Game,
+    sound_error: Option<String>,
 }
 
 #[wasm_bindgen]
@@ -127,7 +147,29 @@ impl WebGame {
         g.app.releases = true;
         // and when a key goes up, which ends a held latch
         g.app.key_releases = true;
-        Ok(WebGame { g })
+        // the sounds: a game whose sounds do not read plays silently, and
+        // the worker tells why on the console
+        let mut sound_error = None;
+        match blobs(&bundle).and_then(|b| crate::bundle::sound(m, &files, b)) {
+            Ok(bank) => g.set_sound(bank),
+            Err(e) => sound_error = Some(e),
+        }
+        Ok(WebGame { g, sound_error })
+    }
+
+    /// Why the game plays silently, if its sounds did not read.
+    pub fn sound_error(&self) -> Option<String> {
+        self.sound_error.clone()
+    }
+
+    /// Whether the game has sounds for the page to play.
+    pub fn has_sound(&self) -> bool {
+        self.g.has_sound()
+    }
+
+    /// The next `frames` of sound, interleaved stereo at 44.1 kHz.
+    pub fn render(&mut self, frames: usize) -> Vec<f32> {
+        self.g.render(frames)
     }
 
     /// The scene's field that waits for typing: `text`, `number`, or

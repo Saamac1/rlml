@@ -21,3 +21,6 @@ STD.SOUND.STEP.DESC Kuulet askelia.
 STD.SOUND.SNEAK.DESC Kuulet hiipiviä askelia.
 STD.SOUND.FIGHT.DESC Kuulet taistelun ääniä.
 STD.SOUND.SHOT.DESC Kuulet jänteen napsahduksen.
+STD.SPEECH.ON Puhe: hahmot.
+STD.SPEECH.ALL Puhe: hahmot ja kertoja.
+STD.SPEECH.OFF Puhe pois.

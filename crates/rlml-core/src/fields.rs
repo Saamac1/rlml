@@ -110,6 +110,8 @@ pub fn engine_component(name: &str) -> Option<Vec<Field>> {
         "seat" => vec![f("n", "number", None)],
         // a source of a continuous sound: `- sound SOUND.MUSIC_BOX` (D 12.3)
         "sound" => vec![f("kind", "name", None)],
+        // a speaker's voice: `- voice VOICE.VILLE` (RLML-aanipiiri 7)
+        "voice" => vec![f("voice", "name", None)],
         "blocks" => vec![],
         _ => return None,
     })

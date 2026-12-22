@@ -2671,6 +2671,118 @@ fn a_scene_shows_its_lines_and_takes_confirm_tap_and_skip() {
     replays_the_same(&m, &app);
 }
 
+#[test]
+fn a_scene_speaks_its_lines_in_the_speakers_voice() {
+    use rlml_app::sound::{Cue, Recorder};
+    let mut f = scene_game();
+    let g = f.game.get_mut("game.rlml").unwrap();
+    *g = g.replace(
+        "entity HERO extends STD.DEFAULT.PLAYER\n",
+        "entity HERO extends STD.DEFAULT.PLAYER\n- voice VOICE.MAN\n",
+    );
+    g.push_str("\nsettings\n- speech all\n\nmessages\n- MESSAGE.SHOUT\n");
+    // a message logged with a speaker: the speaker says it from `{>}` on
+    *g = g.replace(
+        "    start(GREETING(player))",
+        "    log(MESSAGE.SHOUT, speaker: player)\n    start(GREETING(player))",
+    );
+    f.game
+        .get_mut("text/fi.rlml")
+        .unwrap()
+        .push_str("\nMESSAGE.SHOUT Sinä huudat: {>}Hoi!\n");
+    let m = model(&f);
+    let mut app = App::new(&m, 7, (40, 16)).unwrap();
+    let cues = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
+    app.set_sound(Some(Box::new(Recorder(cues.clone()))));
+    app.draw();
+    app.tick(ms(5)).unwrap();
+    let said = |c: &[Cue]| -> Vec<(String, Option<String>, bool)> {
+        c.iter()
+            .filter_map(|c| match c {
+                Cue::Say {
+                    text,
+                    voice,
+                    narrate,
+                } => Some((text.clone(), voice.clone(), *narrate)),
+                _ => None,
+            })
+            .collect()
+    };
+    assert_eq!(
+        said(&cues.borrow()),
+        [
+            ("Hoi!".to_string(), Some("STD.VOICE.MAN".to_string()), false),
+            (
+                "Tervetuloa luolaan, matkalainen.".to_string(),
+                Some("STD.VOICE.MAN".to_string()),
+                false
+            )
+        ],
+        "the lines in the speaker's voice, the message from its speech mark"
+    );
+    assert!(
+        app.r
+            .w
+            .text("fi", "MESSAGE.SHOUT", &[])
+            .starts_with("Sinä huudat: Hoi!"),
+        "the mark shows nothing"
+    );
+    cues.borrow_mut().clear();
+    press(&mut app, "enter");
+    app.tick(ms(10)).unwrap();
+    assert!(
+        cues.borrow().contains(&Cue::Hush),
+        "confirming cuts the line: {:?}",
+        cues.borrow()
+    );
+    app.mouse_press(click(), 5, 5, ms(15)).unwrap();
+    app.tick(ms(20)).unwrap();
+    cues.borrow_mut().clear();
+    press(&mut app, "tab");
+    app.tick(ms(25)).unwrap();
+    assert!(
+        !said(&cues.borrow())
+            .iter()
+            .any(|(t, ..)| t.contains("Onnea")),
+        "a line skipped past is not spoken (RS 9.8): {:?}",
+        cues.borrow()
+    );
+    assert!(cues.borrow().contains(&Cue::Hush));
+}
+
+#[test]
+fn the_speech_action_turns_the_mode_and_the_profile_keeps_it() {
+    use rlml_app::sound::{Cue, Recorder, SpeechMode};
+    use rlml_core::rt::store::{MemStore, Store};
+    let f = mini_with(|g| g.push_str("\nkeys ALWAYS\n- speech p\n"));
+    let m = model(&f);
+    let mut app = App::new(&m, 7, (40, 16)).unwrap();
+    assert_eq!(app.speech, SpeechMode::Speakers, "the game's default: `on`");
+    app.set_profile_store(Box::new(MemStore::default()), false)
+        .unwrap();
+    let cues = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
+    app.set_sound(Some(Box::new(Recorder(cues.clone()))));
+    assert!(cues.borrow().contains(&Cue::Speech(SpeechMode::Speakers)));
+    press(&mut app, "p");
+    assert_eq!(app.speech, SpeechMode::All);
+    assert_eq!(app.note.as_deref(), Some("Puhe: hahmot ja kertoja."));
+    assert_eq!(cues.borrow().last(), Some(&Cue::Speech(SpeechMode::All)));
+    press(&mut app, "p");
+    assert_eq!(app.speech, SpeechMode::Off);
+    assert_eq!(app.note.as_deref(), Some("Puhe pois."));
+    let kept = app.profile.as_ref().unwrap().store.read("speech");
+    assert_eq!(kept.as_deref(), Some("off"));
+    // the next session starts with the player's mode
+    let mut store = MemStore::default();
+    store.write("speech", "off").unwrap();
+    let mut again = App::new(&m, 7, (40, 16)).unwrap();
+    again.set_profile_store(Box::new(store), false).unwrap();
+    assert_eq!(again.speech, SpeechMode::Off);
+    press(&mut again, "p");
+    assert_eq!(again.speech, SpeechMode::Speakers, "round: off, speakers");
+    assert_eq!(again.note.as_deref(), Some("Puhe: hahmot."));
+}
+
 // ---- dialogues: the Oz example (RS 9.7, RLML-kohtaukset.md step 2) ----
 
 fn oz() -> MemFiles {

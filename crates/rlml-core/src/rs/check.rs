@@ -37,7 +37,7 @@ const CONTEXT: &[&str] = &[
 /// Engine component names usable as values in calls (`ai(behavior: …)`).
 const ENGINE_COMPONENTS: &[&str] = &[
     "render", "movement", "ai", "sight", "light", "facing", "interior", "shape", "label", "wire",
-    "blocks", "hearing", "sound", "name", "revealed", "seat",
+    "blocks", "hearing", "sound", "name", "revealed", "seat", "voice",
 ];
 
 /// Vocabulary values: `blocks(it, move, …)`, `via: line`, `delete_save(all)`.

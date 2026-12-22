@@ -8,9 +8,12 @@ edition = "2024"
 [features]
 # gilrs events as raw pad events (`pad::from_gilrs`)
 gilrs = ["dep:gilrs"]
+# the cues played on rlml-audio's circuit (`circuit`)
+audio = ["dep:rlml-audio"]
 
 [dependencies]
 gilrs = { version = "0.11", optional = true }
 rlml-core = { path = "../rlml-core" }
+rlml-audio = { path = "../rlml-audio", optional = true }
 # Termplate's frame, layout, styles and keys (github.com/Saamac1/termplate)
 termplate-core = { git = "https://github.com/Saamac1/termplate", rev = "bebd8e356589ba6809732429b46c45d2da995a28" }

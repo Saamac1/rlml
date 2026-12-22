@@ -7,7 +7,9 @@
 //! 3. `step` when an event came or `wait` is over: the events, then a
 //!    tick. Back to 1.
 
+use std::cell::RefCell;
 use std::collections::{BTreeSet, VecDeque};
+use std::rc::Rc;
 use std::time::Duration;
 
 use rlml_app::app::App;
@@ -29,6 +31,23 @@ pub struct Game {
     sheet: StyleSheet,
     /// The data folder, once the worker has read it (`store.rs`).
     journal: Option<crate::store::Journal>,
+    /// The in-between frames' sounds, each with its frame (M 7.6).
+    frame_cues: VecDeque<Vec<rlml_app::sound::Cue>>,
+    /// The game's sound: its bank and the circuit the worker renders.
+    sound: Option<Sound>,
+}
+
+/// The sound circuit the worker renders for the page's audio worklet.
+struct Sound {
+    bank: rlml_audio::bank::Bank,
+    circuit: Rc<RefCell<rlml_audio::circuit::Local>>,
+}
+
+impl Sound {
+    fn attach(&self, app: &mut App<'static>) {
+        let out = rlml_app::circuit::CircuitSound::new(self.bank.clone(), self.circuit.clone());
+        app.set_sound(Some(Box::new(out)));
+    }
 }
 
 impl Game {
@@ -47,7 +66,38 @@ impl Game {
             shown: None,
             sheet: StyleSheet::default(),
             journal: None,
+            frame_cues: VecDeque::new(),
+            sound: None,
         })
+    }
+
+    /// Gives the game its sound (D 12). The circuit is silent until the
+    /// worker renders it, which it does once the page may sound.
+    pub fn set_sound(&mut self, bank: rlml_audio::bank::Bank) {
+        if bank.sfx.is_empty() && bank.songs.is_empty() && bank.voices.is_empty() {
+            return;
+        }
+        let circuit = Rc::new(RefCell::new(rlml_audio::circuit::Local::new(
+            bank.clone(),
+            self.seed,
+        )));
+        let s = Sound { bank, circuit };
+        s.attach(&mut self.app);
+        self.sound = Some(s);
+    }
+
+    /// Whether the game has sound to render.
+    pub fn has_sound(&self) -> bool {
+        self.sound.is_some()
+    }
+
+    /// The next `frames` of sound as interleaved stereo at 44.1 kHz.
+    pub fn render(&mut self, frames: usize) -> Vec<f32> {
+        let mut out = vec![0.0; frames * 2];
+        if let Some(s) = &self.sound {
+            s.circuit.borrow_mut().render(&mut out);
+        }
+        out
     }
 
     /// The game's name, which names its data folder (D 3.2).
@@ -92,7 +142,13 @@ impl Game {
             (self.app.pixels, self.app.releases, self.app.key_releases);
         let shown = self.shown.take();
         let journal = self.journal.take();
+        let sound = self.sound.take();
         *self = Game::new(self.m, self.seed, size)?;
+        // the circuit plays on: the new game's sounds come on it
+        if let Some(s) = sound {
+            s.attach(&mut self.app);
+            self.sound = Some(s);
+        }
         self.app.pixels = pixels;
         self.app.releases = releases;
         self.app.key_releases = key_releases;
@@ -136,15 +192,31 @@ impl Game {
 
     /// The next in-between frame's changed cells, if one is waiting.
     pub fn next_frame(&mut self) -> Option<Vec<u32>> {
-        self.frames.extend(self.app.frames.drain(..));
+        self.take_frames();
         let f = self.frames.pop_front()?;
+        // a frame's sounds play as it shows (M 7.6)
+        let cues = self.frame_cues.pop_front().unwrap_or_default();
+        self.app.play_cues(cues);
         Some(self.show(f))
+    }
+
+    fn take_frames(&mut self) {
+        let n = self.app.frames.len();
+        self.frames.extend(self.app.frames.drain(..));
+        let mut cues = std::mem::take(&mut self.app.frame_cues).into_iter();
+        for _ in 0..n {
+            self.frame_cues.push_back(cues.next().unwrap_or_default());
+        }
     }
 
     /// The frame of now's changed cells.
     pub fn draw(&mut self) -> Vec<u32> {
-        self.frames.extend(self.app.frames.drain(..));
+        self.take_frames();
         self.frames.clear();
+        // the frames not shown still sound
+        for cues in std::mem::take(&mut self.frame_cues) {
+            self.app.play_cues(cues);
+        }
         let f = self.app.draw();
         self.show(f)
     }

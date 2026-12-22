@@ -66,6 +66,7 @@ pub const BLOCK_KINDS: &[&str] = &[
     "bus",
     "duck",
     "instrument",
+    "voice",
 ];
 
 pub const DRAWING_KINDS: &[&str] = &["map", "prefab", "layout", "panel", "curve", "wave"];
@@ -781,7 +782,7 @@ pub fn parse(file: &str, src: &str) -> Result<ParsedFile, Vec<Diagnostic>> {
                     "item outside a block".to_string()
                 } else if line.starts_with(char::is_whitespace) {
                     format!("unexpected text `{trimmed}`")
-                } else if ["audioscript", "render", "drums", "voice", "mood"].contains(&word) {
+                } else if ["audioscript", "render", "drums", "mood"].contains(&word) {
                     format!("`{word}`: these sound declarations (D 12) are not supported yet")
                 } else {
                     format!("unknown block kind `{word}`")

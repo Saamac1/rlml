@@ -12,6 +12,7 @@ include std/exits.rlml
 include std/adjacency.rlml
 include std/sound.rlml
 include std/sfx.rlml
+include std/voices.rlml
 include std/gen.rlml
 include std/ascii.rlml
 include std/text/*

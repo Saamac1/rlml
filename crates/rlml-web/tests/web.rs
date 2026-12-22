@@ -649,3 +649,98 @@ fn on_a_phone_a_tap_beside_the_defeat_menu_keeps_it() {
     let hero = g.app.r.w.s.player.unwrap();
     assert!(g.app.r.w.s.at(hero).is_some(), "out of the belly");
 }
+
+/// The minigame with a song and a sample of its own, as `bundle.sh` packs
+/// them: the files in `blobs`.
+fn mini_with_sound() -> (rlml_core::load::MemFiles, rlml_web::bundle::Blobs) {
+    let mut f = mini();
+    let main = f.game.get_mut("game.rlml").unwrap();
+    main.push_str("\ninclude sound/*\n");
+    f.game.insert(
+        "sound/sound.rlml".into(),
+        "midi \"tune.mid\" as SONG.TUNE\n\naudio \"/samples/tone.ogg\" as SFX.TONE\n".into(),
+    );
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../rlml-audio/tests/fixtures");
+    let mut blobs = rlml_web::bundle::Blobs::new();
+    blobs.insert(
+        "sound/tune.mid".into(),
+        std::fs::read(fixtures.join("tune.mid")).unwrap(),
+    );
+    blobs.insert(
+        "samples/tone.ogg".into(),
+        std::fs::read(fixtures.join("tone.ogg")).unwrap(),
+    );
+    (f, blobs)
+}
+
+fn loudness(s: &[f32]) -> f32 {
+    s.iter().fold(0.0f32, |a, x| a.max(x.abs()))
+}
+
+#[test]
+fn base64_reads_as_the_bundler_writes() {
+    let b = rlml_web::bundle::base64;
+    assert_eq!(b("").unwrap(), b"");
+    assert_eq!(b("TQ==").unwrap(), b"M");
+    assert_eq!(b("TWE=").unwrap(), b"Ma");
+    assert_eq!(b("TWFu").unwrap(), b"Man");
+    assert_eq!(b("TWFu\nTWE").unwrap(), b"ManMa");
+    assert_eq!(b("/+8=").unwrap(), [0xff, 0xef]);
+    assert!(b("T*Fu").is_err());
+}
+
+#[test]
+fn the_bundles_sound_files_read_from_memory() {
+    let (f, blobs) = mini_with_sound();
+    let m = rlml_web::bundle::load(&f, "game.rlml").unwrap();
+    let bank = rlml_web::bundle::sound(&m, &f, blobs.clone()).unwrap();
+    assert!(bank.find_song("SONG.TUNE").is_some());
+    assert!(bank.find("SFX.TONE").is_some());
+    // the STD's library comes with it
+    assert!(bank.find("STD.SFX.STEP").is_some());
+    // a file the bundle lacks is an error, by the game's file and line
+    let mut less = blobs;
+    less.remove("samples/tone.ogg");
+    let e = rlml_web::bundle::sound(&m, &f, less).unwrap_err();
+    assert!(e.contains("sound/sound.rlml:3"), "{e}");
+}
+
+#[test]
+fn the_worker_renders_the_games_sound() {
+    use rlml_app::sound::Cue;
+    let (f, blobs) = mini_with_sound();
+    let m = Box::leak(Box::new(rlml_web::bundle::load(&f, "game.rlml").unwrap()));
+    let bank = rlml_web::bundle::sound(m, &f, blobs).unwrap();
+    let mut g = Game::new(m, 7, (40, 12)).unwrap();
+    assert!(!g.has_sound());
+    g.set_sound(bank);
+    assert!(g.has_sound());
+    let tone = || Cue::Play {
+        sound: "SFX.TONE".into(),
+        gain: 1.0,
+        pan: 0.0,
+        pitch: 0.0,
+        handle: None,
+        far: false,
+    };
+    // before the page may sound, a one-off sound is dropped: it would
+    // play late, with all the others
+    g.app.play_cues(vec![tone()]);
+    assert_eq!(loudness(&g.render(4410)), 0.0);
+    // from the first piece on, it plays
+    g.app.play_cues(vec![tone()]);
+    assert!(loudness(&g.render(4410)) > 0.01);
+    // the music set before the sound starts plays once it does
+    let (f, blobs) = mini_with_sound();
+    let bank = rlml_web::bundle::sound(m, &f, blobs).unwrap();
+    let mut g = Game::new(m, 7, (40, 12)).unwrap();
+    g.set_sound(bank);
+    g.app
+        .play_cues(vec![Cue::Music(Some("SONG.TUNE".into()), 0.0, 0.0)]);
+    let song = g.render(44100);
+    assert!(loudness(&song) > 0.01);
+    // and plays on in a new game
+    g.restart().unwrap();
+    assert!(g.has_sound());
+    assert_eq!(g.render(1024).len(), 2048);
+}

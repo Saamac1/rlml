@@ -46,6 +46,8 @@ pub enum Command {
     Steer(Handle, f32, f32, bool),
     /// A bank read again (M 5.7), with its `gap` clock.
     Bank(Box<Bank>, Vec<Option<u64>>),
+    /// A rendered line on a bus, with its gain (RLML-aanipiiri 7).
+    Speak(Arc<crate::sample::Pcm>, usize, f32, Handle),
 }
 
 /// Counts the callback keeps for the game.
@@ -252,6 +254,51 @@ impl Device {
     }
 }
 
+impl crate::circuit::Circuit for Device {
+    fn play(&mut self, sfx: usize, args: Play, delay: u32) -> Handle {
+        Device::play(self, sfx, args, delay)
+    }
+    fn stop(&mut self, h: Handle, fade: u32) {
+        Device::stop(self, h, fade)
+    }
+    fn set_room(&mut self, room: Option<usize>, fade: u32) {
+        Device::set_room(self, room, fade)
+    }
+    fn set_ambience(&mut self, sfx: Option<usize>, fade: u32) {
+        Device::set_ambience(self, sfx, fade)
+    }
+    fn set_music(&mut self, song: Option<usize>, fade: u32, from_ms: u32) {
+        Device::set_music(self, song, fade, from_ms)
+    }
+    fn set_music_sound(&mut self, sfx: Option<usize>, fade: u32) {
+        Device::set_music_sound(self, sfx, fade)
+    }
+    fn stinger(&mut self, song: usize) {
+        Device::stinger(self, song)
+    }
+    fn set_volume(&mut self, role: Option<Role>, volume: f32) {
+        Device::set_volume(self, role, volume)
+    }
+    fn swap_bank(&mut self, bank: Bank) {
+        Device::swap_bank(self, bank)
+    }
+    fn steer(&mut self, h: Handle, gain: f32, pan: f32, far: bool) {
+        Device::steer(self, h, gain, pan, far)
+    }
+    fn set_bus_volume(&mut self, bus: usize, to: f32, fade: f32) {
+        Device::set_bus_volume(self, bus, to, fade)
+    }
+    fn speak(&mut self, pcm: Arc<crate::sample::Pcm>, bus: usize, gain: f32) -> Handle {
+        self.next = self.next.wrapping_add(1) & !OWN_HANDLES;
+        let handle = Handle(self.next | OWN_HANDLES);
+        self.send(Command::Speak(pcm, bus, gain, handle));
+        handle
+    }
+    fn clock(&self) -> u64 {
+        self.frames()
+    }
+}
+
 fn apply(e: &mut Engine, c: Command) -> Option<Swapped> {
     match c {
         Command::Bank(bank, last) => return Some(e.swap_bank(bank, last)),
@@ -273,6 +320,9 @@ fn apply(e: &mut Engine, c: Command) -> Option<Swapped> {
         Command::Tempo(b) => e.set_tempo(b),
         Command::BusVolume(b, to, fade) => e.set_bus_volume(b, to, fade),
         Command::Steer(h, gain, pan, far) => e.steer(h, gain, pan, far),
+        Command::Speak(pcm, bus, gain, h) => {
+            e.speak_as(pcm, bus, gain, Some(h));
+        }
     }
     None
 }

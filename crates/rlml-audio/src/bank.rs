@@ -394,6 +394,28 @@ impl Echo {
     }
 }
 
+/// What is spoken (`settings`, `- speech off|on|all`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Speech {
+    /// `off`: nothing.
+    Off,
+    /// `on`: a scene's `say` lines, in the speaker's voice.
+    Say,
+    /// `all`: also the log's messages, in the narrator's voice.
+    All,
+}
+
+/// `voice NAME [base PRESET] [pitch HZ] …` (RLML-aanipiiri 7): a kuiskaaja
+/// voice profile.
+#[derive(Clone, Debug, PartialEq)]
+pub struct VoiceDef {
+    pub name: String,
+    pub voice: kuiskaaja::Voice,
+    /// The bus it speaks on; `None` is the first bus of role speech.
+    pub bus: Option<usize>,
+    pub gain: f32,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Bank {
     pub sfx: Vec<Sfx>,
@@ -412,8 +434,13 @@ pub struct Bank {
     pub volume: f32,
     /// The player's volume for each [`Role`] (`- volume_music 60%`).
     pub player: [f32; 4],
-    /// `- speech off` silences speech synthesis (D 12.11).
-    pub speech: bool,
+    /// `- speech off|on|all` (D 12.11): what is spoken.
+    pub speech: Speech,
+    /// `voice` profiles (RLML-aanipiiri 7).
+    pub voices: Vec<VoiceDef>,
+    /// The voice that reads the log with `- speech all` (`- narrator NAME`),
+    /// as written: [`Bank::find_voice`] finds it.
+    pub narrator: String,
     index: HashMap<String, usize>,
 }
 
@@ -433,7 +460,9 @@ impl Default for Bank {
             echo: Echo::default(),
             volume: 1.0,
             player: [1.0; 4],
-            speech: true,
+            speech: Speech::Say,
+            voices: vec![],
+            narrator: "STD.VOICE.NARRATOR".into(),
             index: HashMap::new(),
         }
     }
@@ -518,6 +547,41 @@ impl Bank {
 
     pub fn find_curve(&self, name: &str) -> Option<usize> {
         self.curves.iter().position(|c| c.name == name)
+    }
+
+    /// Adds a voice; a later one with the same name replaces it.
+    pub fn add_voice(&mut self, v: VoiceDef) -> usize {
+        if let Some(i) = self.voices.iter().position(|x| x.name == v.name) {
+            self.voices[i] = v;
+            return i;
+        }
+        self.voices.push(v);
+        self.voices.len() - 1
+    }
+
+    /// The voice of a full name, or of a short name that only one ends with.
+    pub fn find_voice(&self, name: &str) -> Option<usize> {
+        if let Some(i) = self.voices.iter().position(|v| v.name == name) {
+            return Some(i);
+        }
+        let suffix = format!(".{name}");
+        let mut hits = self
+            .voices
+            .iter()
+            .enumerate()
+            .filter(|(_, v)| v.name.ends_with(&suffix));
+        let hit = hits.next()?;
+        hits.next().is_none().then_some(hit.0)
+    }
+
+    /// The bus a voice speaks on: its own, or the first of role speech.
+    pub fn voice_bus(&self, v: &VoiceDef) -> usize {
+        v.bus.unwrap_or_else(|| {
+            self.buses
+                .iter()
+                .position(|b| b.role == Role::Speech)
+                .unwrap_or(0)
+        })
     }
 
     /// Adds a room; a later one with the same name replaces it.

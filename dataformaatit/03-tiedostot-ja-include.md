@@ -114,7 +114,7 @@ settings
 - `external ask|all|none` päättää, saako peli ajaa ulkoisia generaattoriohjelmia (moottoridokumentti, luku [9.3](../moottori/09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot)). `ask` (oletus) kysyy luvan ohjelmakohtaisesti ensimmäisellä ajolla, `all` sallii kaikki ja `none` kieltää kaikki. `external_timeout` on yhden ajon aikaraja, oletus 10 sekuntia.
   - `style` ja `language` ovat pakollisia: puuttuva asetus on latausvirhe, ja moottori ei arvaa. Puuttuva käännös näkyy avaimena, jotta puute huomataan heti (luku [10](10-tekstit.md)).
     - `targeting cursor|list|auto` (oletus `cursor`) valitsee, miten pelaaja valitsee kohteen kohdistettavalle parametrille: kohdistimella, listasta vai automaattisesti lähimmän (moottoridokumentti, luku [8](../moottori/08-syote.md)).
-- **Ääni.** `volume P%`, `volume_sfx`, `volume_music`, `volume_speech`, `volume_ambience` ja `speech on|off` säätävät äänen voimakkuutta ja puhesynteesiä (luku [12.11](12-aanten-ilmoitukset.md#1211-piirin-ja-pelaajan-asetukset)).
+- **Ääni.** `volume P%`, `volume_sfx`, `volume_music`, `volume_speech`, `volume_ambience`, `speech off|on|all` ja `narrator` säätävät äänen voimakkuutta ja puhesynteesiä (luku [12.11](12-aanten-ilmoitukset.md#1211-piirin-ja-pelaajan-asetukset)).
 - `mouse on|off` (oletus `on`) ottaa hiiren käyttöön tai pois, kun pääte tai alusta tukee sitä. Hiiri on aina lisäsyöte: kaiken voi tehdä myös näppäimistöllä tai peliohjaimella (luku [11.3](11-kayttoliittyman-data.md#113-näppäimet-hiiri-ja-gamepad); moottoridokumentti, luku [8.1](../moottori/08-syote.md#81-hiiri)).
 
 `saves/` ei ole RLML:ää vaan moottorin omaa dataa, eikä sen sisältöä kuvata tässä dokumentissa. Sen merkitys kuitenkin kuuluu tähän:
