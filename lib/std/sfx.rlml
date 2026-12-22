@@ -63,10 +63,13 @@ events:
 - SFX.GULL every 4s..13s pan -80..80%
 - SFX.CREAK every 5s..15s
 
+> Laivan ruuma: meri jylisee lankkujen takana, ja runko narahtaa välillä.
+
 sfx AMB.HOLD bus 4 loop gain 50%
-- noise low 170hz q 0.7 gain 32% lfo gain 0.11hz 56%
+- noise low 170hz q 0.7 gain 44% lfo gain 0.11hz 60%
+- noise low 330hz q 0.9 gain 12% lfo gain 0.083hz 80% lfo cutoff 0.06hz 110hz
 events:
-- SFX.CREAK every 5s..15s
+- SFX.CREAK every 5s..12s gain 260% pan -60..60%
 
 > Hengittävä luola: hyvin hiljainen, hitaasti elävä drone (A ja E), kaksi hentoa
 > siniaaltoa ja pisaroita.
