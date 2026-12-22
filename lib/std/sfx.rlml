@@ -120,8 +120,11 @@ sfx SFX.STEP.STONE bus 1 max 2 gap 40ms gain 64%
 - note INSTR.KNOCK 820..980hz vel 80..110 gain 5% with fm_ratio 2.3..2.9 fm_env 2..4 fm_decay 0.012 decay 0.03..0.045
 - note INSTR.KNOCK 150..170hz glide -5st 30ms gain 9% with fm_env 0.5 decay 0.05
 
-sfx SFX.SNEAK bus 1 max 2 gap 40ms
-- noise low 500..700hz q 1 env 3ms 60ms gain 18%
+> Hiipiminen: puuaskel ilman iskua, noin 11 dB tavallista hiljempaa.
+
+sfx SFX.SNEAK bus 1 max 2 gap 40ms gain 42%
+- noise low 1100hz q 0.9 sweep 260hz 80ms env 12ms 90ms gain 30..40%
+- note INSTR.KNOCK 102..113hz vel 60..80 hold 200ms gain 5% with fm_ratio 2.76 fm_env 0.4..0.9 decay 0.15..0.2
 
 > Törmäys: tumma tömähdys, jossa seinän materiaali ei kuulu.
 
