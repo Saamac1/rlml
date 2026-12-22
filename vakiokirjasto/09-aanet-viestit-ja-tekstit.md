@@ -20,7 +20,7 @@ Jokainen laji soi efektikirjaston äänellä (alla). Askel on puuta, ja tilen om
 | --- | --- |
 | väylät | 1 tehosteet (kaikuun), 2 musiikki, 3 puhe, 4 taustaäänet |
 | tilat | `ROOM.OPEN` (ei kaikua), `ROOM.HALL` (vähän kaikua), `ROOM.CAVE` (paljon kaikua) |
-| taustaäänet | `AMB.SEA` (meri, tuuli, lokit ja narina), `AMB.HOLD` (laivan ruuma), `AMB.CAVE` (veto ja tippuva vesi) |
+| taustaäänet | `AMB.SEA` (meri, tuuli köysissä, lokit ja narina), `AMB.HOLD` (laivan ruuma ja narina), `AMB.CAVE` (hengittävä luola ja pisarat) |
 | liike ja taistelu | `SFX.STEP`, `SFX.STEP.STONE`, `SFX.SNEAK`, `SFX.BUMP`, `SFX.HIT`, `SFX.SWORD`, `SFX.SWING` (huti), `SFX.SHOT`, `SFX.TRAVEL`, `SFX.TRAVEL.DOWN` |
 | esineet | `SFX.PICKUP`, `SFX.COINS`, `SFX.TREASURE`, `SFX.KEY`, `SFX.MAGIC`, `SFX.CHEST`, `SFX.CHEST.EMPTY`, `SFX.BELL` (temppelikello), `SFX.BELL.CHURCH`, `SFX.BELL.SMALL` |
 | ovet | `SFX.DOOR`, `SFX.DOOR_CLOSE`, `SFX.UNLOCK` |
