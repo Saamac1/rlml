@@ -88,8 +88,12 @@ sfx SFX.GULL bus 4 pitch 9..13st gain 8%
 - note INSTR.TABLE 1058..1102hz delay 840..960ms hold 340ms glide -7st 442ms band 2300hz q 1.3 sweep 1500hz 442ms drive 35% gain 14% reverb 40% with table vocal morph 0.25 morph_env -0.25 morph_decay 0.12 attack 0.02 sustain 0.85 decay 0.3 release 0.07 scoop 100 scoop_time 0.05 fm_index 0.9 fm_ratio 0.5 vibrato 45 vibrato_rate 23 noise 0.12
 - note INSTR.TABLE 1000..1040hz delay 1560..1680ms hold 260ms glide -7st 338ms band 2300hz q 1.3 sweep 1500hz 338ms drive 35% gain 9% reverb 40% with table vocal morph 0.25 morph_env -0.25 morph_decay 0.12 attack 0.02 sustain 0.85 decay 0.3 release 0.07 scoop 100 scoop_time 0.05 fm_index 0.9 fm_ratio 0.5 vibrato 45 vibrato_rate 23 noise 0.12
 
-sfx SFX.CREAK bus 4
-- saw 110..150hz glide 90hz 1100ms vibrato 19..27hz 200c band 900hz q 2 delay 50ms env 40ms 800..1400ms gain 3%
+> Laivan narina: kaksi hentoa, hidasta narahdusta edestakaisin. Taustaäänen
+> `events:`-rivi säätää sen voimakkuuden.
+
+sfx SFX.CREAK bus 4 gain 6%
+- note INSTR.SYNC 52..62hz hold 750ms glide +2st 750ms band 560hz q 1.2 sweep 700hz 750ms env 337ms 150ms 60% 337ms gain 34% reverb 90% with sustain 1 sync 2..3 sync_env 0 drift 40 vibrato 60 vibrato_rate 6..9 vibrato_delay 0.75 vibrato_tone 0.8 filter low cutoff 1500 resonance 0.7 filter_env 0 filter_key 0 filter_vel 0
+- note INSTR.SYNC 44..52hz delay 1250ms hold 900ms glide -2st 900ms band 500hz q 1.2 sweep 400hz 900ms env 405ms 180ms 60% 405ms gain 28% reverb 90% with sustain 1 sync 2..3 sync_env 0 drift 40 vibrato 60 vibrato_rate 6..8 vibrato_delay 0.9 vibrato_tone 0.8 filter low cutoff 1500 resonance 0.7 filter_env 0 filter_key 0 filter_vel 0
 
 > Pisara: pieni osuma ja nopeasti nouseva siniaalto.
 
