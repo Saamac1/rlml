@@ -292,7 +292,7 @@ midi "teema.mid" as SONG.THEME loop from 4s bus BUS_MUSIC bank scifi
 
 - Kohta alkaa osiolla, kuten himmeli.cfg: `song` (koko kappale), `default` (kaikki kanavat), kanava `1`–`16`, `program P` (soitin 1–128 millä tahansa kanavalla) tai `KANAVA program P`. Sen jälkeen tulevat arvoparit `avain arvo`. Avaimet, arvot ja rajat ovat samat kuin himmeli.cfg:ssä, ja virhe kertoo rivin.
 - **Etusija** kasvaa tässä järjestyksessä: GM-oletus, äänipankin `[DEFAULT]`, äänipankin `[program P]`, `default`, `program P`, kanava ja lopuksi `KANAVA program P`.
-- **`bank NIMI`** otsikossa valitsee äänipankin, kuten `[song] bank` (midisidiouksen pankki `scifi`).
+- **`bank NIMI`** otsikossa valitsee äänipankin, kuten `[song] bank`. Midisidiouksen pankit ovat `scifi` (dronet ja avaruus), `fantasy` (keskiajan ja renessanssin soittimia) ja `chiptune` (C64, NES ja Game Boy, kaikki 128 soitinta).
 - **`loop`** soittaa kappaleen silmukkana. Silmukka palaa kohtaan `loop from AIKA`, kappaleen merkkitapahtumaan (meta-tapahtuma marker) `loop` tai kappaleen alkuun, tässä järjestyksessä.
 - **Kaiku.** Kappaleen oma kaiku (`song reverb`) soi midisidiouksen kaiulla. Väylän `reverb` lähettää kappaleen lisäksi tilan kaikuun (luku [12.8](#128-taustaäänet-ja-tilat)).
 
@@ -331,6 +331,15 @@ sfx SFX.MENU.OK bus BUS_UI
 sfx SFX.SWORD bus BUS_SFX max 3
 - noise band 1200hz q 1.4 sweep 5200hz 90ms env 45ms 70ms gain 26%
 - note INSTR.FM 1750..2100hz delay 75ms hold 700ms gain 12% with fm_ratio 1.71..1.83 fm_env 3..5 decay 0.7 detune 14
+```
+
+- **Näpätty kieli** on soittimen aalto `wave string` (Karplus–Strong): `decay` on soinnin kesto, `strike` näppäilykohta (0–0,5), `hardness` kynnen terävyys, `damp` ylä-äänten vaimeneminen, `body` kaikukoppa, `stiff` jäykkyys ja `octave` oktaavia ylempi toinen kieli. Yhdessä tehosteessa soi enintään 8 kieltä, ja hiljaisin väistyy.
+- **Isku ja hankaus** on `wave modal`: `material` on `bell`, `bar`, `coin`, `blade`, `wood`, `plank`, `glass` tai `stone`, ja `decay` soinnin kesto. `strike` on iskukohta, `hardness` kovuus ja `scatter` vaihtelu iskusta toiseen. `creak` hankaa kappaletta niin monta nykäystä sekunnissa kuin luku sanoo koko `hold`-ajan, ja `creak_var` on nykäysten epätasaisuus.
+- GM-soittimet 7, 25, 31, 33–35 ja 47 ovat näpättyjä kieliä ja 10 ja 13 modaalisia. Niiden aiemmat versiot soivat pankista `chiptune` (`note GM 47 C5 with bank chiptune`).
+
+```
+sfx SFX.CREAK bus BUS_SFX
+- note INSTR.MODAL Bb5 hold 900..1100ms gain 20% with material plank decay 0.025 attack 0.2 creak 65..85 creak_var 1
 ```
 
 - Moottorin tukemat MIDI-viestit kuvataan moottoridokumentissa (luku [7.6](../moottori/07-esitys.md#76-ääni)).

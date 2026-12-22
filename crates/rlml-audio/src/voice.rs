@@ -23,6 +23,9 @@ const FOREVER: u32 = u32::MAX;
 const NOTE_LEVEL: f32 = 0.7;
 /// midisidious voices for one sound's `note` layers.
 pub const NOTE_VOICES: usize = 24;
+/// Plucked strings among them (`wave string`): each has a delay line of
+/// 8 kB, and the quietest gives way.
+pub const NOTE_STRINGS: usize = 8;
 
 /// One sound's midisidious player for its `note` layers: each layer has a
 /// channel of its own. The engine makes it with the voice, so a play does
@@ -32,11 +35,10 @@ pub struct Notes(Option<Box<midisidious::Mds>>);
 
 impl Notes {
     pub fn new(seed: u64) -> Notes {
-        Notes(Some(Box::new(midisidious::Mds::without_reverb(
-            RATE as i32,
-            seed as u32 | 1,
-            NOTE_VOICES,
-        ))))
+        Notes(Some(Box::new(
+            midisidious::Mds::without_reverb(RATE as i32, seed as u32 | 1, NOTE_VOICES)
+                .with_strings(NOTE_STRINGS),
+        )))
     }
 }
 

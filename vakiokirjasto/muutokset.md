@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 22.12.2026 (kielet ja modaalisynteesi):** tehosteiden pohjasoittimet `INSTR.STRING` ja `INSTR.MODAL` (luku [9](09-aanet-viestit-ja-tekstit.md)). `SFX.SWORD`, `SFX.CHEST`, `SFX.DOOR`, `SFX.COINS` ja `SFX.TRAVEL` soivat uusilla malleilla. Kirjaston muut harppu- ja kellopelitehosteet soittavat GM 47:n ja 10:n pankista `chiptune`, joten ne kuulostavat samalta kuin ennen.
+
 **Muutokset 19.12.2026 (äänipiiri):** MIDI-oletussoittimet `STD.INSTR.GM.*` ja rummut `STD.DRUMS.GM` (luku [9](09-aanet-viestit-ja-tekstit.md)). Tiedosto `lib/std/instruments.rlml` tehdään äänipiirin toteutuksen yhteydessä ([RLML-äänipiiri](../RLML-aanipiiri.md)).
 
 **Muutokset 10.12.2026 (Adventuren raportti):** avoimiin kysymyksiin huoneen reunojen luettelo (luku [14](14-avoimet-kysymykset.md)).

@@ -274,3 +274,41 @@ fn the_std_sounds_render() {
         );
     }
 }
+
+/// Midisidious's plucked strings and struck materials in a layer.
+#[test]
+fn strings_and_materials_play() {
+    const S: &str = "instrument INSTR.M program 10\n- noise 0.05\n\n\
+        sfx SFX.PLUCK\n- note GM 47 C4 hold 400ms\n\n\
+        sfx SFX.LUTE\n- note GM 25 C4 hold 400ms with bank fantasy\n\n\
+        sfx SFX.OLD\n- note GM 47 C4 with bank chiptune\n\n\
+        sfx SFX.CLASH\n- note INSTR.M D6 with material blade decay 0.8 release 0.8\n\n\
+        sfx SFX.CREAK\n- note INSTR.M G5 hold 600ms with material plank decay 0.03 release 0.03 creak 40..60 creak_var 0.8\n";
+    let r = read(S);
+    assert!(r.errors.is_empty(), "{:?}", r.errors);
+    use midisidious::{material, wave};
+    let waves: Vec<u8> = r.bank.notes.iter().map(|n| n.instrument.wave).collect();
+    assert_eq!(
+        waves,
+        [
+            wave::STRING,
+            wave::STRING,
+            wave::TRIANGLE,
+            wave::MODAL,
+            wave::MODAL
+        ]
+    );
+    assert_eq!(r.bank.notes[3].instrument.material, material::BLADE);
+    for n in ["PLUCK", "LUTE", "OLD", "CLASH", "CREAK"] {
+        let out = render(S, &format!("SFX.{n}"));
+        assert!(out.iter().all(|x| x.is_finite()));
+        assert!(rms(&out) > 0.003, "{n}: {}", rms(&out));
+    }
+    // the creak lasts as long as its key is held
+    let out = render(S, "SFX.CREAK");
+    let at = |s: f32| (s * RATE as f32) as usize * 2;
+    assert!(rms(&out[at(0.4)..at(0.55)]) > 0.3 * rms(&out[at(0.05)..at(0.2)]));
+    assert!(out.len() < at(1.0), "{}", out.len());
+    let bad = read("sfx SFX.X\n- note GM 10 C4 with material juusto\n");
+    assert_eq!(bad.errors.len(), 1);
+}
