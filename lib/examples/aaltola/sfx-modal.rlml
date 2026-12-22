@@ -1,0 +1,59 @@
+> Vertailutehosteet midisidiouksen kielillä ja modaalisynteesillä (D 12.9).
+> Samat nimet kuin vakiokirjastossa: tiedosto toimii yksinään vertailuun
+> (`rlml audio sfx-modal.rlml SFX.SWORD`), ja kirjaston äänet ovat ennallaan.
+> Sävelet ja rytmit ovat korvin valitut midisidiouksen näytteistä
+> (`make modaali`).
+
+namespace AALTOLA
+
+constants
+- BUS_SFX 1
+
+bus BUS_SFX reverb 100%
+
+room ROOM.HALL reverb 18% size 35% damp 30%
+
+instrument INSTR.STRING program 47
+- volume 1 release 0.8
+
+instrument INSTR.MODAL program 10
+- decay 1 release 1 volume 1 strike 0.3 hardness 0.8 scatter 0.3 noise 0.05
+
+> Miekka: terät yhteen ja terä liukuu terää pitkin.
+
+sfx SFX.SWORD bus BUS_SFX max 3 gain 56%
+- note INSTR.MODAL D6 tune -80..80c vel 120 gain 20% with material blade decay 1.8 release 1.8 hardness 1 strike 0.27 scatter 0.5 noise 0.12
+- note INSTR.MODAL G6 tune -80..80c vel 110 delay 9ms gain 16% with material blade decay 1.4 release 1.4 hardness 1 strike 0.41 scatter 0.5 noise 0.08
+- note INSTR.MODAL A6 vel 100 delay 35ms hold 180..380ms gain 6% with material blade decay 0.7 release 0.3 attack 0.03 hardness 1 creak 700..1000 creak_var 0.8 noise 0.01
+
+> Arkku: salpa, kuiva narina ja kansi.
+
+sfx SFX.CHEST bus BUS_SFX gain 124%
+- note INSTR.MODAL G5 vel 100 gain 10% with decay 0.12 release 0.12 hardness 0.95 strike 0.4 noise 0.3
+- note INSTR.MODAL D5 vel 80 delay 70ms gain 10% with decay 0.12 release 0.12 hardness 0.95 strike 0.4 noise 0.3
+- note INSTR.MODAL Ab5 tune -1..1st delay 330ms hold 900..1050ms gain 26% with material plank decay 0.028 release 0.03 attack 0.12 hardness 0.95 creak 36..48 creak_var 0.9 noise 0
+- note INSTR.MODAL E2 vel 120 delay 1450ms gain 26% with material plank decay 0.3 release 0.3 hardness 0.35 noise 0.15
+- note INSTR.MODAL G2 vel 55 delay 1540ms gain 26% with material plank decay 0.3 release 0.3 hardness 0.35 noise 0.15
+
+> Ovi: kuiva narina ja kolahdus.
+
+sfx SFX.DOOR bus BUS_SFX gain 65%
+- note INSTR.MODAL Bb5 tune -1..1st vel 110 hold 900..1100ms gain 20% with material plank decay 0.025 release 0.03 attack 0.2 hardness 0.95 creak 65..85 creak_var 1 noise 0
+- note INSTR.MODAL C2 vel 125 delay 1250ms gain 32% with material plank decay 0.4 release 0.4 hardness 0.3 strike 0.35 noise 0.12
+- note INSTR.MODAL G2 vel 80 delay 1275ms gain 32% with material plank decay 0.4 release 0.4 hardness 0.3 strike 0.35 noise 0.12
+
+> Kolikot: kolme kilahdusta, joka kerralla eri kolikko.
+
+sfx SFX.COINS bus BUS_SFX gap 60ms gain 187%
+- note INSTR.MODAL G#7 tune -2..2st vel 110 pan -30..0% gain 12% with material coin decay 0.4..0.7 hardness 0.95 scatter 1
+- note INSTR.MODAL A#7 tune -2..2st vel 95 delay 60..90ms pan 0..30% gain 12% with material coin decay 0.3..0.6 hardness 0.95 scatter 1
+- note INSTR.MODAL G7 tune -2..2st vel 85 delay 140..190ms pan -20..20% gain 12% with material coin decay 0.3..0.6 hardness 0.95 scatter 1
+
+> Siirtymä: "ta-daa" kieliharpulla, samat sävelet kuin kirjastossa.
+
+sfx SFX.TRAVEL bus BUS_SFX gain 53%
+- note INSTR.STRING G4 vel 95 hold 200ms gain 20%
+- note INSTR.STRING D4 vel 85 hold 200ms gain 12%
+- note INSTR.STRING C5 vel 115 hold 700ms delay 170ms gain 22%
+- note INSTR.STRING G4 vel 100 hold 700ms delay 170ms gain 14%
+- note INSTR.STRING C4 vel 105 hold 700ms delay 170ms gain 16%

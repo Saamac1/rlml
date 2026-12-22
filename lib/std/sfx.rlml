@@ -26,7 +26,9 @@ room ROOM.CAVE reverb 80% size 35% damp 30%
 
 > Puhtaat pohjat: ei suodinta, vibratoa eikä virittelyä. Kerroksen `with`
 > antaa soinnin (D 12.9). FM on kelloille ja metallille, TABLE huiluille ja
-> kuoroille, SYNC sahoille ja narinalle ja KNOCK iskuille.
+> kuoroille, SYNC sahoille ja narinalle ja KNOCK iskuille. STRING on näpätty
+> kieli ja MODAL isku tai hankaus, jonka materiaali valitaan kerroksessa
+> (`with material blade`).
 
 instrument INSTR.FM program 99
 - wave fm attack 0.001 decay 0.5 sustain 0 release 0.2 volume 1 filter none
@@ -47,6 +49,12 @@ instrument INSTR.KNOCK program 116
 - wave fm attack 0.0005 decay 0.07 sustain 0 release 0.05 volume 1 filter none
 - detune 0 vibrato 0 tremolo 0 sub 0 drive 0 ring 0 sync 0 drift 0 spread 0 noise 0 unison 1
 - fm_ratio 2.76 fm_index 0 fm_env 2.5 fm_decay 0.025 fm_vel 1 fm_feedback 0.1
+
+instrument INSTR.STRING program 47
+- decay 2 release 0.4 volume 1 strike 0.2 hardness 0.7 damp 0.4 body 0 noise 0.06 scatter 0.15
+
+instrument INSTR.MODAL program 10
+- decay 1 release 1 volume 1 strike 0.3 hardness 0.8 scatter 0.3 noise 0.05
 
 ## Taustaäänet
 
@@ -185,23 +193,23 @@ sfx SFX.SHOT bus 1 max 3 pitch -2..2st gain 45%
 > Siirtymä: kaksinuottinen "ta-daa" harpulla, G ja sen yllä C-duuri.
 
 sfx SFX.TRAVEL bus 1 gain 134%
-- note GM 47 G4 vel 95 hold 200ms gain 20%
-- note GM 47 D4 vel 85 hold 200ms gain 12%
-- note GM 47 C5 vel 115 hold 700ms delay 170ms gain 22% with release 0.6
-- note GM 47 G4 vel 100 hold 700ms delay 170ms gain 14% with release 0.6
-- note GM 47 C4 vel 105 hold 700ms delay 170ms gain 16% with release 0.6
+- note GM 47 G4 vel 95 hold 200ms gain 20% with bank chiptune
+- note GM 47 D4 vel 85 hold 200ms gain 12% with bank chiptune
+- note GM 47 C5 vel 115 hold 700ms delay 170ms gain 22% with bank chiptune release 0.6
+- note GM 47 G4 vel 100 hold 700ms delay 170ms gain 14% with bank chiptune release 0.6
+- note GM 47 C4 vel 105 hold 700ms delay 170ms gain 16% with bank chiptune release 0.6
 - note GM 12 C6 vel 80 hold 500ms delay 170ms gain 6% with release 0.5
 
 > Siirtymä alaspäin: edellisen peilikuva, ja loppusoinnun alla basso.
 
 sfx SFX.TRAVEL.DOWN bus 1 gain 163%
-- note GM 47 C5 vel 95 hold 200ms gain 20%
-- note GM 47 G4 vel 85 hold 200ms gain 13%
-- note GM 47 C4 vel 90 hold 200ms gain 14%
+- note GM 47 C5 vel 95 hold 200ms gain 20% with bank chiptune
+- note GM 47 G4 vel 85 hold 200ms gain 13% with bank chiptune
+- note GM 47 C4 vel 90 hold 200ms gain 14% with bank chiptune
 - note GM 12 C6 vel 65 hold 150ms gain 5% with release 0.3
-- note GM 47 G4 vel 115 hold 700ms delay 170ms gain 22% with release 0.6
-- note GM 47 D4 vel 100 hold 700ms delay 170ms gain 15% with release 0.6
-- note GM 47 G3 vel 105 hold 700ms delay 170ms gain 16% with release 0.6
+- note GM 47 G4 vel 115 hold 700ms delay 170ms gain 22% with bank chiptune release 0.6
+- note GM 47 D4 vel 100 hold 700ms delay 170ms gain 15% with bank chiptune release 0.6
+- note GM 47 G3 vel 105 hold 700ms delay 170ms gain 16% with bank chiptune release 0.6
 - note GM 12 G5 vel 75 hold 500ms delay 170ms gain 6% with release 0.5
 
 ## Esineet
@@ -228,8 +236,8 @@ instrument INSTR.BELL program 15
 
 sfx SFX.PICKUP bus 1 gap 40ms gain 175%
 - noise low 4khz q 1.1 sweep 600hz 20ms env 0ms 30ms gain 6..9%
-- note GM 47 G5 vel 90 hold 120ms gain 16%
-- note GM 47 C6 vel 105 hold 300ms delay 75ms gain 18% with release 0.4
+- note GM 47 G5 vel 90 hold 120ms gain 16% with bank chiptune
+- note GM 47 C6 vel 105 hold 300ms delay 75ms gain 18% with bank chiptune release 0.4
 
 > Kolikot: kolme kuivaa, unisonilla väreilevää kilahdusta ja niiden takana
 > kaksi hiljaista siniaaltoa kaiussa.
@@ -246,15 +254,15 @@ sfx SFX.COINS bus 1 gap 60ms gain 231%
 > ylempänä, ja perään siniaaltojen hohto kaiussa.
 
 sfx SFX.TREASURE bus 1 gain 178%
-- note GM 47 G4 steps 75ms 0 5 9 12 hold 200ms gain 13% with release 0.4
-- note GM 47 C6 vel 115 hold 800ms delay 320ms gain 17% with release 0.8
-- note GM 47 G5 vel 100 hold 800ms delay 320ms gain 11% with release 0.8
-- note GM 47 C5 vel 100 hold 800ms delay 320ms gain 12% with release 0.8
-- note GM 47 E5 vel 95 hold 800ms delay 320ms gain 9% with release 0.8
+- note GM 47 G4 steps 75ms 0 5 9 12 hold 200ms gain 13% with bank chiptune release 0.4
+- note GM 47 C6 vel 115 hold 800ms delay 320ms gain 17% with bank chiptune release 0.8
+- note GM 47 G5 vel 100 hold 800ms delay 320ms gain 11% with bank chiptune release 0.8
+- note GM 47 C5 vel 100 hold 800ms delay 320ms gain 12% with bank chiptune release 0.8
+- note GM 47 E5 vel 95 hold 800ms delay 320ms gain 9% with bank chiptune release 0.8
 - sine C6 delay 330ms env 60ms 1300ms pan -30% gain 1% reverb 100%
 - sine G6 delay 380ms env 60ms 1200ms pan 30% gain 1% reverb 100%
-- note GM 10 G5 steps 75ms 0 5 9 12 hold 200ms gain 6% with release 0.5 unison 2 unison_detune 12..20 unison_width 0.5
-- note GM 10 C7 delay 320ms hold 300ms gain 5% with release 0.5 unison 2 unison_detune 12..20 unison_width 0.5
+- note GM 10 G5 steps 75ms 0 5 9 12 hold 200ms gain 6% with bank chiptune release 0.5 unison 2 unison_detune 12..20 unison_width 0.5
+- note GM 10 C7 delay 320ms hold 300ms gain 5% with bank chiptune release 0.5 unison 2 unison_detune 12..20 unison_width 0.5
 
 > Avain: neljä viritettyä metallikilahdusta avoimina kvintteinä (kirjoitettu
 > D–A–E–A, soi 4 sävelaskelta alempana) ja siniaalto kaiussa.
@@ -313,9 +321,9 @@ sfx SFX.CHEST.EMPTY bus 1 gain 78%
 - note INSTR.SYNC 62..72hz delay 110ms hold 520ms glide +5st 520ms band 2160hz q 4 env 70ms 90ms 70% 70ms gain 10% with sustain 1 sync 5 sync_env 0 drift 50 vibrato 200 vibrato_rate 12..15 vibrato_delay 0.52 vibrato_tone 1.6 filter band cutoff 2160 resonance 2 filter_env 0 filter_key 0 filter_vel 0
 - noise low 2500hz q 1 sweep 180hz 60ms drive 40% delay 640ms env 0ms 110ms gain 24..30%
 - note INSTR.KNOCK 95hz delay 640ms glide -5st 90ms hold 200ms gain 16% with fm_ratio 1.5 fm_env 0.8 decay 0.18
-- note GM 47 C4 vel 95 delay 820ms hold 800ms gain 24% with release 0.6
-- note GM 47 F#3 vel 85 delay 820ms hold 800ms gain 16% with release 0.6
-- note GM 47 C3 vel 90 delay 820ms hold 800ms gain 14% with release 0.6
+- note GM 47 C4 vel 95 delay 820ms hold 800ms gain 24% with bank chiptune release 0.6
+- note GM 47 F#3 vel 85 delay 820ms hold 800ms gain 16% with bank chiptune release 0.6
+- note GM 47 C3 vel 90 delay 820ms hold 800ms gain 14% with bank chiptune release 0.6
 
 > Temppelikello: pehmeä isku ja pitkä, hitaasti huojuva sointi.
 
@@ -378,8 +386,8 @@ sfx SFX.UNLOCK bus 1 gain 86%
 - noise low 5khz q 1.1 sweep 400hz 25ms drive 40% delay 230ms env 0ms 45ms gain 24%
 - note INSTR.KNOCK 200..230hz delay 230ms glide -3st 40ms hold 140ms gain 24% with fm_ratio 2.3 fm_env 2.5 fm_decay 0.03 decay 0.1
 - note INSTR.FM 940hz tune -60..60c delay 230ms hold 160ms gain 6% with fm_ratio 1.41 fm_env 3 fm_decay 0.04 decay 0.15 detune 14
-- note GM 47 G4 vel 90 delay 330ms hold 150ms gain 22%
-- note GM 47 C5 vel 105 delay 420ms hold 500ms gain 25% with release 0.5
+- note GM 47 G4 vel 90 delay 330ms hold 150ms gain 22% with bank chiptune
+- note GM 47 C5 vel 105 delay 420ms hold 500ms gain 25% with bank chiptune release 0.5
 - sine G5 delay 430ms env 60ms 900ms gain 2% reverb 100%
 
 ## Ruuti
@@ -453,7 +461,7 @@ sfx SFX.TELEPORT bus 1 priority 7 gain 48%
 > ja tähtipölyä.
 
 sfx SFX.HEAL bus 1 gain 136%
-- note GM 47 F4 steps 90ms 0 4 7 12 hold 500ms gain 17% with release 0.6
+- note GM 47 F4 steps 90ms 0 4 7 12 hold 500ms gain 17% with bank chiptune release 0.6
 - note INSTR.TABLE F4 hold 970ms gain 7% reverb 40% with table flute attack 0.06 sustain 1 decay 1 release 0.8 noise 0.12 vibrato 14 vibrato_rate 5 vibrato_delay 0.4 unison 2 unison_detune 9 unison_width 0.6
 - note INSTR.TABLE C5 hold 970ms gain 6% reverb 40% with table flute attack 0.09 sustain 1 decay 1 release 0.8 noise 0.12 vibrato 14 vibrato_rate 5 vibrato_delay 0.4 unison 2 unison_detune 9 unison_width 0.6
 - sine A5 delay 300ms env 150ms 1300ms pan -30% gain 2% reverb 120%
@@ -471,8 +479,8 @@ sfx SFX.CURSE bus 1 priority 7 gain 147%
 - noise band 2500hz q 4 lfo gain 5.7hz 95% env 350ms 1000ms pan 50% gain 10% reverb 80%
 - note INSTR.TABLE Eb3 hold 1100ms glide -1st 1200ms low 900hz q 2 gain 8% reverb 80% with table vocal morph 0.5 morph_lfo 0.4 mod_rate 1.1 attack 0.4 sustain 1 decay 1 release 1 drift 18 unison 3 unison_detune 28 unison_width 1
 - note INSTR.TABLE A3 hold 1100ms glide -2st 1200ms low 900hz q 2 gain 7% reverb 80% with table vocal morph 0.5 morph_lfo 0.4 mod_rate 1.1 attack 0.4 sustain 1 decay 1 release 1 drift 18 unison 3 unison_detune 28 unison_width 1
-- note GM 47 C3 delay 900ms hold 900ms gain 16% with release 0.7
-- note GM 47 F#3 delay 900ms hold 900ms gain 12% with release 0.7
+- note GM 47 C3 delay 900ms hold 900ms gain 16% with bank chiptune release 0.7
+- note GM 47 F#3 delay 900ms hold 900ms gain 12% with bank chiptune release 0.7
 
 > Aave: kaksi vahvasti huojuvaa siniaaltoa risteää kaiussa.
 

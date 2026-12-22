@@ -18,7 +18,7 @@ settings
 > Kellopelit: glockenspiel aarteelle, soittorasia amuletille, celesta
 > avaimelle ja vibrafoni arkun soinnulle.
 
-instrument INSTR.GLOCK program 10
+instrument INSTR.GLOCK program 10 bank chiptune
 - release 0.4
 
 instrument INSTR.MUSIC_BOX program 11
