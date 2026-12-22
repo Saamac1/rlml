@@ -14,19 +14,20 @@ sounds
 
 Jokainen laji soi efektikirjaston äänellä (alla). Askel on puuta, ja tilen ominaisuus antaa lattialle oman äänen: `- FLOOR effect STD.SOUND.STEP SFX.STEP.STONE`. Peli vaihtaa lajin äänen korvaamalla rivin: `- override STD.SOUND.STEP level 3 effect SFX.MY_STEP`.
 
-**Efektikirjasto** (tiedosto `lib/std/sfx.rlml`, dataformaatit luku [12](../dataformaatit/12-aanten-ilmoitukset.md)). Pohjana ovat Kapteeni Aaltolan synth.c:n tehosteet, ja sävelmäiset tehosteet soivat midisidiouksen General MIDI -soittimilla. Peli käyttää ääniä nimillä (`play(SFX.DOOR)`, kartan `room ROOM.CAVE ambience AMB.CAVE`) ja korvaa minkä tahansa `override`-lohkolla (`override sfx STD.SFX.DOOR`).
+**Efektikirjasto** (tiedosto `lib/std/sfx.rlml`, dataformaatit luku [12](../dataformaatit/12-aanten-ilmoitukset.md)). Äänet on tehty midisidiouksen soittimilla ja äänipiirin omilla kerroksilla. Osassa vaikutus tulee kesken äänen: `SFX.MAGIC` 1,7 s, `SFX.FIREBALL` 0,75 s ja `SFX.TELEPORT` 0,4 s alusta. Peli käyttää ääniä nimillä (`play(SFX.DOOR)`, kartan `room ROOM.CAVE ambience AMB.CAVE`) ja korvaa minkä tahansa `override`-lohkolla (`override sfx STD.SFX.DOOR`).
 
 | Ryhmä | Nimet |
 | --- | --- |
 | väylät | 1 tehosteet (kaikuun), 2 musiikki, 3 puhe, 4 taustaäänet |
 | tilat | `ROOM.OPEN` (ei kaikua), `ROOM.HALL` (vähän kaikua), `ROOM.CAVE` (paljon kaikua) |
-| taustaäänet | `AMB.SEA` (meri, tuuli, lokit ja narina), `AMB.HOLD` (laivan ruuma), `AMB.CAVE` (veto ja tippuva vesi) |
-| liike ja taistelu | `SFX.STEP`, `SFX.STEP.STONE`, `SFX.SNEAK`, `SFX.BUMP`, `SFX.HIT`, `SFX.SHOT`, `SFX.TRAVEL` |
-| esineet | `SFX.PICKUP`, `SFX.TREASURE`, `SFX.KEY`, `SFX.MAGIC`, `SFX.CHEST`, `SFX.BELL` |
+| taustaäänet | `AMB.SEA` (meri, tuuli köysissä, lokit ja narina), `AMB.HOLD` (laivan ruuma ja narina), `AMB.CAVE` (hengittävä luola ja pisarat) |
+| liike ja taistelu | `SFX.STEP`, `SFX.STEP.STONE`, `SFX.SNEAK`, `SFX.BUMP`, `SFX.HIT`, `SFX.SWORD`, `SFX.SWING` (huti), `SFX.SHOT`, `SFX.TRAVEL`, `SFX.TRAVEL.DOWN` |
+| esineet | `SFX.PICKUP`, `SFX.COINS`, `SFX.TREASURE`, `SFX.KEY`, `SFX.MAGIC`, `SFX.CHEST`, `SFX.CHEST.EMPTY`, `SFX.BELL` (temppelikello), `SFX.BELL.CHURCH`, `SFX.BELL.SMALL` |
 | ovet | `SFX.DOOR`, `SFX.DOOR_CLOSE`, `SFX.UNLOCK` |
 | ruuti | `SFX.FUSE`, `SFX.BOOM`, `SFX.BLAST` |
+| taikuus | `SFX.TELEPORT`, `SFX.HEAL`, `SFX.CURSE`, `SFX.GHOST`, `SFX.FIREBALL` |
 | taustaäänten tapahtumat | `SFX.GULL`, `SFX.CREAK`, `SFX.DRIP` |
-| soittimet | `INSTR.GLOCK`, `INSTR.MUSIC_BOX`, `INSTR.CELESTA`, `INSTR.VIBES`, `INSTR.BELL` |
+| soittimet | `INSTR.GLOCK`, `INSTR.MUSIC_BOX`, `INSTR.CELESTA`, `INSTR.VIBES`, `INSTR.BELL`, `INSTR.FM`, `INSTR.TABLE`, `INSTR.SYNC`, `INSTR.KNOCK` |
 | puheäänet (`lib/std/voices.rlml`) | `VOICE.MAN`, `VOICE.WOMAN`, `VOICE.CHILD`, `VOICE.WHISPER`, `VOICE.SKELETON`, `VOICE.ROBOT`, `VOICE.NARRATOR` (kertoja) |
 
 Puheäänet ovat kuiskaajan esiasetuksia (dataformaatit, luku [12.10](../dataformaatit/12-aanten-ilmoitukset.md#1210-puhe-voice-ja-mood)). Puhuja saa äänen komponentilla `- voice VOICE.MAN`, ja asetuksella `speech all` kertoja lukee lokin viestit. Musiikki ja taustaäänet väistävät puhetta 50 %:iin (`duck 2 4 under 3`).

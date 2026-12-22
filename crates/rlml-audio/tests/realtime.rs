@@ -42,7 +42,7 @@ fn play_and_render_do_not_allocate() {
          audio \"tests/fixtures/tone.mp3\" as MUSIC.M stream loop\n\n\
          sfx SFX.WAVE\n- wave WAVE.SAW C3 glide C6 300ms env 1ms 300ms\n- sample SFX.OGG -5st low 2khz env 1ms 400ms\n\n\
          instrument INSTR.CHIME program 10 bank scifi\n- release 0.3\n\n\
-         sfx SFX.NOTES\n- note INSTR.CHIME C5 hold 50ms\n- note GM 49 E5 hold 80ms delay 20ms\n- note DRUMS 38\n\n\
+         sfx SFX.NOTES\n- note INSTR.CHIME C5..E5 hold 50ms glide +5st 90ms low 3khz drive 20% with fm_index 1..4\n- note GM 49 E5 hold 80ms delay 20ms\n- note DRUMS 38\n\n\
          midi \"tests/fixtures/tune.mid\" as SONG.A loop bus 2\n- song reverb 0.3\n\n\
          midi \"tests/fixtures/tune.mid\" as SONG.B\n\n\
          duck BUS_SFX under SONG.B to 60%\n"

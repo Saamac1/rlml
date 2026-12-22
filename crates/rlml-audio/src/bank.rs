@@ -43,13 +43,30 @@ pub enum NoteInstrument {
 #[derive(Clone, Debug, PartialEq)]
 pub struct NoteDef {
     pub from: NoteInstrument,
-    /// The instrument once it is looked up.
+    /// `with KEY VALUE …`: settings over the instrument's own.
+    pub with: Vec<(String, String)>,
+    /// The instrument once it is looked up, and the other end of its
+    /// ranges: each play draws every setting that differs.
     pub instrument: midisidious::Instrument,
-    /// MIDI key (60 is C4) and velocity.
+    pub to: midisidious::Instrument,
+    /// The lowest and highest MIDI key (60 is C4) a play draws, a whole
+    /// key; a note in Hz (`C5`, `900..1800hz`) is the layer's pitch.
     pub key: u8,
+    pub key_to: u8,
     pub vel: u8,
-    /// How long the key is held before its release.
-    pub hold: Var,
+    pub vel_to: u8,
+    /// How long the key is held before its release; by default 200 ms, and
+    /// as long as a `loop` plays.
+    pub hold: Option<Var>,
+}
+
+/// What an `instrument` was made of, for a `note` that adds settings.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Recipe {
+    pub program: Option<u8>,
+    pub drums: bool,
+    pub bank: Option<String>,
+    pub keys: Vec<(String, String)>,
 }
 
 /// `instrument INSTR.X [program P] [bank B] [drums [KIT]]` (D 12.3):
@@ -58,6 +75,9 @@ pub struct NoteDef {
 pub struct Instrument {
     pub name: String,
     pub instrument: midisidious::Instrument,
+    /// The other end of its ranges (`release 0.3..0.6`).
+    pub to: midisidious::Instrument,
+    pub recipe: Recipe,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -179,6 +199,8 @@ impl Curve {
 pub struct Layer {
     pub source: Source,
     pub pitch: Pitch,
+    /// `tune +3st`: a `note`'s offset from its key, in semitones.
+    pub tune: Var,
     /// Pulse width 0.01..0.99.
     pub width: Var,
     pub glide: Option<(Glide, Var)>,
@@ -197,6 +219,9 @@ pub struct Layer {
     pub gain: Var,
     pub pan: Var,
     pub delay: Var,
+    /// `reverb P%`: the layer's own send to the reverb, on top of its
+    /// bus's and whatever the room.
+    pub reverb: Var,
     /// Rate and depth.
     pub lfo_gain: Option<(Var, Var)>,
     pub lfo_cutoff: Option<(Var, Var)>,
@@ -207,6 +232,9 @@ pub struct Sfx {
     pub name: String,
     pub bus: usize,
     pub gain: Var,
+    /// `pitch -4..4st`: moves every layer together, in semitones, drawn
+    /// once a play, so the layers keep their intervals.
+    pub pitch: Var,
     pub max: Option<u32>,
     pub gap: f32,
     pub priority: u8,

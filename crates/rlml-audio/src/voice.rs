@@ -5,6 +5,7 @@
 use crate::bank::*;
 use crate::dsp::{self, Mode, Noise, Rng, Svf};
 use crate::sample::hermite;
+use crate::value::midi_hz;
 use crate::{CONTROL, RATE};
 use std::f32::consts::{PI, SQRT_2};
 
@@ -21,7 +22,7 @@ const FOREVER: u32 = u32::MAX;
 /// 100` sounds about as loud as a plain `sine` layer.
 const NOTE_LEVEL: f32 = 0.7;
 /// midisidious voices for one sound's `note` layers.
-pub const NOTE_VOICES: usize = 8;
+pub const NOTE_VOICES: usize = 24;
 
 /// One sound's midisidious player for its `note` layers: each layer has a
 /// channel of its own. The engine makes it with the voice, so a play does
@@ -67,14 +68,18 @@ enum NoteStage {
 }
 
 /// A `note` layer as it plays: its note of [`Bank::notes`], its channel
-/// and key, and the samples until its key goes down and up.
+/// and key, and the samples until its key goes down and up. Its sound goes
+/// through the layer's chain as any source's.
 #[derive(Clone, Copy, Debug, Default)]
 struct NoteState {
     def: usize,
     ch: u8,
     key: u8,
-    vol: u8,
-    pan: u8,
+    vel: u8,
+    /// Draws the instrument's ranges as the key goes down.
+    seed: u32,
+    /// The key's own frequency: what the layer's pitch is tuned from.
+    key_hz: f32,
     on_in: u32,
     hold: u32,
     stage: NoteStage,
@@ -83,23 +88,32 @@ struct NoteState {
 impl NoteState {
     /// One sample on: the key goes down after its delay and up after its
     /// hold.
-    fn step(&mut self, mds: &mut midisidious::Mds, bank: &Bank) {
+    fn step(&mut self, mds: &mut midisidious::Mds, bank: &Bank, hz: f32) {
         match self.stage {
             NoteStage::Wait if self.on_in == 0 => {
                 let Some(n) = bank.notes.get(self.def) else {
                     self.stage = NoteStage::Off;
                     return;
                 };
-                mds.control_change(self.ch, 7, self.vol);
-                mds.control_change(self.ch, 10, self.pan);
-                mds.note_on(self.ch, &n.instrument, self.key, n.vel);
+                let mut rng = Rng::new(self.seed as u64);
+                let instrument = n.instrument.between(&n.to, || rng.unit());
+                self.tune(mds, hz);
+                mds.note_on(self.ch, &instrument, self.key, self.vel);
                 self.stage = NoteStage::On;
             }
             NoteStage::Wait => self.on_in -= 1,
+            NoteStage::On if self.hold == FOREVER => {}
             NoteStage::On if self.hold == 0 => self.release(mds),
             NoteStage::On => self.hold -= 1,
             NoteStage::Off => {}
         }
+    }
+
+    /// Moves the note's pitch to `hz`.
+    fn tune(&self, mds: &mut midisidious::Mds, hz: f32) {
+        let st = 12.0 * (hz.max(1.0) / self.key_hz).log2();
+        // a key's own frequency is exact
+        mds.tune(self.ch, if st.abs() < 1e-3 { 0.0 } else { st });
     }
 
     fn release(&mut self, mds: &mut midisidious::Mds) {
@@ -315,6 +329,10 @@ struct LayerState {
     rng: Rng,
     /// A `note` layer: midisidious plays it, not the rest of the layer.
     note: Option<NoteState>,
+    /// A `note` without an `env`: its instrument's envelope is enough.
+    own_env: bool,
+    /// The layer's own send to the reverb.
+    reverb: f32,
     // control block: pitch multiplier and gain at the block's two ends
     t: u32,
     pm0: f32,
@@ -437,6 +455,12 @@ impl Voice {
         self.steer_to = self.steer;
         self.looped = sfx.looped;
         self.args = args;
+        // drawn only for a range: other sounds keep their random stream
+        self.args.pitch += if sfx.pitch.is_range() {
+            sfx.pitch.at(rng.unit())
+        } else {
+            sfx.pitch.lo
+        };
         self.played = 0;
         let length = sfx.length.map(|l| l.at(rng.unit()));
         self.period = if sfx.looped {
@@ -460,43 +484,25 @@ impl Voice {
             m.start_free();
         }
         for (k, def) in sfx.layers.iter().enumerate() {
-            if let Source::Note(i) = def.source {
-                let mut u = || rng.unit();
-                let n = bank.notes.get(i);
-                let key = n.map_or(60.0, |n| n.key as f32) + self.args.pitch;
-                let pan = (def.pan.at(u()) + self.args.pan).clamp(-1.0, 1.0);
-                let hold = n.map_or(0, |n| samples(n.hold.at(u())));
-                let state = NoteState {
-                    def: i,
-                    ch: k as u8,
-                    key: key.round().clamp(0.0, 127.0) as u8,
-                    vol: (def.gain.at(u()) * 100.0).round().clamp(0.0, 127.0) as u8,
-                    pan: (64.0 + pan * 63.0).round() as u8,
-                    on_in: samples(def.delay.at(u())),
-                    hold,
-                    // without its player (or its note) it is silent
-                    stage: if n.is_some() && self.notes.0.is_some() {
-                        NoteStage::Wait
-                    } else {
-                        NoteStage::Off
-                    },
-                };
-                self.layers[k] = LayerState {
-                    source: Some(def.source),
-                    note: Some(state),
-                    ..LayerState::default()
-                };
-                continue;
-            }
             let mut l = LayerState {
                 rng: Rng::new(rng.next_u32() as u64),
                 noise: Noise::new(),
                 ..LayerState::default()
             };
+            let note = match def.source {
+                Source::Note(i) => bank.notes.get(i),
+                _ => None,
+            };
             let mut u = || rng.unit();
+            // a whole MIDI key of the note's range
+            let mut key = note.map_or(60, |n| {
+                let span = (n.key_to.saturating_sub(n.key) as f32 + 1.0) * u();
+                (n.key + span as u8).min(n.key_to.max(n.key))
+            });
             l.source = Some(def.source);
             l.hz = match def.pitch {
                 Pitch::None => match def.source {
+                    Source::Note(_) => midi_hz(key as f32),
                     Source::Noise(_) => 0.0,
                     _ => 440.0,
                 },
@@ -504,6 +510,30 @@ impl Voice {
                 // a semitone pitch in an effect is from A4
                 Pitch::Semis(v) => 440.0 * (v.at(u()) / 12.0).exp2(),
             } * pitch;
+            if let Some(n) = note {
+                if !matches!(def.pitch, Pitch::None) {
+                    let k = 69.0 + 12.0 * (l.hz / pitch / 440.0).log2();
+                    key = k.round().clamp(0.0, 127.0) as u8;
+                }
+                l.hz *= (def.tune.at(u()) / 12.0).exp2();
+                let vel = n.vel as f32 + (n.vel_to as f32 - n.vel as f32) * u();
+                l.note = Some(NoteState {
+                    ch: k as u8,
+                    key,
+                    vel: vel.round() as u8,
+                    seed: (u() * 16_777_216.0) as u32,
+                    key_hz: midi_hz(key as f32),
+                    hold: match n.hold {
+                        Some(h) => samples(h.at(u())),
+                        None if self.looped => FOREVER,
+                        None => samples(0.2),
+                    },
+                    ..NoteState::default()
+                });
+                if let (Some(s), Source::Note(i)) = (l.note.as_mut(), def.source) {
+                    s.def = i;
+                }
+            }
             l.glide_k = 1.0;
             if let Some((target, time)) = def.glide {
                 let to = match target {
@@ -574,7 +604,9 @@ impl Voice {
                 l.lfo_gain_depth = depth.at(u());
             }
             let sample = matches!(def.source, Source::Sample(_));
-            let hold = if (self.looped && self.period == 0) || (sample && length.is_none()) {
+            let hold = if let Some(n) = l.note {
+                n.hold
+            } else if (self.looped && self.period == 0) || (sample && length.is_none()) {
                 // a sound file holds until it ends
                 FOREVER
             } else {
@@ -593,6 +625,14 @@ impl Voice {
                     },
                     // an unknown curve is a load error: the layer is silent
                     None => Envelope::default(),
+                },
+                // a plain note has its instrument's envelope, and the layer
+                // ends when its channel is silent
+                Env::Hold if l.note.is_some() => Envelope {
+                    sustain: 1.0,
+                    hold: FOREVER,
+                    curve: NO_CURVE,
+                    ..Envelope::default()
                 },
                 Env::Hold => Envelope {
                     attack: samples(HOLD_FADE),
@@ -626,12 +666,24 @@ impl Voice {
                 },
             };
             l.env.left = samples(def.delay.at(u()));
+            l.own_env = l.note.is_some() && def.env == Env::Hold;
+            if let Some(n) = l.note.as_mut() {
+                n.on_in = l.env.left;
+            }
             let missing = matches!(def.env, Env::Curve(i) if i >= bank.curves.len())
                 || matches!(def.source, Source::Wave(i) if i >= bank.waves.len())
-                || matches!(def.source, Source::Sample(i) if i >= bank.samples.len());
+                || matches!(def.source, Source::Sample(i) if i >= bank.samples.len())
+                || matches!(def.source, Source::Note(i) if i >= bank.notes.len())
+                || (l.note.is_some() && self.notes.0.is_none());
             l.stereo = matches!(def.source, Source::Sample(i) if bank.samples.get(i).is_some_and(|s| s.pcm.channels == 2));
             l.env.stage = if missing { Stage::Done } else { Stage::Delay };
             l.gain = def.gain.at(u());
+            // drawn only for a range: other sounds keep their random stream
+            l.reverb = if def.reverb.is_range() {
+                def.reverb.at(u())
+            } else {
+                def.reverb.lo
+            };
             // equal power, unity per channel in the centre
             let pan = (def.pan.at(u()) + self.args.pan).clamp(-1.0, 1.0);
             let x = (pan + 1.0) * 0.25 * PI;
@@ -663,7 +715,9 @@ impl Voice {
         self.looped = false;
         self.period = 0;
         for l in &mut self.layers[..self.nlayers] {
-            l.env.release_now();
+            if !l.own_env || l.env.delayed() {
+                l.env.release_now();
+            }
             if let (Some(n), Some(m)) = (l.note.as_mut(), self.notes.0.as_mut()) {
                 n.release(m);
             }
@@ -674,8 +728,16 @@ impl Voice {
         }
     }
 
-    /// Adds `out.len()` samples (at most [`CONTROL`]) into `out`.
-    pub fn render(&mut self, out: &mut [[f32; 2]], sfx: &Sfx, bank: &Bank, rng: &mut Rng) {
+    /// Adds `out.len()` samples (at most [`CONTROL`]) into `out`, and the
+    /// layers' own reverb sends into `send`.
+    pub fn render(
+        &mut self,
+        out: &mut [[f32; 2]],
+        send: &mut [f32],
+        sfx: &Sfx,
+        bank: &Bank,
+        rng: &mut Rng,
+    ) {
         debug_assert!(out.len() <= CONTROL);
         let mut from = 0;
         if self.wait > 0 {
@@ -688,8 +750,9 @@ impl Voice {
         }
         let n = out.len() - from;
         for l in &mut self.layers[..self.nlayers] {
-            if l.note.is_none() {
-                l.control(n, bank);
+            l.control(n, bank);
+            if let Some(m) = self.notes.0.as_mut() {
+                l.control_note(m);
             }
         }
         for (j, o) in out[from..].iter_mut().enumerate() {
@@ -698,26 +761,26 @@ impl Voice {
             let mut prev_wrapped = false;
             let mut l_sum = 0.0f32;
             let mut r_sum = 0.0f32;
-            for l in &mut self.layers[..self.nlayers] {
-                if let Some(n) = l.note.as_mut() {
-                    if let Some(m) = self.notes.0.as_mut() {
-                        n.step(m, bank);
+            let mut s_sum = 0.0f32;
+            let mut chans = [[0.0f32; 2]; 16];
+            if self.has_notes
+                && let Some(m) = self.notes.0.as_mut()
+            {
+                for l in &mut self.layers[..self.nlayers] {
+                    let hz = l.hz;
+                    if let Some(n) = l.note.as_mut() {
+                        n.step(m, bank, hz);
                     }
-                    continue;
                 }
-                let x = l.sample(prev_out, prev_wrapped, frac, bank);
+                m.sample_channels(&mut chans);
+            }
+            for (k, l) in self.layers[..self.nlayers].iter_mut().enumerate() {
+                let x = l.sample(prev_out, prev_wrapped, frac, bank, chans[k & 15]);
                 prev_out = l.out;
                 prev_wrapped = l.wrapped;
                 l_sum += x * l.gl;
                 r_sum += l.right * l.gr;
-            }
-            if self.has_notes
-                && let Some(m) = self.notes.0.as_mut()
-            {
-                let (mut a, mut b) = (0.0, 0.0);
-                m.sample(&mut a, &mut b);
-                l_sum += a * NOTE_LEVEL;
-                r_sum += b * NOTE_LEVEL;
+                s_sum += (x * l.gl + l.right * l.gr) * 0.5 * l.reverb;
             }
             let t = (j + 1) as f32 / n as f32;
             let st = |k: usize| self.steer[k] + (self.steer_to[k] - self.steer[k]) * t;
@@ -742,6 +805,7 @@ impl Voice {
                     *x = f[1];
                 }
             }
+            send[from + j] += s_sum * g;
             o[0] += l_out;
             o[1] += r_out;
         }
@@ -758,15 +822,9 @@ impl Voice {
             self.trigger_layers(sfx, rng, length, bank);
             return;
         }
-        let notes_done = !self.has_notes
-            || self.notes.0.as_ref().is_none_or(|m| m.voices() == 0)
-                && self.layers[..self.nlayers]
-                    .iter()
-                    .all(|l| l.note.is_none_or(|n| n.stage == NoteStage::Off));
-        if notes_done
-            && self.layers[..self.nlayers]
-                .iter()
-                .all(|l| l.env.stage == Stage::Done)
+        if self.layers[..self.nlayers]
+            .iter()
+            .all(|l| l.env.stage == Stage::Done)
         {
             self.active = false;
         }
@@ -827,11 +885,44 @@ impl LayerState {
                 c += self.lfo_cut_depth * dsp::sine(ph - ph.floor());
             }
             self.svf.set(c, self.q);
+            // the right channel of a note or a stereo file has its own filter
+            self.svf_r.set(c, self.q);
+        }
+    }
+
+    /// A `note`'s pitch follows the layer's, and it ends as its channel
+    /// falls silent (or its channel as the layer's envelope ends).
+    fn control_note(&mut self, mds: &mut midisidious::Mds) {
+        let hz = self.hz * self.glide_k * self.pm1;
+        let Some(n) = self.note.as_mut() else {
+            return;
+        };
+        if self.env.stage == Stage::Done {
+            if n.stage != NoteStage::Off {
+                n.stage = NoteStage::Off;
+                mds.control_change(n.ch, 120, 0);
+            }
+            return;
+        }
+        match n.stage {
+            NoteStage::Wait => {}
+            _ if !mds.channel_active(n.ch) => {
+                n.stage = NoteStage::Off;
+                self.env.enter(Stage::Done);
+            }
+            _ => n.tune(mds, hz),
         }
     }
 
     #[inline]
-    fn sample(&mut self, prev: f32, prev_wrapped: bool, i: f32, bank: &Bank) -> f32 {
+    fn sample(
+        &mut self,
+        prev: f32,
+        prev_wrapped: bool,
+        i: f32,
+        bank: &Bank,
+        chan: [f32; 2],
+    ) -> f32 {
         self.right = 0.0;
         let Some(source) = self.source else {
             return 0.0;
@@ -865,7 +956,10 @@ impl LayerState {
                 xr = r;
                 l
             }
-            Source::Note(_) => 0.0,
+            Source::Note(_) => {
+                xr = Some(chan[1] * NOTE_LEVEL);
+                chan[0] * NOTE_LEVEL
+            }
             Source::Sine => dsp::sine(p),
             Source::Triangle => dsp::triangle(p),
             Source::Saw => dsp::saw(p, dt),
@@ -907,6 +1001,9 @@ impl LayerState {
         self.right = match xr {
             Some(r) => {
                 let mut r = dsp::drive(r, self.drive);
+                if self.ring {
+                    r *= prev;
+                }
                 if let Some(mode) = self.mode {
                     r = self.svf_r.run(r, mode);
                 }

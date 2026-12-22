@@ -267,12 +267,48 @@ fn quoted(t: &str) -> Option<(&str, &str)> {
     Some((&t[..end], t[end + 1..].trim_start()))
 }
 
+/// The two ends of an instrument: `with` over the recipe's own settings,
+/// and a range (`release 0.3..0.6`) its low value in the first and its high
+/// one in the second.
+fn cook(
+    r: &Recipe,
+    with: &[(String, String)],
+    line: usize,
+) -> Result<(midisidious::Instrument, midisidious::Instrument), String> {
+    let mut lo = vec![];
+    let mut hi = vec![];
+    for (k, v) in r.keys.iter().chain(with) {
+        let (a, b) = v.split_once("..").unwrap_or((v, v));
+        if v.contains("..") && (a.parse::<f64>().is_err() || b.parse::<f64>().is_err()) {
+            return Err(format!("{k} = {v}: a range is two numbers (`0.3..0.6`)"));
+        }
+        lo.push((k.clone(), a.to_string()));
+        hi.push((k.clone(), b.to_string()));
+    }
+    let banks = midisidious::Banks::builtin();
+    let make = |keys: &[(String, String)]| {
+        midisidious::instrument(
+            r.program,
+            r.drums,
+            r.bank.as_deref(),
+            keys,
+            &banks,
+            ITEMS,
+            line,
+        )
+    };
+    let from = make(&lo)?;
+    let to = if lo == hi { from } else { make(&hi)? };
+    Ok((from, to))
+}
+
 /// A layer of `source` with every field at its default.
 fn plain_layer(source: Source) -> Layer {
     let pc = |v: f32| Var::fixed(Kind::Percent, v);
     Layer {
         source,
         pitch: Pitch::None,
+        tune: Var::fixed(Kind::Semis, 0.0),
         width: pc(0.5),
         glide: None,
         vibrato: None,
@@ -287,6 +323,7 @@ fn plain_layer(source: Source) -> Layer {
         gain: pc(1.0),
         pan: pc(0.0),
         delay: Var::fixed(Kind::Time, 0.0),
+        reverb: pc(0.0),
         lfo_gain: None,
         lfo_cutoff: None,
     }
@@ -548,6 +585,7 @@ impl Reader {
             gap: 0.0,
             priority: 5,
             length: None,
+            pitch: Var::fixed(Kind::Semis, 0.0),
             looped: false,
             layers: vec![],
             events: vec![],
@@ -819,21 +857,20 @@ impl Reader {
         if let Some(Some(kit)) = &d.drums {
             keys.insert(0, ("kit".into(), kit.clone()));
         }
-        let banks = midisidious::Banks::builtin();
-        let made = midisidious::instrument(
-            d.program,
-            d.drums.is_some(),
-            d.bank.as_deref(),
-            &keys,
-            &banks,
-            ITEMS,
-            d.line,
-        );
+        let recipe = Recipe {
+            program: d.program,
+            drums: d.drums.is_some(),
+            bank: d.bank,
+            keys,
+        };
+        let made = cook(&recipe, &[], d.line);
         match made {
-            Ok(instrument) => {
+            Ok((instrument, to)) => {
                 let i = Instrument {
                     name: d.name,
                     instrument,
+                    to,
+                    recipe,
                 };
                 match self.bank.instruments.iter().position(|x| x.name == i.name) {
                     Some(k) => self.bank.instruments[k] = i,
@@ -1242,6 +1279,7 @@ impl Reader {
             gap: 0.0,
             priority: 5,
             length: None,
+            pitch: Var::fixed(Kind::Semis, 0.0),
             looped: false,
             layers: vec![],
             events: vec![],
@@ -1257,6 +1295,15 @@ impl Reader {
                 }
                 "bus" => s.bus = self.get_bus(arg)?,
                 "gain" => s.gain = self.get(arg, &[Kind::Percent])?,
+                "pitch" => {
+                    let v = self.get(arg, &[Kind::Semis, Kind::Cents])?;
+                    let k = if v.kind == Kind::Cents { 0.01 } else { 1.0 };
+                    s.pitch = Var {
+                        kind: Kind::Semis,
+                        lo: v.lo * k,
+                        hi: v.hi * k,
+                    };
+                }
                 "max" => s.max = Some(self.get(arg, &[Kind::Int])?.lo.max(1.0) as u32),
                 "gap" => s.gap = self.get(arg, &[Kind::Time])?.lo,
                 "priority" => {
@@ -1753,11 +1800,9 @@ impl Reader {
             self.err(format!("`{name}`: an empty layer"));
             return;
         };
-        if src == "note" {
-            self.note_layer(s, &toks[1..]);
-            return;
-        }
+        let mut note = None;
         let source = match src {
+            "note" => Source::Note(self.bank.notes.len()),
             "sine" => Source::Sine,
             "triangle" => Source::Triangle,
             "saw" => Source::Saw,
@@ -1804,6 +1849,14 @@ impl Reader {
             l.width = w;
             i += 1;
         }
+        if src == "note" {
+            let Some((n, pitch, next)) = self.note_head(&name, toks) else {
+                return;
+            };
+            note = Some(n);
+            l.pitch = pitch;
+            i = next;
+        }
         if let Source::Noise(_) = source {
             let kind = match at(i) {
                 "white" => Some(NoiseKind::White),
@@ -1817,12 +1870,14 @@ impl Reader {
                 i += 1;
             }
         }
-        if let Ok(v) = value::parse(
-            self.constants
-                .get(at(i))
-                .map(String::as_str)
-                .unwrap_or(at(i)),
-        ) {
+        if note.is_none()
+            && let Ok(v) = value::parse(
+                self.constants
+                    .get(at(i))
+                    .map(String::as_str)
+                    .unwrap_or(at(i)),
+            )
+        {
             match v.kind {
                 Kind::Freq | Kind::Note => {
                     l.pitch = Pitch::Hz(v);
@@ -1849,6 +1904,66 @@ impl Reader {
         while i < toks.len() {
             let field = toks[i];
             i += 1;
+            if let Some(n) = note.as_mut() {
+                match field {
+                    "vel" => {
+                        let v = get!(&[Kind::Int]);
+                        if v.lo < 1.0 || v.hi > 127.0 {
+                            self.err(format!("`{name}`: `vel` is 1–127"));
+                            return;
+                        }
+                        (n.vel, n.vel_to) = (v.lo as u8, v.hi as u8);
+                        continue;
+                    }
+                    "hold" => {
+                        n.hold = Some(get!(&[Kind::Time]));
+                        continue;
+                    }
+                    "tune" => {
+                        let v = get!(&[Kind::Semis, Kind::Cents]);
+                        let k = if v.kind == Kind::Cents { 0.01 } else { 1.0 };
+                        l.tune = Var {
+                            kind: Kind::Semis,
+                            lo: v.lo * k,
+                            hi: v.hi * k,
+                        };
+                        continue;
+                    }
+                    "with" => {
+                        // the instrument's own settings, to the row's end
+                        let rest = &toks[i..];
+                        if rest.is_empty() || !rest.len().is_multiple_of(2) {
+                            self.err(format!(
+                                "`{name}`: `with` takes pairs of an instrument's settings (`with fm_index 3`)"
+                            ));
+                            return;
+                        }
+                        n.with = rest
+                            .chunks(2)
+                            .map(|p| (p[0].to_string(), p[1].to_string()))
+                            .collect();
+                        break;
+                    }
+                    "pwm" | "fm" | "sync" => {
+                        self.err(format!(
+                            "`{name}`: a `note` takes `{field}` from its instrument (`with {} …`)",
+                            if field == "fm" { "fm_index" } else { field }
+                        ));
+                        return;
+                    }
+                    _ => {}
+                }
+            }
+            if field == "fm"
+                && s.layers
+                    .last()
+                    .is_some_and(|p| matches!(p.source, Source::Note(_)))
+            {
+                self.err(format!(
+                    "`{name}`: a `note` does not modulate the next layer's `fm`"
+                ));
+                return;
+            }
             match field {
                 "glide" => {
                     let t = at(i);
@@ -1990,6 +2105,7 @@ impl Reader {
                 "gain" => l.gain = get!(&[Kind::Percent]),
                 "pan" => l.pan = get!(&[Kind::Percent]),
                 "delay" => l.delay = get!(&[Kind::Time]),
+                "reverb" => l.reverb = get!(&[Kind::Percent]),
                 "lfo" => match at(i) {
                     "gain" => {
                         i += 1;
@@ -2016,6 +2132,11 @@ impl Reader {
                 }
             }
         }
+        if let Some(n) = note {
+            let sc = self.scope();
+            self.note_refs.push(sc);
+            self.bank.notes.push(n);
+        }
         // one-shot steps are notes of their own, each with the whole
         // envelope, one step time apart (as synth.c plays its arpeggios)
         match steps {
@@ -2036,6 +2157,12 @@ impl Reader {
                             hi: v.hi + n as f32,
                             ..v
                         }),
+                        Pitch::None if matches!(l.source, Source::Note(_)) => {
+                            // a MIDI key is drawn by the note: the step tunes it
+                            c.tune.lo += n as f32;
+                            c.tune.hi += n as f32;
+                            Pitch::None
+                        }
                         Pitch::None => Pitch::Hz(Var::fixed(Kind::Freq, 440.0 * m)),
                     };
                     if let Some((Glide::Hz(g), t)) = l.glide {
@@ -2056,105 +2183,68 @@ impl Reader {
 }
 
 impl Reader {
-    /// `- note INSTR KEY [vel V] [hold T] [gain P%] [pan P%] [delay T]`
-    /// (D 12.3): INSTR is an `instrument`, `GM P` or `DRUMS[.KIT]`, and KEY
-    /// a note (`C5`) or a MIDI key (`38`).
-    fn note_layer(&mut self, s: &mut Sfx, toks: &[&str]) {
-        let name = s.name.clone();
+    /// The start of `- note INSTR KEY …` (D 12.9): INSTR is an
+    /// `instrument`, `GM P` or `DRUMS[.KIT]`, and KEY a note or frequency
+    /// (`C5`, `900..1800hz`) or a MIDI key (`38`, `60..64`). Gives the
+    /// note, its pitch unless it is a MIDI key, and where the fields start.
+    fn note_head(&mut self, name: &str, toks: &[&str]) -> Option<(NoteDef, Pitch, usize)> {
         let at = |i: usize| toks.get(i).copied().unwrap_or("");
-        let (from, mut i) = match at(0) {
+        let (from, i) = match at(1) {
             "" => {
                 self.err(format!("`{name}`: `note` needs an instrument and a key"));
-                return;
+                return None;
             }
-            "GM" => match at(1).parse::<u8>() {
-                Ok(p @ 1..=128) => (NoteInstrument::Gm(p), 2),
+            "GM" => match at(2).parse::<u8>() {
+                Ok(p @ 1..=128) => (NoteInstrument::Gm(p), 3),
                 _ => {
                     self.err(format!("`{name}`: `note GM P` takes a program 1–128"));
-                    return;
+                    return None;
                 }
             },
-            "DRUMS" => (NoteInstrument::Drums(None), 1),
+            "DRUMS" => (NoteInstrument::Drums(None), 2),
             d if d.starts_with("DRUMS.") => (
                 NoteInstrument::Drums(Some(d["DRUMS.".len()..].to_lowercase())),
-                1,
+                2,
             ),
-            n => (NoteInstrument::Named(n.to_string()), 1),
+            n => (NoteInstrument::Named(n.to_string()), 2),
         };
-        let key_tok = at(i);
-        let text = self
-            .constants
-            .get(key_tok)
-            .cloned()
-            .unwrap_or_else(|| key_tok.to_string());
-        let key = match (text.parse::<u8>(), value::parse(&text)) {
-            (Ok(k @ 0..=127), _) => k,
-            (_, Ok(v)) if v.kind == Kind::Note && !v.is_range() => {
-                (69.0 + 12.0 * (v.lo / 440.0).log2())
+        let text = self.constants.get(at(i)).map_or(at(i), String::as_str);
+        let (key, key_to, pitch) = match value::parse(text) {
+            Ok(v) if v.kind == Kind::Int && v.lo >= 0.0 && v.hi <= 127.0 => {
+                (v.lo as u8, v.hi as u8, Pitch::None)
+            }
+            Ok(v) if matches!(v.kind, Kind::Note | Kind::Freq) && v.lo > 0.0 => {
+                let k = (69.0 + 12.0 * (v.lo / 440.0).log2())
                     .round()
-                    .clamp(0.0, 127.0) as u8
+                    .clamp(0.0, 127.0) as u8;
+                (k, k, Pitch::Hz(v))
             }
             _ => {
                 self.err(format!(
                     "`{name}`: `note` needs a key, a note such as `C5` or a MIDI key 0–127"
                 ));
-                return;
+                return None;
             }
         };
-        i += 1;
-        let mut l = plain_layer(Source::Note(self.bank.notes.len()));
-        let mut note = NoteDef {
+        let note = NoteDef {
             from,
+            with: vec![],
             instrument: Default::default(),
+            to: Default::default(),
             key,
+            key_to,
             vel: 100,
-            hold: Var::fixed(Kind::Time, 0.2),
+            vel_to: 100,
+            hold: None,
         };
-        while i < toks.len() {
-            let (field, arg) = (toks[i], at(i + 1));
-            i += 2;
-            match field {
-                "vel" => match arg.parse::<u8>() {
-                    Ok(v @ 1..=127) => note.vel = v,
-                    _ => {
-                        self.err(format!("`{name}`: `vel` is 1–127"));
-                        return;
-                    }
-                },
-                "hold" | "gain" | "pan" | "delay" => {
-                    let kind = if matches!(field, "gain" | "pan") {
-                        Kind::Percent
-                    } else {
-                        Kind::Time
-                    };
-                    let Some(v) = self.get(arg, &[kind]) else {
-                        return;
-                    };
-                    match field {
-                        "hold" => note.hold = v,
-                        "gain" => l.gain = v,
-                        "pan" => l.pan = v,
-                        _ => l.delay = v,
-                    }
-                }
-                f => {
-                    self.err(format!("`{name}`: a `note` has no field `{f}`"));
-                    return;
-                }
-            }
-        }
-        let sc = self.scope();
-        self.note_refs.push(sc);
-        self.bank.notes.push(note);
-        s.layers.push(l);
+        Some((note, pitch, i + 1))
     }
 
     /// Looks up the instruments the `note` layers play.
     fn resolve_notes(&mut self) {
-        let banks = midisidious::Banks::builtin();
         for k in 0..self.bank.notes.len() {
             let sc = self.note_refs[k].clone();
-            let made = match self.bank.notes[k].from.clone() {
+            let recipe = match self.bank.notes[k].from.clone() {
                 NoteInstrument::Named(n) => {
                     let find = |n: &str| self.bank.instruments.iter().find(|i| i.name == n);
                     let found = sc
@@ -2163,20 +2253,25 @@ impl Reader {
                         .and_then(|ns| find(&format!("{ns}.{n}")))
                         .or_else(|| find(&n));
                     found
-                        .map(|i| i.instrument)
+                        .map(|i| i.recipe.clone())
                         .ok_or_else(|| format!("no instrument `{n}`"))
                 }
-                NoteInstrument::Gm(p) => {
-                    midisidious::instrument(Some(p - 1), false, None, &[], &banks, ITEMS, sc.line)
-                }
-                NoteInstrument::Drums(kit) => {
-                    let keys: Vec<(String, String)> =
-                        kit.into_iter().map(|k| ("kit".to_string(), k)).collect();
-                    midisidious::instrument(None, true, None, &keys, &banks, ITEMS, sc.line)
-                }
+                NoteInstrument::Gm(p) => Ok(Recipe {
+                    program: Some(p - 1),
+                    ..Recipe::default()
+                }),
+                NoteInstrument::Drums(kit) => Ok(Recipe {
+                    drums: true,
+                    keys: kit.into_iter().map(|k| ("kit".to_string(), k)).collect(),
+                    ..Recipe::default()
+                }),
             };
+            let made = recipe.and_then(|r| cook(&r, &self.bank.notes[k].with, sc.line));
             match made {
-                Ok(i) => self.bank.notes[k].instrument = i,
+                Ok((from, to)) => {
+                    let n = &mut self.bank.notes[k];
+                    (n.instrument, n.to) = (from, to);
+                }
                 Err(e) => self.mds_error(&sc.file, sc.line, "note", &e),
             }
         }

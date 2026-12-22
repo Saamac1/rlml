@@ -73,7 +73,9 @@ pub fn parse(tok: &str) -> Result<Var, String> {
         let hi = one(b)?;
         let lo = match one(a) {
             // the unit may be written once, after the range (`95..110hz`)
-            Ok((Kind::Int, _)) | Err(_) if hi.0 != Kind::Int => {
+            Ok((Kind::Int | Kind::Ratio, _)) | Err(_)
+                if !matches!(hi.0, Kind::Int | Kind::Ratio) =>
+            {
                 one(&format!("{a}{}", unit_of(b))).map_err(|_| bad(tok))?
             }
             Ok(v) => v,
@@ -245,5 +247,13 @@ mod tests {
         for t in [".5", "5.", "1.5ms", "1.5%", "hz", "H4", "0.5st", "SFX.STEP"] {
             assert!(parse(t).is_err(), "{t}");
         }
+    }
+
+    #[test]
+    fn a_decimal_range_shares_its_unit() {
+        let v = parse("5.5..6.5hz").unwrap();
+        assert_eq!((v.kind, v.lo, v.hi), (Kind::Freq, 5.5, 6.5));
+        let r = parse("0.5..1.4").unwrap();
+        assert_eq!((r.kind, r.lo, r.hi), (Kind::Ratio, 0.5, 1.4));
     }
 }

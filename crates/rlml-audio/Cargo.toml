@@ -8,7 +8,7 @@ description = "RLML's sound circuit (äänipiiri): synthesis, mixing and WAV ren
 cpal = { version = "0.15", optional = true }
 rtrb = "0.3"
 # MIDI-musiikki: midisidiouksen Rust-versio sen omassa repossa (C-version vieressä)
-midisidious = { git = "https://github.com/Saamac1/midisidious", rev = "64ff003f249cda2f51b0d31707ebcb47fde42bb5" }
+midisidious = { git = "https://github.com/Saamac1/midisidious", rev = "6a77818e5a2e133d13a8a893b97f1c29b7d9c5df" }
 # Puhe: kuiskaaja-rust, suomenkielinen formanttisyntetisaattori
 kuiskaaja = { git = "https://github.com/Saamac1/kuiskaaja-rust", rev = "0f7597963acd405bb018b3dd2ef1dd19e62804d0" }
 symphonia = { version = "0.5", default-features = false, features = ["wav", "pcm", "ogg", "vorbis", "mp3"] }
