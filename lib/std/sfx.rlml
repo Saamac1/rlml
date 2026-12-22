@@ -2,9 +2,7 @@
 
 > Vakiokirjaston äänet (STD 9, dataformaatit luku 12). Äänet on
 > tehty midisidiouksen soittimilla ja äänipiirin omilla kerroksilla, ja
-> jokainen on valittu kuuntelemalla. Muutama (meri, ruuma, narina, hiipiminen,
-> sytytyslanka ja SFX.BLAST) on vielä Kapteeni Aaltolan synth.c:n mukainen.
-> Peli käyttää niitä nimillä
+> jokainen on valittu kuuntelemalla. käyttää niitä nimillä
 > (`play(SFX.DOOR)`, kartan `room ROOM.CAVE ambience AMB.CAVE`) ja korvaa
 > minkä tahansa `override`-lohkolla (`override sfx STD.SFX.DOOR`).
 >
@@ -52,16 +50,18 @@ instrument INSTR.KNOCK program 116
 
 ## Taustaäänet
 
-> Meri ja tuuli lokkeineen ja narinoineen, laivan ruuma ja
-> hengittävä luola.
+> Meri yöllä: vähän vettä, ja tuuli soi köysissä kahtena vihellyksenä. Mukana
+> lokki ja hento narina.
 
 sfx AMB.SEA bus 4 loop gain 50%
-- noise low 420hz q 0.7 gain 30% lfo gain 0.11hz 57% lfo cutoff 0.11hz 180hz
-- noise band 1800hz q 0.5 gain 5% lfo gain 0.07hz 80%
-- noise band 650hz q 1.4 gain 7% lfo gain 0.06hz 71% lfo cutoff 0.045hz 350hz
+- noise low 380hz q 0.7 gain 28% lfo gain 0.09hz 55% lfo cutoff 0.09hz 160hz
+- noise band 1100hz q 0.7 gain 7% lfo gain 0.077hz 85% lfo cutoff 0.077hz 450hz pan 25%
+- noise band 620hz q 5 gain 9% lfo gain 0.061hz 80% lfo cutoff 0.047hz 260hz pan -40%
+- noise band 940hz q 7 gain 6% lfo gain 0.083hz 95% lfo cutoff 0.071hz 330hz pan 45%
+- noise band 3600hz q 0.6 gain 2% lfo gain 0.11hz 70%
 events:
 - SFX.GULL every 4s..13s pan -80..80%
-- SFX.CREAK every 5s..15s
+- SFX.CREAK every 6s..16s gain 400% pan -50..50%
 
 > Laivan ruuma: meri jylisee lankkujen takana, ja runko narahtaa välillä.
 
