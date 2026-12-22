@@ -374,9 +374,16 @@ sfx SFX.UNLOCK bus 1 gain 86%
 
 ## Ruuti
 
-sfx SFX.FUSE bus 1 gap 100ms
-- noise high 3khz q 0.8 env 1ms 30ms gain 12%
-- noise band 6khz q 2 env 1ms 15ms gain 6%
+> Palava sytytyslanka: hento sihinä ja viisi satunnaista kipinää. Peli toistaa
+> sitä niin kauan kuin lanka palaa.
+
+sfx SFX.FUSE bus 1 gap 100ms gain 53%
+- noise band 5200hz q 0.9 lfo gain 37hz 60% env 15ms 190ms gain 13%
+- noise high 4200hz q 1.2 delay 0..34ms env 0ms 6ms pan -25% gain 26%
+- noise high 4900hz q 1.2 delay 34..68ms env 0ms 11ms pan 20% gain 15%
+- noise high 5600hz q 1.2 delay 68..102ms env 0ms 16ms pan 0% gain 22%
+- noise high 4200hz q 1.2 delay 102..136ms env 0ms 6ms pan -15% gain 26%
+- noise high 4900hz q 1.2 delay 136..170ms env 0ms 11ms pan 30% gain 15%
 
 > Räjähdys: särötetty pamaus, tritonus ja yli kolmen sekunnin leveä jyrinä.
 > Joukon kovin ääni, tarkoituksella lähellä ylärajaa.
