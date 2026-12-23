@@ -33,7 +33,7 @@ pub fn load(files: &MemFiles, main: &str) -> Result<Model, String> {
 }
 
 /// The bundle's sound files (`"blobs": {path: base64}`): MIDI songs, their
-/// `.himmeli.cfg` and samples, by their paths from the game's folder.
+/// `.mid.cfg` and samples, by their paths from the game's folder.
 pub type Blobs = std::collections::BTreeMap<String, Vec<u8>>;
 
 /// Standard base64 (RFC 4648, with or without `=`).

@@ -32,7 +32,7 @@ Jokainen laji soi efektikirjaston äänellä (alla). Askel on puuta, ja tilen om
 
 Puheäänet ovat kuiskaajan esiasetuksia (dataformaatit, luku [12.10](../dataformaatit/12-aanten-ilmoitukset.md#1210-puhe-voice-ja-mood)). Puhuja saa äänen komponentilla `- voice VOICE.MAN`, ja asetuksella `speech all` kertoja lukee lokin viestit. Musiikki ja taustaäänet väistävät puhetta 50 %:iin (`duck 2 4 under 3`).
 
-**MIDI-oletussoittimet** (dataformaatit, luku [12.9](../dataformaatit/12-aanten-ilmoitukset.md#129-midi-kappaleet-ja-soittimet)). General MIDI -soittimet ja -rummut tulevat midisidiouksesta, joten STD ei toimita omia soittimia. Kappaleen kanava saa soittimensa kappaleen soitinvaihdoista, ja tehoste soittaa saman soittimen kerroksella `note GM P` tai rummut kerroksella `note DRUMS NUOTTI`. Peli muuttaa kappaleen soittimia kappaleen vieressä olevalla `.himmeli.cfg`-tiedostolla tai `midi`-ilmoituksen kohdilla, ja omat tehostesoittimensa se kirjoittaa `instrument`-lohkoina:
+**MIDI-oletussoittimet** (dataformaatit, luku [12.9](../dataformaatit/12-aanten-ilmoitukset.md#129-midi-kappaleet-ja-soittimet)). General MIDI -soittimet ja -rummut tulevat midisidiouksesta, joten STD ei toimita omia soittimia. Kappaleen kanava saa soittimensa kappaleen soitinvaihdoista, ja tehoste soittaa saman soittimen kerroksella `note GM P` tai rummut kerroksella `note DRUMS NUOTTI`. Peli muuttaa kappaleen soittimia kappaleen vieressä olevalla `.mid.cfg`-tiedostolla tai `midi`-ilmoituksen kohdilla, ja omat tehostesoittimensa se kirjoittaa `instrument`-lohkoina:
 
 ```
 instrument INSTR.BASS program 34

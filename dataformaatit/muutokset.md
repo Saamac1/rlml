@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 23.12.2026 (MIDI-kappaleen asetustiedosto):** kappaleen `teema.mid` asetustiedosto on nyt `teema.mid.cfg` (ennen `teema.mid.himmeli.cfg`, luku [12.9](12-aanten-ilmoitukset.md#129-midi-kappaleet-ja-soittimet)). Vanha nimi luetaan yhä, jos uutta ei ole, ja lataus varoittaa siitä.
+
 **Muutokset 22.12.2026 (kielet ja modaalisynteesi):** soittimilla on uudet aallot `wave string` (näpätty kieli) ja `wave modal` (isku ja hankaus, `material`) sekä pankit `fantasy` ja `chiptune` (luku [12.9](12-aanten-ilmoitukset.md#129-midi-kappaleet-ja-soittimet)). GM-soittimet 7, 10, 13, 25, 31, 33–35 ja 47 soivat uusilla malleilla, ja entiset versiot ovat pankissa `chiptune`.
 
 **Muutokset 21.12.2026 (nuotit tehosteissa):** kerros `note` kulkee saman ketjun läpi kuin muut lähteet, joten `glide`, `vibrato`, `steps`, `ring`, `drive`, suodin, `env` ja `lfo` toimivat sille (luku [12.9](12-aanten-ilmoitukset.md#129-midi-kappaleet-ja-soittimet)). Uudet kentät ovat `tune` ja `with avain arvo …`, joka säätää soitinta kerroksessa. Nuotin sävel voi olla taajuus, ja sävel, `vel` ja soittimen lukuarvot voivat olla välejä, jotka arvotaan joka soitolla. Silmukassa nuotti soi oletuksena koko ajan. `sfx`-otsikon uusi kenttä `pitch` siirtää kaikkia kerroksia yhdessä (luku [12.5](12-aanten-ilmoitukset.md#125-tehosteet-sfx)), ja kerroksen kenttä `reverb` lähettää sen kaikuun tilasta riippumatta. `play`-kutsun `pitch` virittää rummun eikä enää vaihda sitä toiseen.

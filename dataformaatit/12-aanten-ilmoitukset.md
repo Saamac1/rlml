@@ -18,7 +18,7 @@ preload midi "voitto.mid" as SONG.VICTORY bus BUS_MUSIC
 ```
 
 - **`audio`** ilmoittaa valmiin äänen. Muodot ovat WAV (PCM 8, 16, 24 ja 32 bittiä sekä liukuluku), OGG Vorbis ja MP3, ja muoto tunnistetaan tiedoston sisällöstä. Laji tulee sanasta eikä tiedostopäätteestä. Tuntematon tai rikkinäinen tiedosto on latausvirhe, joka kertoo tiedoston ja syyn.
-- **`midi`** ilmoittaa MIDI-kappaleen (SMF, tyyppi 0 tai 1). Soittimet tulevat kappaleen vieressä olevasta `.himmeli.cfg`-tiedostosta ja ilmoituksen kohdista (luku [12.9](#129-midi-kappaleet-ja-soittimet)). Otsikon `bank NIMI` valitsee äänipankin.
+- **`midi`** ilmoittaa MIDI-kappaleen (SMF, tyyppi 0 tai 1). Soittimet tulevat kappaleen vieressä olevasta `.mid.cfg`-tiedostosta (`teema.mid.cfg`) ja ilmoituksen kohdista (luku [12.9](#129-midi-kappaleet-ja-soittimet)). Otsikon `bank NIMI` valitsee äänipankin.
 - `as NIMI` antaa äänelle nimen, jolla siihen viitataan. Nimi kuuluu yhteiseen nimiavaruuteen (luku [4.3](04-nimiavaruudet.md#43-nimiavaruuteen-kuuluvat-nimet)), ja ryhmä (`SFX.*`) kattaa koko ryhmän.
 - **Määreet** rivin lopussa:
   - `stream` soittaa äänen virtana, joka puretaan soiton aikana. Ilman sitä ääni puretaan kokonaan muistiin. Musiikki ja pitkät taustaäänet kannattaa soittaa virtana. Lyhyt tehoste virtana antaa latausvaroituksen, koska virran alku voi viivästyä.
@@ -278,7 +278,7 @@ game ADVENTURE
 
 MIDI-kappaleet ja `note`-kerrokset soittaa midisidious, ja soittimet kirjoitetaan sen avaimilla. Sama kappale kuulostaa samalta kuin midisidiouksen omilla työkaluilla.
 
-**Kappale.** Kanavien soittimet tulevat General MIDI -oletuksista kappaleen soitinvaihtojen mukaan. Jos kappaleen vieressä on tiedosto `TIEDOSTO.himmeli.cfg` (midisidiouksen INI-asetukset), se luetaan. `midi`-ilmoituksen kohdat kirjoitetaan sen jälkeen, ja ne voittavat tiedoston:
+**Kappale.** Kanavien soittimet tulevat General MIDI -oletuksista kappaleen soitinvaihtojen mukaan. Jos kappaleen vieressä on tiedosto `TIEDOSTO.cfg`, esimerkiksi `teema.mid.cfg` (midisidiouksen INI-asetukset), se luetaan. `midi`-ilmoituksen kohdat kirjoitetaan sen jälkeen, ja ne voittavat tiedoston:
 
 ```
 midi "teema.mid" as SONG.THEME loop from 4s bus BUS_MUSIC bank scifi
@@ -290,7 +290,7 @@ midi "teema.mid" as SONG.THEME loop from 4s bus BUS_MUSIC bank scifi
 - 10 kit orchestra
 ```
 
-- Kohta alkaa osiolla, kuten himmeli.cfg: `song` (koko kappale), `default` (kaikki kanavat), kanava `1`–`16`, `program P` (soitin 1–128 millä tahansa kanavalla) tai `KANAVA program P`. Sen jälkeen tulevat arvoparit `avain arvo`. Avaimet, arvot ja rajat ovat samat kuin himmeli.cfg:ssä, ja virhe kertoo rivin.
+- Kohta alkaa osiolla, kuten tiedostossa: `song` (koko kappale), `default` (kaikki kanavat), kanava `1`–`16`, `program P` (soitin 1–128 millä tahansa kanavalla) tai `KANAVA program P`. Sen jälkeen tulevat arvoparit `avain arvo`. Avaimet, arvot ja rajat ovat samat kuin asetustiedostossa, ja virhe kertoo rivin.
 - **Etusija** kasvaa tässä järjestyksessä: GM-oletus, äänipankin `[DEFAULT]`, äänipankin `[program P]`, `default`, `program P`, kanava ja lopuksi `KANAVA program P`.
 - **`bank NIMI`** otsikossa valitsee äänipankin, kuten `[song] bank`. Midisidiouksen pankit ovat `scifi` (dronet ja avaruus), `fantasy` (keskiajan ja renessanssin soittimia) ja `chiptune` (C64, NES ja Game Boy, kaikki 128 soitinta).
 - **`loop`** soittaa kappaleen silmukkana. Silmukka palaa kohtaan `loop from AIKA`, kappaleen merkkitapahtumaan (meta-tapahtuma marker) `loop` tai kappaleen alkuun, tässä järjestyksessä.

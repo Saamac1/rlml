@@ -42,7 +42,7 @@ fn game(name: &str, src: &str, cfg: Option<&str>) -> PathBuf {
         midi(&[(60, 0, 1), (64, 1, 1), (67, 2, 2)]),
     )
     .unwrap();
-    let cfg_path = dir.join("song.mid.himmeli.cfg");
+    let cfg_path = dir.join("song.mid.cfg");
     match cfg {
         Some(c) => std::fs::write(&cfg_path, c).unwrap(),
         None => {
@@ -193,4 +193,21 @@ fn a_sound_can_be_the_music() {
     e.set_music(Some(0), RATE / 10, 0);
     let _ = e.render_for(0.5);
     assert_eq!((e.music(), e.active()), (Some(0), 0));
+}
+
+#[test]
+fn the_old_name_of_the_settings_file_still_works_with_a_warning() {
+    let src = "midi \"song.mid\" as SONG.A\n";
+    let path = game("oldname", src, Some("[song]\nreverb = 0.5\n"));
+    let dir = path.parent().unwrap();
+    std::fs::rename(dir.join("song.mid.cfg"), dir.join("song.mid.himmeli.cfg")).unwrap();
+    let old = parse::read_file(&path).unwrap();
+    assert!(old.errors.is_empty(), "{:?}", old.errors);
+    assert_eq!(old.warnings.len(), 1, "{:?}", old.warnings);
+    assert!(old.warnings[0].text.contains("song.mid.cfg"));
+    // the new name wins, without a warning; its settings are really read
+    std::fs::write(dir.join("song.mid.cfg"), "[1]\nwave = kazoo\n").unwrap();
+    let new = parse::read_file(&path).unwrap();
+    assert!(new.warnings.is_empty(), "{:?}", new.warnings);
+    assert!(new.errors[0].text.contains("kazoo"), "{:?}", new.errors);
 }
