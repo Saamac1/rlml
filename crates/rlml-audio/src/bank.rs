@@ -70,7 +70,7 @@ pub struct Recipe {
 }
 
 /// `instrument INSTR.X [program P] [bank B] [drums [KIT]]` (D 12.3):
-/// midisidious's settings, by the keys of `.himmeli.cfg`.
+/// midisidious's settings, by the keys of `.mid.cfg`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Instrument {
     pub name: String,

@@ -157,7 +157,7 @@ pub fn read_game(files: &[GameFile], root: &std::path::Path) -> Read {
 /// files in memory, not on a disk.
 pub type Blobs = Box<dyn Fn(&std::path::Path) -> Result<Vec<u8>, String>>;
 
-/// As [`read_game`], with the sound files (MIDI, `.himmeli.cfg`, samples)
+/// As [`read_game`], with the sound files (MIDI, `.mid.cfg`, samples)
 /// read through `blobs` when it is given. A `stream` is then decoded
 /// whole, as there is no thread to decode it while it plays.
 pub fn read_game_from(files: &[GameFile], root: &std::path::Path, blobs: Option<Blobs>) -> Read {
@@ -696,7 +696,7 @@ impl Reader {
 
     /// `midi "FILE" as NAME [loop [from T]] [bus N] [gain P%] [bank B]`
     /// (D 12.1): midisidious plays the song with the settings of the
-    /// `FILE.himmeli.cfg` beside it, and the block's items go over them.
+    /// `FILE.cfg` (`theme.mid.cfg`) beside it, and the block's items go over them.
     fn midi(&mut self, t: &str) -> Block {
         let Some((file, rest)) = quoted(t.strip_prefix("midi").unwrap_or("").trim_start()) else {
             self.err("`midi` is `midi \"FILE\" as NAME`");
@@ -772,7 +772,7 @@ impl Reader {
         Block::Midi(Box::new(m))
     }
 
-    /// `- SECTION KEY VALUE …`: the section as in `.himmeli.cfg` (`song`,
+    /// `- SECTION KEY VALUE …`: the section as in `.mid.cfg` (`song`,
     /// `default`, a channel `3`, `program 49` or `3 program 49`), then its
     /// settings.
     fn midi_item(&mut self, m: &mut MidiDef, toks: &[&str]) {
@@ -929,12 +929,27 @@ impl Reader {
                 return;
             }
         };
-        let mut cfg_path = path.clone().into_os_string();
-        cfg_path.push(".himmeli.cfg");
-        let cfg = self
-            .bytes(std::path::Path::new(&cfg_path))
-            .ok()
-            .and_then(|b| String::from_utf8(b).ok());
+        let beside = |r: &Reader, suffix: &str| {
+            let mut p = path.clone().into_os_string();
+            p.push(suffix);
+            r.bytes(std::path::Path::new(&p))
+                .ok()
+                .and_then(|b| String::from_utf8(b).ok())
+        };
+        let cfg = beside(self, ".cfg").or_else(|| {
+            // the name before 23.12.2026
+            let old = beside(self, ".himmeli.cfg")?;
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            self.warnings.push(Note {
+                file: file.clone(),
+                line,
+                text: format!(
+                    "`{}`: the settings file {name}.himmeli.cfg is now called {name}.cfg",
+                    song.name
+                ),
+            });
+            Some(old)
+        });
         let shown = path
             .file_name()
             .map(|f| f.to_string_lossy().into_owned())
