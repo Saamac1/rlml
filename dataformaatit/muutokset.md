@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 23.12.2026 (puheen klusiilit):** uusi kuiskaaja lausuu puheen k:n, p:n ja t:n selvemmin. Repliikit pitenevät hieman, koska hiljaisuus ennen klusiilia on neljänneksen pidempi. Syntaksi ei muutu.
+
 **Muutokset 23.12.2026 (MIDI-kappaleen asetustiedosto):** kappaleen `teema.mid` asetustiedosto on nyt `teema.mid.cfg` (ennen `teema.mid.himmeli.cfg`, luku [12.9](12-aanten-ilmoitukset.md#129-midi-kappaleet-ja-soittimet)). Vanha nimi luetaan yhä, jos uutta ei ole, ja lataus varoittaa siitä.
 
 **Muutokset 22.12.2026 (kielet ja modaalisynteesi):** soittimilla on uudet aallot `wave string` (näpätty kieli) ja `wave modal` (isku ja hankaus, `material`) sekä pankit `fantasy` ja `chiptune` (luku [12.9](12-aanten-ilmoitukset.md#129-midi-kappaleet-ja-soittimet)). GM-soittimet 7, 10, 13, 25, 31, 33–35 ja 47 soivat uusilla malleilla, ja entiset versiot ovat pankissa `chiptune`.

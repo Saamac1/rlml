@@ -493,7 +493,7 @@ dependencies = [
 [[package]]
 name = "kuiskaaja"
 version = "0.1.0"
-source = "git+https://github.com/Saamac1/kuiskaaja-rust?rev=0f7597963acd405bb018b3dd2ef1dd19e62804d0#0f7597963acd405bb018b3dd2ef1dd19e62804d0"
+source = "git+https://github.com/Saamac1/kuiskaaja-rust?rev=1b695f5680d690d275ef86de01ada1c67958cf18#1b695f5680d690d275ef86de01ada1c67958cf18"
 
 [[package]]
 name = "lazy_static"
