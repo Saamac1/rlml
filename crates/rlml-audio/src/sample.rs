@@ -52,7 +52,7 @@ impl std::fmt::Debug for Pcm {
 }
 
 impl Pcm {
-    fn empty(rate: u32, channels: usize) -> Pcm {
+    pub(crate) fn empty(rate: u32, channels: usize) -> Pcm {
         Pcm {
             rate,
             channels,
@@ -67,12 +67,7 @@ impl Pcm {
     /// Samples given in memory (tests, generated sounds).
     pub fn from_samples(rate: u32, channels: usize, samples: &[f32]) -> Pcm {
         let p = Pcm::empty(rate, channels);
-        let mut w = Writer {
-            pcm: &p,
-            buf: Vec::with_capacity(CHUNK),
-            chunk: 0,
-            values: 0,
-        };
+        let mut w = Writer::new(&p);
         w.push(samples).expect("too long");
         w.finish();
         p
@@ -114,15 +109,25 @@ impl Pcm {
     }
 }
 
-struct Writer<'a> {
-    pcm: &'a Pcm,
+/// Fills a [`Pcm`] from the front.
+pub(crate) struct Writer<P: std::ops::Deref<Target = Pcm>> {
+    pcm: P,
     buf: Vec<f32>,
     chunk: usize,
     values: usize,
 }
 
-impl Writer<'_> {
-    fn push(&mut self, mut s: &[f32]) -> Result<(), String> {
+impl<P: std::ops::Deref<Target = Pcm>> Writer<P> {
+    pub(crate) fn new(pcm: P) -> Writer<P> {
+        Writer {
+            pcm,
+            buf: Vec::with_capacity(CHUNK),
+            chunk: 0,
+            values: 0,
+        }
+    }
+
+    pub(crate) fn push(&mut self, mut s: &[f32]) -> Result<(), String> {
         while !s.is_empty() {
             let n = (CHUNK - self.buf.len()).min(s.len());
             self.buf.extend_from_slice(&s[..n]);
@@ -151,7 +156,7 @@ impl Writer<'_> {
         Ok(())
     }
 
-    fn finish(mut self) {
+    pub(crate) fn finish(mut self) {
         let _ = self.flush();
         self.pcm.done.store(true, Ordering::Release);
     }
@@ -212,12 +217,7 @@ fn open_source(media: Box<dyn symphonia::core::io::MediaSource>) -> Result<Sourc
 /// Decodes all of `src` into `pcm`. More than two channels keep the first
 /// two.
 fn decode(mut src: Source, pcm: &Pcm) -> Result<(), String> {
-    let mut w = Writer {
-        pcm,
-        buf: Vec::with_capacity(CHUNK),
-        chunk: 0,
-        values: 0,
-    };
+    let mut w = Writer::new(pcm);
     let mut buf: Option<SampleBuffer<f32>> = None;
     let mut two = vec![];
     loop {

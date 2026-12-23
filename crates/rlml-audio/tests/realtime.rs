@@ -45,7 +45,9 @@ fn play_and_render_do_not_allocate() {
          sfx SFX.NOTES\n- note INSTR.CHIME C5..E5 hold 50ms glide +5st 90ms low 3khz drive 20% with fm_index 1..4\n- note GM 49 E5 hold 80ms delay 20ms\n- note DRUMS 38\n\n\
          midi \"tests/fixtures/tune.mid\" as SONG.A loop bus 2\n- song reverb 0.3\n\n\
          midi \"tests/fixtures/tune.mid\" as SONG.B\n\n\
-         duck BUS_SFX under SONG.B to 60%\n"
+         duck BUS_SFX under SONG.B to 60%\n\n\
+         voice VOICE.V base nainen\n\n\
+         midi \"tests/fixtures/sung.mid\" as SONG.SUNG loop from 500ms\n- sing VOICE.V\n"
     );
     let mut r = parse::read(&src, false);
     assert!(r.errors.is_empty(), "{:?}", r.errors);
@@ -65,6 +67,9 @@ fn play_and_render_do_not_allocate() {
     }
     let ambiences = [ambiences[0], r.bank.find("AMB.ST"), ambiences[2]];
     let notes = r.bank.find("SFX.NOTES").unwrap();
+    // the singing is rendered off the audio thread, as the stream is
+    let sung = r.bank.find_song("SONG.SUNG").unwrap();
+    r.bank.songs[sung].singing.as_ref().unwrap().finish();
     let mut e = Engine::new(r.bank, 7);
     let mut out = vec![0.0f32; 512 * 2];
     WATCH.store(true, Ordering::Relaxed);
@@ -86,7 +91,7 @@ fn play_and_render_do_not_allocate() {
         if k % 30 == 0 {
             // the music changes, cross-fading, and a stinger plays over it
             e.set_music(
-                [Some(0), Some(1), None][k / 30 % 3],
+                [Some(0), Some(1), Some(sung), None][k / 30 % 4],
                 4410,
                 (k as u32 * 7) % 1500,
             );

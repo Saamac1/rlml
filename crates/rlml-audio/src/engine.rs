@@ -47,6 +47,7 @@ struct Player {
     /// The fade-in: its gain now, and how much it rises a sample.
     level: f32,
     rise: f32,
+    singing: crate::singing::Voice,
 }
 
 impl Player {
@@ -63,6 +64,7 @@ impl Player {
             stopping: false,
             level: 1.0,
             rise: 0.0,
+            singing: Default::default(),
         }
     }
 
@@ -71,6 +73,7 @@ impl Player {
         self.mds.play_from(Some(s.song.clone()), from_ms);
         self.mds
             .set_loop(if looped { Some(s.loop_from) } else { None });
+        self.singing.start(s.singing.clone(), self.mds.position());
         self.song = Some(i);
         self.bus = s.bus;
         self.gain = s.gain;
@@ -82,6 +85,7 @@ impl Player {
     fn stop(&mut self, fade: u32) {
         if fade <= 1 {
             self.mds.play(None);
+            self.singing.start(None, 0);
             self.song = None;
         } else {
             self.mds.stop(fade as f32 / RATE as f32);
@@ -99,10 +103,13 @@ impl Player {
         if self.song.is_none() {
             return;
         }
+        // the song runs on while its singer still sings
+        self.mds.hold(self.singing.sings(self.mds.position()));
         let g = self.gain * MUSIC_LEVEL;
         for s in bus {
             let (mut l, mut r) = (0.0, 0.0);
-            self.mds.sample(&mut l, &mut r);
+            let x = self.singing.sample(self.mds.position());
+            self.mds.sample_with(&mut l, &mut r, [x; 2]);
             self.level = (self.level + self.rise).min(1.0);
             s[0] += l * g * self.level;
             s[1] += r * g * self.level;
@@ -840,6 +847,9 @@ impl Engine {
     /// Plays song `i` once as the music and renders it until it ends (at
     /// most `max_sec`), as `rlml audio` does.
     pub fn render_song(&mut self, song: usize, max_sec: f32) -> Vec<f32> {
+        if let Some(s) = self.bank.songs.get(song).and_then(|s| s.singing.as_ref()) {
+            s.finish();
+        }
         self.set_music(Some(song), 0, 0);
         self.players[self.music].mds.set_loop(None);
         self.render_out(max_sec)

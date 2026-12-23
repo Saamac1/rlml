@@ -211,3 +211,141 @@ fn the_old_name_of_the_settings_file_still_works_with_a_warning() {
     assert!(new.warnings.is_empty(), "{:?}", new.warnings);
     assert!(new.errors[0].text.contains("kazoo"), "{:?}", new.errors);
 }
+
+/// Reads `src` beside `sung.mid`: four piano notes on channel 1, and the
+/// words "laa la lu" (C4 E4 G4, a beat each) on channel 2.
+fn sung(name: &str, src: &str) -> parse::Read {
+    let path = game(name, src, None);
+    std::fs::write(
+        path.with_file_name("sung.mid"),
+        include_bytes!("fixtures/sung.mid"),
+    )
+    .unwrap();
+    parse::read_file(&path).unwrap()
+}
+
+const VOICE: &str = "voice VOICE.V base nainen\n\n";
+
+/// The left channel.
+fn left(x: &[f32]) -> Vec<f32> {
+    x.iter().step_by(2).copied().collect()
+}
+
+#[test]
+fn a_singer_takes_the_melody() {
+    let r = sung(
+        "sing",
+        &format!(
+            "{VOICE}midi \"sung.mid\" as SONG.PLAIN\n\n\
+             midi \"sung.mid\" as SONG.SUNG\n- sing VOICE.V\n\n\
+             midi \"sung.mid\" as SONG.SILENT\n- sing VOICE.V gain 0%\n\n\
+             midi \"sung.mid\" as SONG.BOTH\n- sing gain 0% with melody\n- 1 volume 0.5\n"
+        ),
+    );
+    // no voice in RLML nor in the file
+    assert_eq!(r.errors.len(), 1, "{:?}", r.errors);
+    assert!(r.errors[0].text.contains("needs a voice"));
+    let r = sung(
+        "sing",
+        &format!(
+            "{VOICE}midi \"sung.mid\" as SONG.PLAIN\n\n\
+             midi \"sung.mid\" as SONG.SUNG\n- sing VOICE.V\n\n\
+             midi \"sung.mid\" as SONG.SILENT\n- sing VOICE.V gain 0%\n\n\
+             midi \"sung.mid\" as SONG.BOTH\n- sing VOICE.V gain 0% with melody\n"
+        ),
+    );
+    assert!(r.errors.is_empty(), "{:?}", r.errors);
+    let ons = |i: usize| {
+        let song = &r.bank.songs[i].song;
+        let on = midisidious::ev::ON;
+        song.events.iter().filter(|e| e.kind == on).count()
+    };
+    assert_eq!([ons(0), ons(1), ons(2), ons(3)], [7, 4, 4, 7]);
+    let render = |i| left(&Engine::new(r.bank.clone(), 1).render_song(i, 10.0));
+    let (sung, silent) = (render(1), render(2));
+    let voice: Vec<f32> = sung.iter().zip(&silent).map(|(a, b)| a - b).collect();
+    let second = RATE as usize / 2;
+    for beat in 0..3 {
+        let level = rms(&voice[beat * second + 4410..(beat + 1) * second - 4410]);
+        assert!(level > 0.01, "beat {beat}: {level}");
+    }
+    assert!(rms(&voice[3 * second + 11_025..4 * second]) < 1e-3);
+}
+
+/// The song's position leads the singing: over a loop, and from the middle.
+#[test]
+fn the_singing_keeps_the_songs_time() {
+    let r = sung(
+        "sing-loop",
+        &format!(
+            "{VOICE}midi \"sung.mid\" as SONG.A loop\n- sing VOICE.V\n- 1 volume 0\n- song reverb 0\n"
+        ),
+    );
+    assert!(r.errors.is_empty(), "{:?}", r.errors);
+    r.bank.songs[0].singing.as_ref().unwrap().finish();
+    let mut e = Engine::new(r.bank.clone(), 1);
+    e.set_music(Some(0), 0, 0);
+    let x = left(&e.render_for(4.0));
+    // the last note ends on the song's last sample, which plays too
+    let song = 2 * RATE as usize + 1;
+    let (a, b) = (&x[4410..song - 4410], &x[song + 4410..2 * song - 4410]);
+    let d: Vec<f32> = a.iter().zip(b).map(|(a, b)| a - b).collect();
+    assert!(rms(a) > 0.01);
+    assert!(rms(&d) < rms(a) * 0.01, "{} {}", rms(&d), rms(a));
+    let mut e = Engine::new(r.bank, 1);
+    e.set_music(Some(0), 0, 1000);
+    let y = left(&e.render_for(0.5));
+    let d: Vec<f32> = y[4410..17_640]
+        .iter()
+        .zip(&x[RATE as usize + 4410..])
+        .map(|(a, b)| a - b)
+        .collect();
+    assert!(rms(&d) < rms(a) * 0.05, "{}", rms(&d));
+    // it stops with the song
+    e.set_music(None, 441, 0);
+    let _ = e.render_for(0.1);
+    assert!(rms(&e.render_for(0.3)) < 1e-4);
+}
+
+/// What is not rendered yet is silent, and the singing joins in its place.
+#[test]
+fn singing_that_is_late_joins_the_song() {
+    let r = sung(
+        "sing-late",
+        &format!(
+            "{VOICE}midi \"sung.mid\" as SONG.A loop\n- sing VOICE.V\n- 1 volume 0\n- song reverb 0\n"
+        ),
+    );
+    let singing = r.bank.songs[0].singing.clone().unwrap();
+    let mut e = Engine::new(r.bank.clone(), 1);
+    e.set_music(Some(0), 0, 0);
+    assert!(rms(&e.render_for(0.5)) < 1e-6);
+    singing.prepare();
+    while !singing.ready() {
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    assert!(rms(&e.render_for(0.5)) > 0.01);
+}
+
+#[test]
+fn a_song_without_lyrics_cannot_be_sung() {
+    let r = sung(
+        "sing-errors",
+        &format!(
+            "{VOICE}midi \"song.mid\" as SONG.A\n- 1 volume 1\n- sing VOICE.V\n\n\
+             midi \"sung.mid\" as SONG.B\n- sing VOICE.NONE\n\n\
+             midi \"sung.mid\" as SONG.C\n- sing VOICE.V loudly\n\n\
+             midi \"sung.mid\" as SONG.D\n- sing VOICE.V\n- sing VOICE.V\n"
+        ),
+    );
+    let mut e: Vec<(usize, &str)> = r.errors.iter().map(|e| (e.line, &*e.text)).collect();
+    e.sort();
+    assert_eq!(e.len(), 4, "{e:?}");
+    assert_eq!([e[0].0, e[1].0, e[2].0, e[3].0], [5, 8, 11, 15], "{e:?}");
+    assert!(
+        e[0].1.starts_with("`SONG.A`: nothing to `sing`"),
+        "{}",
+        e[0].1
+    );
+    assert_eq!(e[1].1, "`SONG.B`: no voice `VOICE.NONE`");
+}

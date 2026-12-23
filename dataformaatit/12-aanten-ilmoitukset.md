@@ -296,6 +296,22 @@ midi "teema.mid" as SONG.THEME loop from 4s bus BUS_MUSIC bank scifi
 - **`loop`** soittaa kappaleen silmukkana. Silmukka palaa kohtaan `loop from AIKA`, kappaleen merkkitapahtumaan (meta-tapahtuma marker) `loop` tai kappaleen alkuun, tässä järjestyksessä.
 - **Kaiku.** Kappaleen oma kaiku (`song reverb`) soi midisidiouksen kaiulla. Väylän `reverb` lähettää kappaleen lisäksi tilan kaikuun (luku [12.8](#128-taustaäänet-ja-tilat)).
 
+**Laulu.** Kohta `sing` antaa kappaleen sanat kuiskaajan laulettaviksi. Muu kappale soi ennallaan, ja peli soittaa sen kuten muunkin musiikin:
+
+```
+voice VOICE.BARDI base nainen
+
+midi "vihreahiha.kar" as SONG.VIHREA loop bus BUS_MUSIC bank fantasy
+- sing VOICE.BARDI gain 90%
+```
+
+- Kohta on `- sing [ÄÄNI] [gain P%] [with melody]`. Ääni on `voice`-lohko. Sen voi jättää pois, jos tiedosto nimeää itse kuiskaajan äänen (tekstitapahtuma `kuiskaaja: voice=nainen`).
+- **Sanat** ovat MIDI-tiedoston sanoitustapahtumissa (`.mid`) tai karaoketiedoston tekstissä (`.kar`). Jos sanoja ei ole, lataus antaa virheen. Ääntäminen on suomea.
+- **Melodia** kuuluu laulajalle: raidan soitin vaikenee siltä kanavalta. `with melody` soittaa senkin.
+- **Musiikkia, ei puhetta.** Laulu soi kappaleen väylällä sen kaiussa, silmukassa ja häivytyksissä, eikä asetus `speech` vaikuta siihen.
+- **Laskenta.** Laulu lasketaan säe kerrallaan taustalla, kun kappale soitetaan ensimmäisen kerran, tai jo latauksessa ilmoituksella `preload midi`. Jos laskenta on kesken, laulu liittyy mukaan oikeasta kohdasta.
+- *Toistaiseksi* laulaa vain tiedoston ensimmäinen laulaja, ja useammasta tulee varoitus ([RLML-laulu](../RLML-laulu.md), vaihe 2).
+
 **Soitin** on midisidiouksen soitin tehosteita varten:
 
 ```
