@@ -180,7 +180,7 @@ const USAGE: &str = "usage: rlml check GAME [--lib DIR]
        rlml gen GAME MAP [--seed N] [--set NAME=VALUE …] [--show NAME] [--samples N] [--json] [--lib DIR]
        rlml mapeditor GAME [MAP | --new NAME [--size WxH] [--file PATH]] [--editor EDITOR]
                 [--port N] [--app DIR] [--no-open] [--lib DIR]
-       rlml audio FILE [SOUND [-o OUT.wav] [--play] [--room ROOM] [--seconds N] [--seed N] | --list]
+       rlml audio FILE [SOUND [-o OUT.wav|OUT.ogg] [--play] [--singing] [--room ROOM] [--seconds N] [--seed N] | --list]
 
 check loads the game and reports load errors and warnings (M 2).
 audio renders the sound effect SOUND of FILE at 44.1 kHz into a 16-bit

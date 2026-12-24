@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 24.12.2026 (valmis laulu):** `sing from` ottaa myös äänitiedoston, esimerkiksi `.ogg` (luku [12.9](12-aanten-ilmoitukset.md#129-midi-kappaleet-ja-soittimet)). `rlml audio` kirjoittaa äänen OGG-tiedostoksi, kun tulosteen nimi päättyy `.ogg`, ja `--singing` kirjoittaa vain kappaleen laulun.
+
 **Muutokset 24.12.2026 (kuoro):** `sing` laulattaa kaikki tiedoston laulajat. Uutta ovat `from "TIEDOSTO"`, raidan nimi (`sing "Sopraano 1" VOICE.NOITA`) ja `pan` (luku [12.9](12-aanten-ilmoitukset.md#129-midi-kappaleet-ja-soittimet)). Selainpaketti ottaa mukaan myös `.kar`-tiedostot.
 
 **Muutokset 24.12.2026 (laulu):** `midi`-lohkon uusi kohta `sing` laulattaa kappaleen sanat kuiskaajalla (luku [12.9](12-aanten-ilmoitukset.md#129-midi-kappaleet-ja-soittimet)). Perustelut ja vaiheet: [RLML-laulu](../RLML-laulu.md).

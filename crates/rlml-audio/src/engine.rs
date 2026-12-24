@@ -30,7 +30,7 @@ const DUCK_FULL: f32 = -30.0;
 const DUCK_RANGE: f32 = 20.0;
 
 /// midisidious's output is scaled as its own tools scale it (`--level`).
-const MUSIC_LEVEL: f32 = 0.1;
+pub(crate) const MUSIC_LEVEL: f32 = 0.1;
 /// Voices of one song player.
 const MUSIC_VOICES: usize = 32;
 
