@@ -37,8 +37,8 @@ pub struct Game {
     sound: Option<Sound>,
 }
 
-/// The game's songs in a worker of their own, which renders their singing
-/// for the game's.
+/// The game's songs and voices in a worker of their own, which renders
+/// their singing and lines for the game's.
 pub struct Singer {
     bank: rlml_audio::bank::Bank,
     /// Frames of each song given so far.
@@ -51,6 +51,11 @@ impl Singer {
             given: vec![0; bank.songs.len()],
             bank,
         }
+    }
+
+    /// A line's samples in the voice of that name ([`Game::next_line`]).
+    pub fn line(&self, voice: &str, text: &str) -> Vec<f32> {
+        line(&self.bank, voice, text)
     }
 
     /// The song's next samples, a phrase's worth, and whether they are the
@@ -67,15 +72,22 @@ impl Singer {
     }
 }
 
+fn line(bank: &rlml_audio::bank::Bank, voice: &str, text: &str) -> Vec<f32> {
+    let voice = bank.find_voice(voice).map(|v| &bank.voices[v]);
+    voice.map_or(vec![], |v| rlml_audio::speech::render(text, v))
+}
+
 /// The sound circuit the worker renders for the page's audio worklet.
 struct Sound {
     bank: rlml_audio::bank::Bank,
     circuit: Rc<RefCell<rlml_audio::circuit::Local>>,
+    lines: Rc<RefCell<rlml_app::circuit::Elsewhere>>,
 }
 
 impl Sound {
     fn attach(&self, app: &mut App<'static>) {
-        let out = rlml_app::circuit::CircuitSound::new(self.bank.clone(), self.circuit.clone());
+        let out = rlml_app::circuit::CircuitSound::new(self.bank.clone(), self.circuit.clone())
+            .with_elsewhere(self.lines.clone());
         app.set_sound(Some(Box::new(out)));
     }
 }
@@ -111,7 +123,11 @@ impl Game {
             bank.clone(),
             self.seed,
         )));
-        let s = Sound { bank, circuit };
+        let s = Sound {
+            bank,
+            circuit,
+            lines: Rc::default(),
+        };
         s.attach(&mut self.app);
         self.sound = Some(s);
     }
@@ -155,6 +171,47 @@ impl Game {
         if let Some(s) = self.wants_singing().and_then(|i| self.singing(i)) {
             s.advance();
         }
+    }
+
+    /// Does someone in the game speak? Then the worker for the lines starts
+    /// with it, so that the first line does not wait; otherwise it starts
+    /// with the first line, such as the narrator's.
+    pub fn speaks(&self) -> bool {
+        use rlml_audio::bank::Speech;
+        self.sound.as_ref().is_some_and(|s| match s.bank.speech {
+            Speech::Off => false,
+            Speech::All => true,
+            Speech::Say => self.m.defs.values().any(|d| {
+                d.kind == rlml_core::model::Kind::Entity
+                    && d.block()
+                        .is_some_and(|b| b.items.iter().any(|i| i.key() == "voice"))
+            }),
+        })
+    }
+
+    /// The next line to render, for [`Singer::line`].
+    pub fn next_line(&self) -> Option<rlml_app::circuit::Ask> {
+        self.sound.as_ref()?.lines.borrow_mut().take()
+    }
+
+    /// The line's samples. It speaks at the next tick.
+    pub fn feed_line(&self, id: u32, samples: &[f32]) {
+        if let Some(s) = &self.sound {
+            s.lines.borrow_mut().made(id, samples);
+        }
+    }
+
+    /// Renders the waiting lines here, when there is no other worker;
+    /// `true` if there were any.
+    pub fn speak_here(&self) -> bool {
+        let Some(s) = &self.sound else { return false };
+        s.lines.borrow_mut().give_back();
+        let mut any = false;
+        while let Some(a) = self.next_line() {
+            self.feed_line(a.id, &line(&s.bank, &a.voice, &a.text));
+            any = true;
+        }
+        any
     }
 
     /// The game's name, which names its data folder (D 3.2).

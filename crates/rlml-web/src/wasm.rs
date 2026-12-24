@@ -182,6 +182,32 @@ impl WebGame {
         self.g.feed_singing(song, values, done);
     }
 
+    /// Does someone in the game speak?
+    pub fn speaks(&self) -> bool {
+        self.g.speaks()
+    }
+
+    /// The next line to render as `[id, voice, text]`, or nothing.
+    pub fn next_line(&self) -> Option<js_sys::Array> {
+        let a = self.g.next_line()?;
+        Some(js_sys::Array::of3(
+            &JsValue::from_f64(a.id as f64),
+            &JsValue::from_str(&a.voice),
+            &JsValue::from_str(&a.text),
+        ))
+    }
+
+    /// A line's samples from `Singer::line`.
+    pub fn feed_line(&self, id: u32, samples: &[f32]) {
+        self.g.feed_line(id, samples);
+    }
+
+    /// Renders the waiting lines here, without another worker; `true` if
+    /// there were any.
+    pub fn speak_here(&self) -> bool {
+        self.g.speak_here()
+    }
+
     /// Renders a phrase of the singing here, without another worker.
     pub fn sing_here(&self) {
         self.g.sing_here();
@@ -335,7 +361,8 @@ impl WebGame {
     }
 }
 
-/// Renders the songs' singing in a worker of its own (singer.js).
+/// Renders the songs' singing and the speakers' lines in workers of their
+/// own (singer.js).
 #[wasm_bindgen]
 pub struct Singer {
     s: crate::game::Singer,
@@ -359,6 +386,11 @@ impl Singer {
             s: crate::game::Singer::new(bank),
             done: false,
         })
+    }
+
+    /// A line's samples in the voice of that name.
+    pub fn line(&self, voice: &str, text: &str) -> Vec<f32> {
+        self.s.line(voice, text)
     }
 
     /// The song's next samples; `done` tells whether they were the last.
