@@ -455,7 +455,7 @@ fn a_sound_file_can_be_the_singing() {
     let r = sung(
         "ready",
         "midi \"sung.mid\" as SONG.A\n- song reverb 0\n- sing from \"ready.wav\"\n\n\
-         midi \"sung.mid\" as SONG.B\n- sing from \"tone.ogg\" gain 50%\n- sing with melody\n\n\
+         midi \"sung.mid\" as SONG.B\n- sing from \"tone.ogg\" gain 50% with melody\n\n\
          midi \"song.mid\" as SONG.C\n- sing from \"tone.ogg\" pan -100%\n",
     );
     assert!(r.errors.is_empty(), "{:?}", r.errors);
