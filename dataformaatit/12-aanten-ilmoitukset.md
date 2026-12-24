@@ -320,6 +320,7 @@ midi "verdi.mid" as SONG.DIES_IRAE bus BUS_MUSIC bank fantasy
 - sing "Sopraano 1" VOICE.NOITA pan -30%
 ```
 
+- **Valmis laulu.** `from` ottaa myös äänitiedoston (`.ogg`, `.wav` tai `.mp3`), jolloin laulua ei lasketa pelissä: `- sing from "verdi-kuoro.ogg"`. Tiedosto alkaa kappaleen alusta ja soi kappaleen tahdissa, kaiussa, silmukassa ja häivytyksissä. Kentät `gain`, `pan` ja `with melody` toimivat, mutta raitaa tai ääntä ei voi antaa. Tiedoston tekee komento `rlml audio peli.rlml SONG.DIES_IRAE --singing -o verdi-kuoro.ogg`.
 - **Etusija.** Ääni on raidan oman kohdan, sitten tiedoston ja viimeksi yhteisen kohdan. Yhteinen ja raidan `gain` kerrotaan keskenään. Raidan `pan` (-100–100 %) korvaa tiedoston arvon, ja yhteinen siirtää kaikkia.
 - Kuorotiedoston muut asetukset, kuten `formant`, `delay` ja `even`, kuvaa kuiskaajan [README](https://github.com/Saamac1/kuiskaaja-rust#readme).
 
