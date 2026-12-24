@@ -1,0 +1,12 @@
+# Musiikki
+
+> Salissa soi *Vihreähiha* (Greensleeves, englantilainen sävelmä
+> 1500-luvulta) keskiaikaisin soittimin, ja bardi laulaa sen suomeksi.
+> Sanat ja sävelet ovat karaoketiedostossa `vihreahiha.kar`: kuiskaaja
+> laulaa ne, ja melodiaraidan soitin vaikenee (D 12.9).
+
+voice VOICE.BARD base nainen
+
+midi "vihreahiha.kar" as SONG.GREENSLEEVES loop bus 2 bank fantasy
+- song reverb 0.32 room 0.78
+- sing VOICE.BARD

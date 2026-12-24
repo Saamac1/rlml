@@ -37,6 +37,36 @@ pub struct Game {
     sound: Option<Sound>,
 }
 
+/// The game's songs in a worker of their own, which renders their singing
+/// for the game's.
+pub struct Singer {
+    bank: rlml_audio::bank::Bank,
+    /// Frames of each song given so far.
+    given: Vec<usize>,
+}
+
+impl Singer {
+    pub fn new(bank: rlml_audio::bank::Bank) -> Singer {
+        Singer {
+            given: vec![0; bank.songs.len()],
+            bank,
+        }
+    }
+
+    /// The song's next samples, a phrase's worth, and whether they are the
+    /// last. A short phrase may give none yet.
+    pub fn next(&mut self, song: usize) -> (Vec<f32>, bool) {
+        let singing = self.bank.songs.get(song).and_then(|s| s.singing.as_ref());
+        let Some(s) = singing else {
+            return (vec![], true);
+        };
+        let more = s.advance();
+        let new = s.rendered(self.given[song]);
+        self.given[song] += new.len() / s.channels();
+        (new, !more)
+    }
+}
+
 /// The sound circuit the worker renders for the page's audio worklet.
 struct Sound {
     bank: rlml_audio::bank::Bank,
@@ -98,6 +128,33 @@ impl Game {
             s.circuit.borrow_mut().render(&mut out);
         }
         out
+    }
+
+    fn singing(&self, song: usize) -> Option<&std::sync::Arc<rlml_audio::singing::Singing>> {
+        let songs = &self.sound.as_ref()?.bank.songs;
+        songs.get(song)?.singing.as_ref()
+    }
+
+    /// The song whose singing was asked for and is not all here (D 12.9).
+    /// A phrase takes longer to render than the sound may wait, so the
+    /// worker has another worker do it ([`Singer`]).
+    pub fn wants_singing(&self) -> Option<usize> {
+        let songs = &self.sound.as_ref()?.bank.songs;
+        (0..songs.len()).find(|&i| self.singing(i).is_some_and(|s| s.asked() && !s.ready()))
+    }
+
+    /// The next samples of a song's singing from [`Singer::next`].
+    pub fn feed_singing(&self, song: usize, values: &[f32], done: bool) {
+        if let Some(s) = self.singing(song) {
+            s.feed(values, done);
+        }
+    }
+
+    /// Renders one phrase here, when there is no other worker.
+    pub fn sing_here(&self) {
+        if let Some(s) = self.wants_singing().and_then(|i| self.singing(i)) {
+            s.advance();
+        }
     }
 
     /// The game's name, which names its data folder (D 3.2).

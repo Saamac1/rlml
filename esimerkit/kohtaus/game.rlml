@@ -38,6 +38,7 @@ include ui/*
 include style/*
 include text/*
 include logic/*
+include audio/*
 
 settings
 - style ascii

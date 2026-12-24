@@ -67,6 +67,45 @@ function startAudio(port) {
   pumping = setInterval(pump, 25);
 }
 
+// the singing: another worker renders it (singer.js); where there is none,
+// this one does, a phrase a step, and the sound may break up meanwhile
+let bundle = null;
+let singer = null;
+let singsHere = false;
+
+function sing() {
+  if (!game || singer) return;
+  const song = game.wants_singing();
+  if (song === undefined) return;
+  if (singsHere) {
+    game.sing_here();
+    return;
+  }
+  const end = (why) => {
+    if (singer) singer.terminate();
+    singer = null;
+    if (why) {
+      console.warn('rlml-web: the singing is rendered in the game\'s worker:', why);
+      singsHere = true;
+    }
+  };
+  try {
+    singer = new Worker('singer.js', { type: 'module' });
+  } catch (e) {
+    end(e);
+    return;
+  }
+  singer.onerror = (e) => end(e.message || 'singer.js');
+  singer.onmessage = (e) => {
+    const m = e.data;
+    if (m.error) return end(m.error);
+    if (!game) return end();
+    game.feed_singing(m.song, m.values, m.done);
+    if (m.done) end();
+  };
+  singer.postMessage({ bundle, song });
+}
+
 const SAMPLES = 300;
 const times = { draw: [], input: [], tick: [] };
 let lastStats = 0;
@@ -98,6 +137,8 @@ function sendStats() {
 function fail(e) {
   clearTimeout(timer);
   clearInterval(pumping);
+  if (singer) singer.terminate();
+  singer = null;
   timer = null;
   game = null;
   postMessage({ t: 'error', text: `Ajonaikainen virhe: ${e && e.message ? e.message : e}` });
@@ -126,6 +167,7 @@ function step() {
     record('tick', t2 - t1);
     persist();
     tellField();
+    sing();
   } catch (e) {
     return fail(e);
   }
@@ -239,7 +281,8 @@ onmessage = async (e) => {
   if (m.t === 'load') {
     try {
       await init();
-      game = new WebGame(JSON.parse(m.bundle), m.seed, m.cols, m.rows);
+      bundle = m.bundle;
+      game = new WebGame(JSON.parse(bundle), m.seed, m.cols, m.rows);
       folder = await openFolder(game.game_name());
       game.storage(folder ? await readFolder(folder, '', []) : []);
       resize(size || m);

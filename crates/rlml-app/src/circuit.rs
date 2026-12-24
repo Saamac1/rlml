@@ -374,17 +374,6 @@ impl<C: Circuit> SoundOut for CircuitSound<C> {
 
     fn tick(&mut self) {
         self.speak_lines();
-        // no threads: a phrase of the asked singing at a time
-        #[cfg(target_arch = "wasm32")]
-        if let Some(s) = self
-            .bank
-            .songs
-            .iter()
-            .filter_map(|s| s.singing.as_ref())
-            .find(|s| s.asked() && !s.ready())
-        {
-            s.advance();
-        }
     }
 }
 

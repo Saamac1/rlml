@@ -172,6 +172,21 @@ impl WebGame {
         self.g.render(frames)
     }
 
+    /// The song whose singing waits to be rendered (`Singer`).
+    pub fn wants_singing(&self) -> Option<usize> {
+        self.g.wants_singing()
+    }
+
+    /// The song's next singing from `Singer::next`.
+    pub fn feed_singing(&self, song: usize, values: &[f32], done: bool) {
+        self.g.feed_singing(song, values, done);
+    }
+
+    /// Renders a phrase of the singing here, without another worker.
+    pub fn sing_here(&self) {
+        self.g.sing_here();
+    }
+
     /// The scene's field that waits for typing: `text`, `number`, or
     /// empty without one (RS 9.7). The page opens the phone's keyboard
     /// for it.
@@ -317,6 +332,44 @@ impl WebGame {
             })
             .map(JsValue::from)
             .collect()
+    }
+}
+
+/// Renders the songs' singing in a worker of its own (singer.js).
+#[wasm_bindgen]
+pub struct Singer {
+    s: crate::game::Singer,
+    done: bool,
+}
+
+#[wasm_bindgen]
+impl Singer {
+    /// The same bundle as the game's: its songs have the same numbers.
+    #[wasm_bindgen(constructor)]
+    pub fn new(bundle: JsValue) -> Result<Singer, JsValue> {
+        let main = Reflect::get(&bundle, &JsValue::from_str("main"))?
+            .as_string()
+            .unwrap_or_else(|| "game.rlml".into());
+        let files = crate::bundle::files(tree(&bundle, "game")?, tree(&bundle, "engine")?);
+        let m = crate::bundle::load(&files, &main).map_err(err)?;
+        let bank = blobs(&bundle)
+            .and_then(|b| crate::bundle::sound(&m, &files, b))
+            .map_err(err)?;
+        Ok(Singer {
+            s: crate::game::Singer::new(bank),
+            done: false,
+        })
+    }
+
+    /// The song's next samples; `done` tells whether they were the last.
+    pub fn next(&mut self, song: usize) -> Vec<f32> {
+        let (values, done) = self.s.next(song);
+        self.done = done;
+        values
+    }
+
+    pub fn done(&self) -> bool {
+        self.done
     }
 }
 

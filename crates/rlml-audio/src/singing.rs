@@ -187,13 +187,19 @@ impl Singing {
         })
     }
 
+    pub fn channels(&self) -> usize {
+        self.pcm.channels
+    }
+
     /// How many sing.
     pub fn singers(&self) -> usize {
         self.parts.len()
     }
 
     /// Asks for the singing before it is played: a thread of its own
-    /// renders it. Where there are no threads, [`Singing::advance`] does.
+    /// renders it. Where there are no threads (the browser), whoever sees
+    /// that it is [`Singing::asked`] renders it elsewhere and
+    /// [`Singing::feed`]s it here, or calls [`Singing::advance`].
     pub fn prepare(self: &Arc<Self>) {
         if self.asked.swap(true, Ordering::Relaxed) {
             return;
@@ -223,6 +229,33 @@ impl Singing {
     /// Renders all that is left, for `rlml audio` and tests.
     pub fn finish(&self) {
         while self.advance() {}
+    }
+
+    /// What is rendered from frame `from` on, interleaved, for another
+    /// copy of the song to be fed.
+    pub fn rendered(&self, from: usize) -> Vec<f32> {
+        (from..self.pcm.frames())
+            .flat_map(|i| (0..self.pcm.channels).map(move |c| self.pcm.get(i, c)))
+            .collect()
+    }
+
+    /// Takes the next samples as another copy of the song
+    /// [`Singing::rendered`] them; `done` with the last. After the first
+    /// this copy renders nothing itself.
+    pub fn feed(&self, values: &[f32], done: bool) {
+        let Ok(mut w) = self.work.lock() else { return };
+        if self.pcm.done() {
+            return;
+        }
+        w.file = None;
+        w.next = w.phrases.len();
+        let out = w.out.get_or_insert_with(|| Writer::new(self.pcm.clone()));
+        let full = out.push(values).is_err();
+        if (done || full)
+            && let Some(out) = w.out.take()
+        {
+            out.finish();
+        }
     }
 
     /// Renders the next phrase; `false` when all is rendered. Never on the
