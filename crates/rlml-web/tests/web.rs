@@ -135,7 +135,7 @@ fn read_tree(root: &Path, dir: &Path, out: &mut Vec<(String, String)>) {
         }
         if p.is_dir() {
             read_tree(root, &p, out);
-        } else {
+        } else if p.extension().is_some_and(|e| e != "kar") {
             out.push((
                 p.strip_prefix(root)
                     .unwrap()
@@ -743,4 +743,38 @@ fn the_worker_renders_the_games_sound() {
     g.restart().unwrap();
     assert!(g.has_sound());
     assert_eq!(g.render(1024).len(), 2048);
+}
+
+/// The scene example's song sings in the browser: another worker renders
+/// the singing and the game's takes it.
+#[test]
+fn the_scene_examples_song_is_sung_by_another_worker() {
+    let files = kohtaus();
+    let m = Box::leak(Box::new(
+        rlml_web::bundle::load(&files, "game.rlml").unwrap(),
+    ));
+    let song =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../esimerkit/kohtaus/audio/vihreahiha.kar");
+    let bank = || {
+        let mut blobs = rlml_web::bundle::Blobs::new();
+        blobs.insert("audio/vihreahiha.kar".into(), std::fs::read(&song).unwrap());
+        rlml_web::bundle::sound(m, &files, blobs).unwrap()
+    };
+    let i = bank().find_song("SONG.GREENSLEEVES").unwrap();
+    // two copies, as the two workers have: one renders, one is fed
+    let mut singer = rlml_web::game::Singer::new(bank());
+    let fed = bank().songs[i].singing.clone().unwrap();
+    let mut pieces = 0;
+    loop {
+        let (values, done) = singer.next(i);
+        fed.feed(&values, done);
+        pieces += 1;
+        if done {
+            break;
+        }
+    }
+    assert!(pieces > 10 && fed.ready());
+    let whole = bank().songs[i].singing.clone().unwrap();
+    whole.finish();
+    assert!(whole.rendered(0) == fed.rendered(0), "the same samples");
 }

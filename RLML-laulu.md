@@ -36,13 +36,13 @@ midi "verdi.mid" as SONG.DIES_IRAE bus BUS_MUSIC bank fantasy
 - Kuiskaaja tuo jokaisen säkeen samaan äänekkyyteen, joten yksi vakio (`LEVEL`) sovittaa kaikki äänet soittimiin.
 - Kuoron säkeet lasketaan alkamisjärjestyksessä samaan PCM:ään, joten laulu on valmis alusta alkaen, vaikka loppu olisi kesken.
 - Muistia kuluu noin 10 Mt minuutissa, ja kaksinkertaisesti, jos joku laulaja on sivussa (stereo).
-- Selaimessa ei ole säikeitä: siellä lasketaan yksi säe pelin tikkiä kohti.
+- Selaimessa laulun laskee oma työsäie (`singer.js`), joka lähettää säkeet pelin työsäikeelle. Yhden säkeen laskenta kestää kauemmin kuin äänipuskuri (93 ms) riittää. Neljä kertaa hidastetussa kokeessa ääni oli poikki 2,4 s, kun laulu laskettiin pelin työsäikeessä, ja 0 s, kun se laskettiin omassaan. Jos toinen työsäie ei käynnisty, pelin työsäie laskee laulun.
 
 ## Vaiheet
 
 1. Yksi laulaja ja `rlml audio`. **Tehty.**
 2. Kuoro, `from` ja äänet raidoittain. **Tehty.**
-3. Selain ja mittaukset puhelimella. Pitkälle kuorolle voi tehdä valmiin tiedoston: `rlml audio … --singing -o kuoro.ogg` ja `sing from "kuoro.ogg"`. **Tehty.** Se säästää laskennan muttei muistia, koska näytteet puretaan muistiin.
+3. Selain ja mittaukset puhelimella. Selain on tehty, ja kohtauspeli (`esimerkit/kohtaus`) laulaa *Vihreähihan*; puhelinta ei ole vielä mitattu. Pitkälle kuorolle voi tehdä valmiin tiedoston: `rlml audio … --singing -o kuoro.ogg` ja `sing from "kuoro.ogg"`. **Tehty.** Se säästää laskennan muttei muistia, koska näytteet puretaan muistiin.
 
 ## Rajat
 
