@@ -10,7 +10,7 @@ rtrb = "0.3"
 # MIDI-musiikki: midisidiouksen Rust-versio sen omassa repossa (C-version vieressä)
 midisidious = { git = "https://github.com/Saamac1/midisidious", rev = "d80f1f903c9c8b8d16e8bda2b0ef8c5e09b31993" }
 # Puhe: kuiskaaja-rust, suomenkielinen formanttisyntetisaattori
-kuiskaaja = { git = "https://github.com/Saamac1/kuiskaaja-rust", rev = "83f299bb7ae2795cf2343aa7b6c501359aa8e61f" }
+kuiskaaja = { git = "https://github.com/Saamac1/kuiskaaja-rust", rev = "91917b18af4b071573c356d8b1f110085682c8a5" }
 symphonia = { version = "0.5", default-features = false, features = ["wav", "pcm", "ogg", "vorbis", "mp3"] }
 
 [features]

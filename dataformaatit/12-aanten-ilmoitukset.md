@@ -305,12 +305,23 @@ midi "vihreahiha.kar" as SONG.VIHREA loop bus BUS_MUSIC bank fantasy
 - sing VOICE.BARDI gain 90%
 ```
 
-- Kohta on `- sing [ÄÄNI] [gain P%] [with melody]`. Ääni on `voice`-lohko. Sen voi jättää pois, jos tiedosto nimeää itse kuiskaajan äänen (tekstitapahtuma `kuiskaaja: voice=nainen`).
+- Kohta on `- sing ["RAITA"] [ÄÄNI] [from "TIEDOSTO"] [gain P%] [pan P%] [with melody]`. Ääni on `voice`-lohko. Sen voi jättää pois, jos tiedosto nimeää itse kuiskaajan äänen (tekstitapahtuma `kuiskaaja: voice=nainen`).
 - **Sanat** ovat MIDI-tiedoston sanoitustapahtumissa (`.mid`) tai karaoketiedoston tekstissä (`.kar`). Jos sanoja ei ole, lataus antaa virheen. Ääntäminen on suomea.
-- **Melodia** kuuluu laulajalle: raidan soitin vaikenee siltä kanavalta. `with melody` soittaa senkin.
+- **Melodia** kuuluu laulajalle: raidan soitin vaikenee siltä kanavalta. `with melody` soittaa senkin. Tiedoston `from` melodiat eivät vaienna mitään.
 - **Musiikkia, ei puhetta.** Laulu soi kappaleen väylällä sen kaiussa, silmukassa ja häivytyksissä, eikä asetus `speech` vaikuta siihen.
 - **Laskenta.** Laulu lasketaan säe kerrallaan taustalla, kun kappale soitetaan ensimmäisen kerran, tai jo latauksessa ilmoituksella `preload midi`. Jos laskenta on kesken, laulu liittyy mukaan oikeasta kohdasta.
-- *Toistaiseksi* laulaa vain tiedoston ensimmäinen laulaja, ja useammasta tulee varoitus ([RLML-laulu](../RLML-laulu.md), vaihe 2).
+- **Kuoro.** Jokainen raita, jolla on sanat, on oma laulajansa. Kohta ilman raitaa koskee kaikkia, ja `"RAITA"` yhtä laulajaa raidan nimen mukaan. Väärä nimi on latausvirhe, joka luettelee laulajat. Kun laulajia on monta, tavut tasataan ja s:t pehmennetään.
+- **`from "TIEDOSTO"`** lukee sanat ja sävelet toisesta MIDI-tiedostosta, esimerkiksi kun soittimet tarvitsevat kaikki kanavat. Ajat ovat molemmissa kappaleen alusta. Kohdan voi kirjoittaa yksinään, jos tiedosto antaa äänet.
+
+```
+midi "verdi.mid" as SONG.DIES_IRAE bus BUS_MUSIC bank fantasy
+- sing from "verdi-kuoro.mid"
+- sing VOICE.LUURANKO gain 80%
+- sing "Sopraano 1" VOICE.NOITA pan -30%
+```
+
+- **Etusija.** Ääni on raidan oman kohdan, sitten tiedoston ja viimeksi yhteisen kohdan. Yhteinen ja raidan `gain` kerrotaan keskenään. Raidan `pan` (-100–100 %) korvaa tiedoston arvon, ja yhteinen siirtää kaikkia.
+- Kuorotiedoston muut asetukset, kuten `formant`, `delay` ja `even`, kuvaa kuiskaajan [README](https://github.com/Saamac1/kuiskaaja-rust#readme).
 
 **Soitin** on midisidiouksen soitin tehosteita varten:
 

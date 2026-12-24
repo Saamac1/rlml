@@ -40,7 +40,7 @@
 | `keys`, `pad` | `keys KONTEKSTI [modal \| passthrough] [keyboard N]`, `pad KONTEKSTI [deadzone P%]`; rivit `- TOIMINTO näppäimet` (keys-riveillä myös hiiren nimet `click`, `rclick`, `mclick`, `wheel.up`, `wheel.down`) | 11.3 |
 | `messages`, `log` | `- AVAIN [PARAMETRIT]`, `log ALUE [history N] [merge] [more]` | 11.4 |
 | `panel` | `panel NIMI [(parametrit)]`, piirros ja `legend:` riveillä `- M text AVAIN`, `- M value LAUSEKE` ja `- M param NIMI`, kukin valinnaisella tasauksella `left`, `right` tai `center` | 11.5 |
-| `workdir`, `audio`, `midi`, `preload` | `[preload] audio "polku" as NIMI [stream] [loop [from AIKA] [to AIKA]] [bus N] [gain P%]`, `midi "polku" as NIMI [loop [from AIKA]] [bus N] [gain P%] [bank PANKKI]`, kohdat `- OSIO avain arvo …` (`song`, `default`, `KANAVA`, `program P`, `KANAVA program P`) ja `- sing [ÄÄNI] [gain P%] [with melody]` | 12.1, 12.9 |
+| `workdir`, `audio`, `midi`, `preload` | `[preload] audio "polku" as NIMI [stream] [loop [from AIKA] [to AIKA]] [bus N] [gain P%]`, `midi "polku" as NIMI [loop [from AIKA]] [bus N] [gain P%] [bank PANKKI]`, kohdat `- OSIO avain arvo …` (`song`, `default`, `KANAVA`, `program P`, `KANAVA program P`) ja `- sing ["RAITA"] [ÄÄNI] [from "polku"] [gain P%] [pan P%] [with melody]` | 12.1, 12.9 |
 | `audioscript`, `render` | varattu erilliselle äänen DSL:lle | 12.1 |
 | `bus` | `bus N [volume P%] [reverb P%] [echo P%] [role sfx \| music \| speech \| ambience]` | 12.2 |
 | `duck` | `duck VÄYLÄT under VÄYLÄ \| ÄÄNI \| KAPPALE to P% [attack AIKA] [release AIKA]` | 12.2 |

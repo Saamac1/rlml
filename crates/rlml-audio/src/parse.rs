@@ -65,23 +65,29 @@ struct MidiDef {
     sections: Vec<Section>,
     /// Told by `preload`: the singing is rendered at once.
     preload: bool,
-    sing: Option<Sing>,
+    sing: Vec<Sing>,
+    /// `sing from "FILE"`: the words and melodies are another file's.
+    sing_from: Option<std::path::PathBuf>,
 }
 
-/// `- sing [VOICE] [gain P%] [with melody]` as read.
+/// `- sing ["TRACK"] [VOICE] [gain P%] [pan P%] [with melody]` as read.
 #[derive(Debug)]
 struct Sing {
+    /// The singer it is about; `None` is all of them.
+    track: Option<String>,
     voice: Option<String>,
     gain: f32,
+    pan: Option<f32>,
     melody: bool,
     scope: Scope,
 }
 
-/// A song whose singer waits for its voice's definition.
+/// A song whose singers wait for their voices' definitions.
 struct SingRef {
     song: usize,
-    singer: kuiskaaja::Singer,
-    sing: Sing,
+    singers: Vec<kuiskaaja::Singer>,
+    /// At least one.
+    sing: Vec<Sing>,
     preload: bool,
 }
 
@@ -288,6 +294,34 @@ fn quoted(t: &str) -> Option<(&str, &str)> {
     let t = t.strip_prefix('"')?;
     let end = t.find('"')?;
     Some((&t[..end], t[end + 1..].trim_start()))
+}
+
+/// A word of an item, and whether it was in quotes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Word<'a> {
+    Plain(&'a str),
+    Quoted(&'a str),
+}
+
+/// Splits an item at spaces, keeping `"TWO WORDS"` as one; `None` if a
+/// quote is left open.
+fn words(mut t: &str) -> Option<Vec<Word<'_>>> {
+    let mut out = vec![];
+    loop {
+        t = t.trim_start();
+        if t.is_empty() {
+            return Some(out);
+        }
+        if t.starts_with('"') {
+            let (w, rest) = quoted(t)?;
+            out.push(Word::Quoted(w));
+            t = rest;
+        } else {
+            let end = t.find(char::is_whitespace).unwrap_or(t.len());
+            out.push(Word::Plain(&t[..end]));
+            t = &t[end..];
+        }
+    }
 }
 
 /// The two ends of an instrument: `with` over the recipe's own settings,
@@ -748,7 +782,8 @@ impl Reader {
             bank: None,
             sections: vec![],
             preload: false,
-            sing: None,
+            sing: vec![],
+            sing_from: None,
         };
         let mut i = 2;
         while i < toks.len() {
@@ -801,11 +836,11 @@ impl Reader {
     /// `- SECTION KEY VALUE …`: the section as in `.mid.cfg` (`song`,
     /// `default`, a channel `3`, `program 49` or `3 program 49`), then its
     /// settings.
-    fn midi_item(&mut self, m: &mut MidiDef, toks: &[&str]) {
+    fn midi_item(&mut self, m: &mut MidiDef, item: &str, toks: &[&str]) {
         let num = |t: Option<&&str>| t.is_some_and(|t| t.parse::<u32>().is_ok());
         let n = match toks.first() {
             Some(&"sing") => {
-                self.sing_item(m, &toks[1..]);
+                self.sing_item(m, item.trim_start().trim_start_matches("sing"));
                 return;
             }
             Some(&"song") | Some(&"default") => 1,
@@ -839,57 +874,101 @@ impl Reader {
         m.sections.push((sec, self.line, kv));
     }
 
-    /// `- sing [VOICE] [gain P%] [with melody]` (D 12.9).
-    fn sing_item(&mut self, m: &mut MidiDef, toks: &[&str]) {
+    /// `- sing ["TRACK"] [VOICE] [from "FILE"] [gain P%] [pan P%]
+    /// [with melody]` (D 12.9).
+    fn sing_item(&mut self, m: &mut MidiDef, text: &str) {
         let name = m.song.name.clone();
-        if m.sing.is_some() {
-            self.err(format!("`{name}`: one `sing` in a song"));
+        let Some(words) = words(text) else {
+            self.err(format!("`{name}`: `sing` has a quote without its pair"));
             return;
-        }
+        };
         let mut s = Sing {
+            track: None,
             voice: None,
             gain: 1.0,
+            pan: None,
             melody: false,
             scope: self.scope(),
         };
+        let mut from = None;
         let mut i = 0;
-        while i < toks.len() {
-            match (toks[i], toks.get(i + 1).copied()) {
-                ("gain", arg) => {
-                    let Some(g) = self.get(arg.unwrap_or(""), &[Kind::Percent]) else {
+        while i < words.len() {
+            let next = words.get(i + 1).copied();
+            match (words[i], next) {
+                (Word::Quoted(t), _) if i == 0 => {
+                    s.track = Some(t.to_string());
+                    i += 1;
+                    continue;
+                }
+                (Word::Plain("from"), Some(Word::Quoted(f))) => from = Some(self.path(f)),
+                (Word::Plain(k @ ("gain" | "pan")), Some(Word::Plain(arg))) => {
+                    let Some(v) = self.get(arg, &[Kind::Percent]) else {
                         return;
                     };
-                    if g.is_range() {
-                        self.err(format!("`{name}`: `sing`'s gain is not a range"));
+                    if v.is_range() {
+                        self.err(format!("`{name}`: `sing`'s {k} is not a range"));
                         return;
                     }
-                    s.gain = g.lo;
-                    i += 1;
+                    match k {
+                        "gain" => s.gain = v.lo,
+                        _ if (-1.0..=1.0).contains(&v.lo) => s.pan = Some(v.lo),
+                        _ => {
+                            self.err(format!("`{name}`: `sing`'s pan is -100%..100%"));
+                            return;
+                        }
+                    }
                 }
-                ("with", Some("melody")) => {
-                    s.melody = true;
-                    i += 1;
-                }
-                (v, _) if i == 0 && v.contains(|c: char| c.is_uppercase()) => {
+                (Word::Plain("with"), Some(Word::Plain("melody"))) => s.melody = true,
+                (Word::Plain(v), _)
+                    if i == s.track.is_some() as usize && v.contains(char::is_uppercase) =>
+                {
                     s.voice = Some(v.to_string());
+                    i += 1;
+                    continue;
                 }
-                (f, _) => {
+                (Word::Plain(f) | Word::Quoted(f), _) => {
                     self.err(format!(
-                        "`{name}`: unknown field `{f}`: `sing [VOICE] [gain P%] [with melody]`"
+                        "`{name}`: unknown field `{f}`: `sing [\"TRACK\"] [VOICE] [from \"FILE\"] \
+                         [gain P%] [pan P%] [with melody]`"
                     ));
                     return;
                 }
             }
-            i += 1;
+            i += 2;
         }
-        m.sing = Some(s);
+        if from.is_some() {
+            if m.sing_from.is_some() || s.track.is_some() {
+                self.err(format!(
+                    "`{name}`: one `sing from` in a song, and not for one track"
+                ));
+                return;
+            }
+            m.sing_from = from;
+            // `sing from "FILE"` alone only names the file
+            if words.len() == 2 {
+                return;
+            }
+        }
+        if m.sing.iter().any(|x| x.track == s.track) {
+            self.err(match &s.track {
+                Some(t) => format!("`{name}`: `{t}` has its `sing` already"),
+                None => format!("`{name}`: one `sing` for all the singers in a song"),
+            });
+            return;
+        }
+        m.sing.push(s);
     }
 
-    /// The song's singer, read from its lyrics; an error tells why there is
-    /// none.
-    fn singer(&mut self, name: &str, data: &[u8], sing: &Sing) -> Option<kuiskaaja::Singer> {
-        let sc = &sing.scope;
-        let note = |text: String| Note {
+    /// The song's singers, read from its lyrics; an error tells why there
+    /// are none.
+    fn singers(
+        &mut self,
+        name: &str,
+        data: &[u8],
+        sing: &[Sing],
+        sc: &Scope,
+    ) -> Option<Vec<kuiskaaja::Singer>> {
+        let note = |sc: &Scope, text: String| Note {
             file: sc.file.clone(),
             line: sc.line,
             text: format!("`{name}`: {text}"),
@@ -897,67 +976,108 @@ impl Reader {
         let song = match kuiskaaja::MidiSong::parse(data) {
             Ok(s) => s,
             Err(e) => {
-                self.errors.push(note(format!("nothing to `sing`: {e}")));
+                self.errors
+                    .push(note(sc, format!("nothing to `sing`: {e}")));
                 return None;
             }
         };
         for w in song.warnings {
-            self.warnings.push(note(w));
+            self.warnings.push(note(sc, w));
         }
-        let n = song.singers.len();
-        let first = song.singers.into_iter().next();
-        match &first {
-            None => self
-                .errors
-                .push(note("nothing to `sing`: the file has no lyrics".into())),
-            Some(s) if n > 1 => self.warnings.push(note(format!(
-                "the file has {n} singers; only the first (`{}`) sings as yet",
-                s.name
-            ))),
-            _ => {}
+        for s in sing {
+            if let Some(t) = &s.track
+                && !song.singers.iter().any(|x| x.name.trim() == t.trim())
+            {
+                let names: Vec<String> = song
+                    .singers
+                    .iter()
+                    .map(|x| format!("`{}`", x.name.trim()))
+                    .collect();
+                self.errors.push(note(
+                    &s.scope,
+                    format!("no singer `{t}`; the file has {}", names.join(", ")),
+                ));
+                return None;
+            }
         }
-        first
+        Some(song.singers)
     }
 
     /// Looks up the voices that `sing` names, as [`Reader::resolve_curves`].
     fn resolve_singing(&mut self) {
         for r in std::mem::take(&mut self.sing_refs) {
-            let sc = &r.sing.scope;
-            let voice = match &r.sing.voice {
-                Some(v) => sc
-                    .ns
-                    .as_ref()
-                    .and_then(|ns| self.bank.find_voice(&format!("{ns}.{v}")))
-                    .or_else(|| self.bank.find_voice(v))
-                    .map(|k| self.bank.voices[k].clone())
-                    .ok_or(format!("no voice `{v}`")),
-                // the file may name one of kuiskaaja's own
-                None => r
-                    .singer
-                    .voice
-                    .map(|voice| crate::bank::VoiceDef {
-                        name: voice.name.into(),
-                        voice,
-                        bus: None,
-                        gain: 1.0,
-                    })
-                    .ok_or("`sing` needs a voice: `- sing VOICE.X`".into()),
-            };
-            match voice {
-                Ok(v) => {
-                    let s = crate::singing::Singing::new(r.singer, &v, r.sing.gain);
-                    let s = std::sync::Arc::new(s);
-                    if r.preload {
-                        s.prepare();
+            let mut found: Vec<Option<crate::bank::VoiceDef>> = vec![];
+            let mut fine = true;
+            for s in &r.sing {
+                let sc = &s.scope;
+                let voice = s.voice.as_ref().and_then(|v| {
+                    let k = sc
+                        .ns
+                        .as_ref()
+                        .and_then(|ns| self.bank.find_voice(&format!("{ns}.{v}")))
+                        .or_else(|| self.bank.find_voice(v));
+                    if k.is_none() {
+                        fine = false;
+                        self.errors.push(Note {
+                            file: sc.file.clone(),
+                            line: sc.line,
+                            text: format!("`{}`: no voice `{v}`", self.bank.songs[r.song].name),
+                        });
                     }
-                    self.bank.songs[r.song].singing = Some(s);
-                }
-                Err(text) => self.errors.push(Note {
-                    file: sc.file.clone(),
-                    line: sc.line,
-                    text: format!("`{}`: {text}", self.bank.songs[r.song].name),
-                }),
+                    k.map(|k| self.bank.voices[k].clone())
+                });
+                found.push(voice);
             }
+            if !fine {
+                continue;
+            }
+            let all = r.sing.iter().position(|s| s.track.is_none());
+            let mut parts = vec![];
+            for singer in r.singers {
+                let own = r.sing.iter().position(|s| {
+                    s.track
+                        .as_ref()
+                        .is_some_and(|t| t.trim() == singer.name.trim())
+                });
+                // its own line, then the file's own choice, then everyone's
+                let voice = own
+                    .and_then(|k| found[k].clone())
+                    .or_else(|| {
+                        singer.voice.map(|voice| crate::bank::VoiceDef {
+                            name: voice.name.into(),
+                            voice,
+                            bus: None,
+                            gain: 1.0,
+                        })
+                    })
+                    .or_else(|| all.and_then(|k| found[k].clone()));
+                let Some(voice) = voice else {
+                    let sc = &r.sing[own.or(all).unwrap_or(0)].scope;
+                    self.errors.push(Note {
+                        file: sc.file.clone(),
+                        line: sc.line,
+                        text: format!(
+                            "`{}`: `{}` needs a voice: `- sing VOICE.X`",
+                            self.bank.songs[r.song].name, singer.name
+                        ),
+                    });
+                    fine = false;
+                    break;
+                };
+                let of = |k: Option<usize>| k.map(|k| &r.sing[k]);
+                let gain = of(all).map_or(1.0, |s| s.gain) * of(own).map_or(1.0, |s| s.gain);
+                let pan = of(own).and_then(|s| s.pan).unwrap_or(singer.pan)
+                    + of(all).and_then(|s| s.pan).unwrap_or(0.0);
+                parts.push(crate::singing::Part::new(singer, &voice, gain, pan));
+            }
+            if !fine {
+                continue;
+            }
+            let s = std::sync::Arc::new(crate::singing::Singing::new(parts));
+            if r.preload {
+                s.prepare();
+            }
+            self.bank.songs[r.song].singing = Some(s);
         }
     }
 
@@ -1067,7 +1187,8 @@ impl Reader {
             bank,
             sections,
             preload,
-            sing,
+            mut sing,
+            sing_from,
         } = m;
         let fail = |r: &mut Reader, text: String| {
             r.errors.push(Note {
@@ -1108,17 +1229,56 @@ impl Reader {
             .file_name()
             .map(|f| f.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let sing = match sing {
-            Some(s) => match self.singer(&song.name, &data, &s) {
-                Some(who) => Some((who, s)),
+        let singers = if sing.is_empty() && sing_from.is_none() {
+            vec![]
+        } else {
+            let sc = sing.first().map_or(
+                Scope {
+                    ns: None,
+                    file: file.clone(),
+                    line,
+                },
+                |s| s.scope.clone(),
+            );
+            // `sing from` alone: the file's own voices
+            if sing.is_empty() {
+                sing.push(Sing {
+                    track: None,
+                    voice: None,
+                    gain: 1.0,
+                    pan: None,
+                    melody: false,
+                    scope: sc.clone(),
+                });
+            }
+            let words = match &sing_from {
+                Some(p) => match self.bytes(p) {
+                    Ok(d) => d,
+                    Err(e) => {
+                        fail(self, format!("`{}` ({}): {e}", song.name, p.display()));
+                        return;
+                    }
+                },
+                None => data.clone(),
+            };
+            match self.singers(&song.name, &words, &sing, &sc) {
+                Some(s) => s,
                 None => return,
-            },
-            None => None,
+            }
         };
-        // the singer has the melody: its instrument is silent
-        let mute = match &sing {
-            Some((who, s)) if !s.melody => vec![(who.track, who.channel)],
-            _ => vec![],
+        // a singer has its melody: the instrument is silent
+        let plays = |x: &kuiskaaja::Singer| {
+            sing.iter()
+                .any(|s| s.melody && s.track.as_ref().is_none_or(|t| t.trim() == x.name.trim()))
+        };
+        let mute = if sing_from.is_some() {
+            vec![]
+        } else {
+            singers
+                .iter()
+                .filter(|x| !plays(x))
+                .map(|x| (x.track, x.channel))
+                .collect()
         };
         let options = midisidious::SongOptions {
             bank,
@@ -1144,10 +1304,10 @@ impl Reader {
                 song.song = std::sync::Arc::new(s);
                 let song = self.bank.add_song(song);
                 self.sing_refs.retain(|r| r.song != song);
-                if let Some((singer, sing)) = sing {
+                if !singers.is_empty() {
                     self.sing_refs.push(SingRef {
                         song,
-                        singer,
+                        singers,
                         sing,
                         preload,
                     });
@@ -1330,7 +1490,7 @@ impl Reader {
                     self.block = Block::Settings;
                 }
                 Block::Midi(mut m) => {
-                    self.midi_item(&mut m, &toks);
+                    self.midi_item(&mut m, item, &toks);
                     self.block = Block::Midi(m);
                 }
                 Block::Instrument(mut d) => {
