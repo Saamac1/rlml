@@ -481,6 +481,8 @@ pub struct Song {
     /// Where a loop starts again (ms): `loop from`, the song's `loop`
     /// marker, or its start.
     pub loop_from: u32,
+    /// `- sing VOICE`: kuiskaaja sings the file's lyrics (RLML-laulu).
+    pub singing: Option<std::sync::Arc<crate::singing::Singing>>,
 }
 
 impl PartialEq for Song {
@@ -491,6 +493,10 @@ impl PartialEq for Song {
             && self.gain == o.gain
             && self.looped == o.looped
             && self.loop_from == o.loop_from
+            && match (&self.singing, &o.singing) {
+                (Some(a), Some(b)) => std::sync::Arc::ptr_eq(a, b),
+                (a, b) => a.is_none() && b.is_none(),
+            }
     }
 }
 

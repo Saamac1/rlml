@@ -1,0 +1,48 @@
+# RLML-laulu: kuiskaaja laulaa MIDI-kappaleen sanat
+
+Suunnitelma, hyväksytty 24.12.2026. Syntaksin kuvaus on luvussa [D 12.9](dataformaatit/12-aanten-ilmoitukset.md#129-midi-kappaleet-ja-soittimet).
+
+## Ajatus
+
+`midi`-ilmoitus saa kohdan `sing`. Sama kappale soittaa soittimet, ja kuiskaaja laulaa MIDI-tiedoston sanat. Ilman kohtaa mikään ei muutu, ja peli soittaa kappaleen kuten ennenkin (`music SONG.VIHREA`).
+
+```
+midi "vihreahiha.kar" as SONG.VIHREA loop bus BUS_MUSIC bank fantasy
+- sing VOICE.BARDI
+```
+
+Kuoro (vaihe 2):
+
+```
+midi "verdi.mid" as SONG.DIES_IRAE bus BUS_MUSIC bank fantasy
+- sing from "verdi-kuoro.mid"
+- sing VOICE.LUURANKO gain 80%
+- sing "Sopraano 1" VOICE.NOITA pan -30%
+```
+
+Ääni on tavallinen `voice`-lohko. Raidan nimi antaa yhdelle laulajalle oman äänen, ja muut saavat yleisen. `from` lukee sanat ja sävelet toisesta tiedostosta, kun soittimet tarvitsevat kaikki MIDI-kanavat.
+
+## Päätökset
+
+1. Laulajan melodiaa ei soiteta soittimella. `with melody` soittaa senkin.
+2. Laulu on musiikkia: se seuraa musiikin voimakkuutta eikä vaikene, kun pelaaja sammuttaa puheen.
+3. Jos tiedostossa ei ole sanoja, lataus antaa virheen, joka kertoo syyn.
+
+## Toteutus
+
+- `rlml_audio::singing::Singing` laskee laulun säe kerrallaan pois äänisäikeestä ja täyttää PCM:n alusta alkaen. PCM:n ensimmäinen näyte on kappaleen alku.
+- Kappaleen soitin lukee laulua kappaleen omasta kohdasta (`Mds::position`), joten silmukka, häivytys ja aloitus kesken pitävät laulun ja soittimet yhdessä. Laskematon kohta on hiljaa.
+- Ääni kulkee midisidiouksen läpi (`Mds::sample_with`), joten se saa kappaleen kaiun ja hiljennyksen.
+- Kuiskaaja tuo jokaisen säkeen samaan äänekkyyteen, joten yksi vakio (`LEVEL`) sovittaa kaikki äänet soittimiin.
+- Muistia kuluu noin 10 Mt minuutissa.
+- Selaimessa ei ole säikeitä: siellä lasketaan yksi säe pelin tikkiä kohti.
+
+## Vaiheet
+
+1. Yksi laulaja ja `rlml audio`. **Tehty.**
+2. Kuoro, `from` ja äänet raidoittain.
+3. Selain ja mittaukset puhelimella. Pitkälle kuorolle valmis `.ogg` (`audio … stream`) on yhä kevyempi.
+
+## Rajat
+
+Ääntäminen on suomea, eikä laulu muutu kesken kappaleen pelin tilan mukaan.

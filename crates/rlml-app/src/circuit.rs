@@ -201,6 +201,13 @@ impl<C: Circuit> CircuitSound<C> {
         self
     }
 
+    /// A song's singing is rendered from its first play on.
+    fn prepare_singing(&self, song: Option<usize>) {
+        if let Some(s) = song.and_then(|i| self.bank.songs[i].singing.as_ref()) {
+            s.prepare();
+        }
+    }
+
     pub fn circuit(&self) -> &C {
         &self.circuit
     }
@@ -294,6 +301,7 @@ impl<C: Circuit> SoundOut for CircuitSound<C> {
             Cue::Music(name, fade, from) => {
                 let song = name.as_ref().and_then(|n| self.bank.find_song(n));
                 let sound = name.as_ref().and_then(|n| self.bank.find(n));
+                self.prepare_singing(song);
                 match (song, sound) {
                     (None, Some(s)) => self.circuit.set_music_sound(Some(s), samples(fade)),
                     _ => {
@@ -304,6 +312,7 @@ impl<C: Circuit> SoundOut for CircuitSound<C> {
             }
             Cue::Stinger(name) => {
                 if let Some(i) = self.bank.find_song(&name) {
+                    self.prepare_singing(Some(i));
                     self.circuit.stinger(i);
                 }
             }
@@ -365,6 +374,17 @@ impl<C: Circuit> SoundOut for CircuitSound<C> {
 
     fn tick(&mut self) {
         self.speak_lines();
+        // no threads: a phrase of the asked singing at a time
+        #[cfg(target_arch = "wasm32")]
+        if let Some(s) = self
+            .bank
+            .songs
+            .iter()
+            .filter_map(|s| s.singing.as_ref())
+            .find(|s| s.asked() && !s.ready())
+        {
+            s.advance();
+        }
     }
 }
 

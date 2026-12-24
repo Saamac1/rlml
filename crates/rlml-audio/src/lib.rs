@@ -12,6 +12,7 @@
 //! - [`wave`]: drawn waves as band-limited tables
 //! - [`sample`]: WAV, OGG and MP3 sounds, decoded whole or as a stream
 //! - [`speech`]: kuiskaaja's lines and the slot that speaks them
+//! - [`singing`]: kuiskaaja singing a `midi` song's lyrics
 //! - [`wav`]: WAV files in and out
 //! - `out` (feature `device`): the audio device
 
@@ -23,6 +24,7 @@ pub mod engine;
 pub mod out;
 pub mod parse;
 pub mod sample;
+pub mod singing;
 pub mod speech;
 pub mod value;
 pub mod voice;

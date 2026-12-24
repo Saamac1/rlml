@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 24.12.2026 (laulu):** `midi`-lohkon uusi kohta `sing` laulattaa kappaleen sanat kuiskaajalla (luku [12.9](12-aanten-ilmoitukset.md#129-midi-kappaleet-ja-soittimet)). Perustelut ja vaiheet: [RLML-laulu](../RLML-laulu.md).
+
 **Muutokset 23.12.2026 (puheen klusiilit):** uusi kuiskaaja lausuu puheen k:n, p:n ja t:n selvemmin. Repliikit pitenevät hieman, koska hiljaisuus ennen klusiilia on neljänneksen pidempi. Syntaksi ei muutu.
 
 **Muutokset 23.12.2026 (MIDI-kappaleen asetustiedosto):** kappaleen `teema.mid` asetustiedosto on nyt `teema.mid.cfg` (ennen `teema.mid.himmeli.cfg`, luku [12.9](12-aanten-ilmoitukset.md#129-midi-kappaleet-ja-soittimet)). Vanha nimi luetaan yhä, jos uutta ei ole, ja lataus varoittaa siitä.
