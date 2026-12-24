@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 24.12.2026 (puhe selaimessa):** selain laskee myös repliikit omassa työsäikeessään, joten musiikki ei katkea, kun joku alkaa puhua. Syntaksi ei muuttunut.
+
 **Muutokset 24.12.2026 (laulu selaimessa):** selain laskee kappaleen laulun omassa työsäikeessään, joten ääni ei katkea laskennan ajaksi. Kohtauspelissä (`esimerkit/kohtaus`) soi laulettu *Vihreähiha*. Syntaksi ei muuttunut.
 
 **Muutokset 24.12.2026 (valmis laulu):** `sing from` ottaa myös äänitiedoston, esimerkiksi `.ogg` (luku [12.9](12-aanten-ilmoitukset.md#129-midi-kappaleet-ja-soittimet)). `rlml audio` kirjoittaa äänen OGG-tiedostoksi, kun tulosteen nimi päättyy `.ogg`, ja `--singing` kirjoittaa vain kappaleen laulun.

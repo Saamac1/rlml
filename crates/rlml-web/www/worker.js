@@ -106,6 +106,63 @@ function sing() {
   singer.postMessage({ bundle, song });
 }
 
+// the lines: a worker renders them as long as the game lasts. It starts
+// with a game where someone speaks, otherwise with the first line. Where
+// there is none, this worker renders them, and the sound may break up
+let speaker = null;
+let speaksHere = false;
+// a line came while the in-between frames showed
+let spoken = false;
+
+function startSpeaker() {
+  if (speaker || speaksHere) return;
+  const end = (why) => {
+    if (speaker) speaker.terminate();
+    speaker = null;
+    speaksHere = true;
+    console.warn('rlml-web: the lines are rendered in the game\'s worker:', why);
+    if (game) speak();
+  };
+  try {
+    speaker = new Worker('singer.js', { type: 'module' });
+  } catch (e) {
+    end(e);
+    return;
+  }
+  speaker.onerror = (e) => end(e.message || 'singer.js');
+  speaker.onmessage = (e) => {
+    const m = e.data;
+    if (m.error) return end(m.error);
+    if (!game) return;
+    game.feed_line(m.id, m.values);
+    tickSoon();
+  };
+  speaker.postMessage({ bundle });
+}
+
+// a line that has its samples speaks at the next tick
+function tickSoon() {
+  if (showing) spoken = true;
+  else later(0);
+}
+
+function speak() {
+  if (speaksHere) {
+    if (game.speak_here()) tickSoon();
+    return;
+  }
+  for (;;) {
+    const line = game.next_line();
+    if (line === undefined) return;
+    startSpeaker();
+    if (!speaker) {
+      // it did not start: end() has rendered the line here
+      return;
+    }
+    speaker.postMessage({ id: line[0], voice: line[1], text: line[2] });
+  }
+}
+
 const SAMPLES = 300;
 const times = { draw: [], input: [], tick: [] };
 let lastStats = 0;
@@ -139,6 +196,8 @@ function fail(e) {
   clearInterval(pumping);
   if (singer) singer.terminate();
   singer = null;
+  if (speaker) speaker.terminate();
+  speaker = null;
   timer = null;
   game = null;
   postMessage({ t: 'error', text: `Ajonaikainen virhe: ${e && e.message ? e.message : e}` });
@@ -168,6 +227,7 @@ function step() {
     persist();
     tellField();
     sing();
+    speak();
   } catch (e) {
     return fail(e);
   }
@@ -261,7 +321,8 @@ function show() {
       persist();
       return show();
     }
-    later(game.has_events() ? 0 : game.wait_ms());
+    later(game.has_events() || spoken ? 0 : game.wait_ms());
+    spoken = false;
   } catch (e) {
     fail(e);
   }
@@ -294,6 +355,7 @@ onmessage = async (e) => {
     if (why) console.warn('rlml-web: the game plays silently:', why);
     postMessage({ t: 'ready', keys: game.bound_keys(), sound: game.has_sound() });
     tellField();
+    if (game.speaks()) startSpeaker();
     show();
   } else if (m.t === 'audio') {
     startAudio(m.port);

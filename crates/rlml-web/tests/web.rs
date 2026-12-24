@@ -778,3 +778,48 @@ fn the_scene_examples_song_is_sung_by_another_worker() {
     whole.finish();
     assert!(whole.rendered(0) == fed.rendered(0), "the same samples");
 }
+
+/// The scene example's speakers are rendered by another worker: the
+/// Wizard's line is asked for, waits for its samples, and speaks.
+#[test]
+fn the_scene_examples_lines_are_rendered_by_another_worker() {
+    let files = kohtaus();
+    let m = Box::leak(Box::new(
+        rlml_web::bundle::load(&files, "game.rlml").unwrap(),
+    ));
+    let mut blobs = rlml_web::bundle::Blobs::new();
+    let song =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../esimerkit/kohtaus/audio/vihreahiha.kar");
+    blobs.insert("audio/vihreahiha.kar".into(), std::fs::read(song).unwrap());
+    let bank = rlml_web::bundle::sound(m, &files, blobs).unwrap();
+    let mut g = Game::new(m, 7, (60, 24)).unwrap();
+    assert!(!g.speaks(), "no sound yet");
+    g.set_sound(bank.clone());
+    assert!(g.speaks());
+    // the page may sound: before that a line is not spoken at all
+    g.render(64);
+    // past the Guardian of the Gates, and to the Wizard
+    let mut t = 0;
+    for k in ["enter", "D", "enter", "enter", "k", "k", "k"] {
+        g.push(Event::Key(parse_binding(k).unwrap()));
+        for _ in 0..20 {
+            t += 50;
+            g.step(Duration::from_millis(t)).unwrap();
+        }
+    }
+    let line = std::iter::from_fn(|| g.next_line())
+        .last()
+        .expect("the Wizard's line");
+    assert_eq!(line.voice, "VOICE.OZ");
+    assert!(!line.text.is_empty());
+    let there = rlml_web::game::Singer::new(bank).line(&line.voice, &line.text);
+    assert!(there.len() > 44_100 / 2, "{}", there.len());
+    // the worker for the lines ended: the line is rendered here instead
+    assert!(g.speak_here());
+    assert!(!g.speak_here(), "once");
+    g.feed_line(line.id, &there);
+    g.step(Duration::from_millis(t + 50)).unwrap();
+    let peak = |g: &mut Game| g.render(11_025).iter().fold(0.0f32, |m, x| m.max(x.abs()));
+    // the song has hardly begun: this is the Wizard
+    assert!(peak(&mut g) > 0.1);
+}
