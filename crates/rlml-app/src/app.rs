@@ -891,6 +891,16 @@ impl<'m> App<'m> {
         }
     }
 
+    /// The window was closed: leaves as the pause menu's quit does, saved
+    /// by the `quit` row (M 5.4), and ends the app too. Gives why the game
+    /// was not saved, since no frame shows it any more.
+    pub fn close(&mut self) -> Result<(), String> {
+        self.quit = true;
+        self.note = None;
+        self.save_on_leaving();
+        self.note.take().map_or(Ok(()), Err)
+    }
+
     /// The player's own save (`save`, M 5.2): not on a `nosave` map, and
     /// in a permadeath game it ends the game.
     fn save_game(&mut self) {

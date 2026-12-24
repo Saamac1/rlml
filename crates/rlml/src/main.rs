@@ -171,6 +171,7 @@ impl Files for DiskFiles {
 const USAGE: &str = "usage: rlml check GAME [--lib DIR]
        rlml run GAME [--seed N] [--choice KEY] [--keys \"KEY KEY …\"] [--log-out FILE] [--break FILE:LINE …] [--lib DIR]
        rlml play GAME [--seed N] [--log-out FILE] [--data DIR] [--mute] [--dev [--break FILE:LINE …]] [--lib DIR]
+                [--window [--font FONT] [--zoom N]]
        (every command also takes --mod NAME, again for more mods)
        rlml replay GAME LOG [--lib DIR]
        rlml inspect GAME [--seed N] [--choice KEY] [--keys \"KEY …\"] [--set PATH=VALUE …] [PATH …] [--lib DIR]
@@ -208,6 +209,11 @@ pause menu where it binds one, ctrl+c to leave at once. Without --seed
 play prints, so --seed N plays the same game again; the other commands
 start from seed 1. A runtime error
 ends the game and is printed after the terminal is restored.
+--window plays in a window of its own instead of the terminal, when rlml
+is built with `--features window` (SDL3). --font is dos8x16 (the
+default), dos8x8 or a PNG picture of a font: 16 x 16 characters in the
+order of code page 437, or as the .char file beside it tells. --zoom is
+the size of a font pixel, 2 by default. The window takes no --break.
 --log-out writes the session's input log (M 4.4) to FILE; with play it
 is the last game's log, written also when a runtime error ends it.
 play keeps the game's saves (DIR/saves) and profile (DIR/profile) in
@@ -297,6 +303,9 @@ fn main() -> ExitCode {
     let mut mods: Vec<String> = vec![];
     let mut dev = false;
     let mut mute = false;
+    let mut window = false;
+    let mut font: Option<String> = None;
+    let mut zoom: Option<usize> = None;
     let mut sets: Vec<(String, String)> = vec![];
     let mut breaks: Vec<String> = vec![];
     let mut sub: Option<String> = None;
@@ -360,6 +369,21 @@ fn main() -> ExitCode {
             }
             "--dev" if command == "play" => dev = true,
             "--mute" if command == "play" => mute = true,
+            "--window" if command == "play" => window = true,
+            "--font" if command == "play" && i + 1 < args.len() => {
+                font = Some(args[i + 1].clone());
+                i += 1;
+            }
+            "--zoom" if command == "play" && i + 1 < args.len() => {
+                match args[i + 1].parse() {
+                    Ok(n) if (1..=16).contains(&n) => zoom = Some(n),
+                    _ => {
+                        eprintln!("--zoom takes a number from 1 to 16");
+                        return ExitCode::from(2);
+                    }
+                }
+                i += 1;
+            }
             "--mod" if i + 1 < args.len() => {
                 mods.push(args[i + 1].clone());
                 i += 1;
@@ -515,6 +539,20 @@ fn main() -> ExitCode {
         eprintln!("{USAGE}");
         return ExitCode::from(2);
     };
+    if !window && (font.is_some() || zoom.is_some()) {
+        eprintln!("--font and --zoom go with --window");
+        return ExitCode::from(2);
+    }
+    if window && !breaks.is_empty() {
+        eprintln!("--break stops in the terminal: leave --window out");
+        return ExitCode::from(2);
+    }
+    if window && !cfg!(feature = "window") {
+        eprintln!(
+            "this rlml has no window: build it with `cargo build -p rlml --features window` (README, Pelaaminen)"
+        );
+        return ExitCode::from(2);
+    }
     // a new game without `--seed` takes a seed of its own when played
     // (M 5.1); the other commands are reproducible from 1
     let seed = seed.unwrap_or_else(|| if command == "play" { random_seed() } else { 1 });
@@ -700,6 +738,29 @@ fn main() -> ExitCode {
             }
             _ => None,
         };
+        #[cfg(feature = "window")]
+        if window {
+            let setup = rlml_sdl::window::Setup {
+                title: game_name,
+                font: font.unwrap_or_else(|| "dos8x16".into()),
+                zoom: zoom.unwrap_or(2),
+            };
+            return match rlml_sdl::window::play(
+                &model,
+                seed,
+                setup,
+                log_out.as_deref(),
+                data.as_deref(),
+                reloader,
+                out,
+            ) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(e) => {
+                    eprintln!("{e}");
+                    ExitCode::FAILURE
+                }
+            };
+        }
         return match rlml_tui::term::play(
             &model,
             seed,

@@ -2159,6 +2159,22 @@ fn quit_saves_and_the_engine_menu_loads_it() {
 }
 
 #[test]
+fn closing_the_window_saves_as_quit_does() {
+    let m = model(&saving("", |_| {}));
+    let mut app = with_store(&m);
+    press(&mut app, "s s");
+    app.close().unwrap();
+    assert!(app.quit);
+    assert_eq!(saved(&app), ["quit"]);
+    // in the engine's menu there is no game to save
+    let mut app = with_store(&m);
+    press(&mut app, "esc j enter");
+    let before = saved(&app);
+    app.close().unwrap();
+    assert_eq!(saved(&app), before);
+}
+
+#[test]
 fn the_players_save_takes_its_own_slot() {
     let m = model(&saving("autosave\n- slots 2\n- manual 2", |_| {}));
     let mut app = with_store(&m);

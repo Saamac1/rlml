@@ -11,7 +11,10 @@ path = "src/main.rs"
 rlml-core = { path = "../rlml-core" }
 rlml-audio = { path = "../rlml-audio", features = ["device"] }
 rlml-tui = { path = "../rlml-tui" }
+rlml-sdl = { path = "../rlml-sdl", optional = true }
 
 [features]
+# `rlml play --window`: a window of its own with SDL3 (see rlml-sdl)
+window = ["dep:rlml-sdl", "rlml-sdl/window"]
 # the interpreter's counters in `rlml bench` (rlml-core's `stats`)
 stats = ["rlml-core/stats"]
