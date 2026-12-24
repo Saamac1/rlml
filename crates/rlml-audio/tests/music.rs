@@ -221,6 +221,11 @@ fn sung(name: &str, src: &str) -> parse::Read {
         include_bytes!("fixtures/sung.mid"),
     )
     .unwrap();
+    std::fs::write(
+        path.with_file_name("choir.mid"),
+        include_bytes!("fixtures/choir.mid"),
+    )
+    .unwrap();
     parse::read_file(&path).unwrap()
 }
 
@@ -348,4 +353,82 @@ fn a_song_without_lyrics_cannot_be_sung() {
         e[0].1
     );
     assert_eq!(e[1].1, "`SONG.B`: no voice `VOICE.NONE`");
+}
+
+/// `choir.mid`: "Ylempi 1" (the file's own voice `lapsi`) and "Alempi" (a
+/// little to the right), two beats each.
+#[test]
+fn a_choir_sings_another_files_words() {
+    let r = sung(
+        "choir",
+        &format!(
+            "{VOICE}midi \"song.mid\" as SONG.A\n- song reverb 0\n- 1 volume 0\n\
+             - sing from \"choir.mid\"\n- sing VOICE.V\n- sing \"Ylempi 1\" gain 0%\n\n\
+             midi \"song.mid\" as SONG.B\n- song reverb 0\n- 1 volume 0\n\
+             - sing VOICE.V from \"choir.mid\" gain 50%\n- sing \"Alempi\" pan -100% gain 200%\n\
+             - sing \"Ylempi 1\" VOICE.V gain 0%\n\n\
+             midi \"choir.mid\" as SONG.C\n- sing VOICE.V\n- sing \"Alempi\" with melody\n"
+        ),
+    );
+    assert!(r.errors.is_empty(), "{:?}", r.errors);
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    let songs = &r.bank.songs;
+    let ons = |i: usize| {
+        let on = midisidious::ev::ON;
+        songs[i].song.events.iter().filter(|e| e.kind == on).count()
+    };
+    // another file's melodies silence nothing; of this file's two, one plays
+    assert_eq!([ons(0), ons(1), ons(2)], [3, 3, 2]);
+    assert!(
+        songs
+            .iter()
+            .all(|s| s.singing.as_ref().unwrap().singers() == 2)
+    );
+    let sides = |i| {
+        let x = Engine::new(r.bank.clone(), 1).render_song(i, 10.0);
+        let right: Vec<f32> = x.iter().skip(1).step_by(2).copied().collect();
+        (rms(&left(&x)), rms(&right))
+    };
+    let (l, r) = sides(0);
+    assert!(l > 0.003, "{l}");
+    assert!(
+        (r / l - 3f32.sqrt()).abs() < 0.05,
+        "the file's pan: {l} {r}"
+    );
+    let (l2, r2) = sides(1);
+    assert!(r2 < 1e-6, "{r2}");
+    // 0.5 is sqrt(1/2) on the left, -1 is sqrt(2)
+    assert!((l2 / l - 2.0).abs() < 0.05, "{l} {l2}");
+}
+
+#[test]
+fn choir_errors_name_the_singer() {
+    let r = sung(
+        "choir-errors",
+        &format!(
+            "{VOICE}midi \"song.mid\" as SONG.A\n- sing from \"choir.mid\"\n- sing \"Basso\" VOICE.V\n\n\
+             midi \"song.mid\" as SONG.B\n- sing from \"none.mid\"\n\n\
+             midi \"song.mid\" as SONG.C\n- sing from \"choir.mid\"\n\n\
+             midi \"choir.mid\" as SONG.D\n- sing \"Alempi\" pan 150%\n\n\
+             midi \"choir.mid\" as SONG.E\n- sing \"Alempi\" VOICE.V\n- sing \"Alempi\" VOICE.V\n\n\
+             midi \"choir.mid\" as SONG.F\n- sing \"Alempi VOICE.V\n"
+        ),
+    );
+    let text = |song: &str| -> Vec<&str> {
+        let all = r.errors.iter().map(|e| e.text.as_str());
+        all.filter(|t| t.contains(song)).collect()
+    };
+    let has = |song: &str, part: &str| {
+        let t = text(song);
+        assert!(t.len() == 1 && t[0].contains(part), "{t:?}");
+    };
+    has(
+        "SONG.A",
+        "no singer `Basso`; the file has `Ylempi 1`, `Alempi`",
+    );
+    has("SONG.B", "none.mid");
+    has("SONG.C", "`Alempi` needs a voice");
+    has("SONG.D", "pan is -100%..100%");
+    has("SONG.E", "has its `sing` already");
+    has("SONG.F", "without its pair");
 }

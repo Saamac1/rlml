@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 24.12.2026 (kuoro):** `sing` laulattaa kaikki tiedoston laulajat. Uutta ovat `from "TIEDOSTO"`, raidan nimi (`sing "Sopraano 1" VOICE.NOITA`) ja `pan` (luku [12.9](12-aanten-ilmoitukset.md#129-midi-kappaleet-ja-soittimet)). Selainpaketti ottaa mukaan myös `.kar`-tiedostot.
+
 **Muutokset 24.12.2026 (laulu):** `midi`-lohkon uusi kohta `sing` laulattaa kappaleen sanat kuiskaajalla (luku [12.9](12-aanten-ilmoitukset.md#129-midi-kappaleet-ja-soittimet)). Perustelut ja vaiheet: [RLML-laulu](../RLML-laulu.md).
 
 **Muutokset 23.12.2026 (puheen klusiilit):** uusi kuiskaaja lausuu puheen k:n, p:n ja t:n selvemmin. Repliikit pitenevät hieman, koska hiljaisuus ennen klusiilia on neljänneksen pidempi. Syntaksi ei muutu.

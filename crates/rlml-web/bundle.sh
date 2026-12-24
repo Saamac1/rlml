@@ -3,7 +3,7 @@
 #   { "main": "game.rlml", "game": {path: text}, "engine": {path: text} }
 # with the game folder's .rlml, .md, .rlml.md and .rogue files (M 2.1),
 # without its testit/ folder or hidden files, and the repository's lib/.
-# The game's sound files (MIDI, .mid.cfg, WAV, OGG, MP3) go in
+# The game's sound files (MIDI, .kar, .mid.cfg, WAV, OGG, MP3) go in
 # "blobs": {path: base64}, for the circuit (D 12).
 # Usage: bundle.sh GAMEDIR [OUT]   (OUT defaults to www/game.json here)
 set -e
@@ -33,7 +33,7 @@ def tree(root, sub, skip=()):
 main = next((m for m in ("game.rlml", "game.rlml.md", "game.md") if os.path.isfile(os.path.join(game, m))), None)
 if main is None:
     sys.exit(f"{game}: no game.rlml, game.rlml.md or game.md")
-SOUND = (".mid", ".midi", ".mid.cfg", ".midi.cfg", ".himmeli.cfg", ".wav", ".ogg", ".mp3")
+SOUND = (".mid", ".midi", ".kar", ".mid.cfg", ".midi.cfg", ".kar.cfg", ".himmeli.cfg", ".wav", ".ogg", ".mp3")
 
 def blobs(root, skip):
     files = {}

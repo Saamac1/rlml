@@ -11,7 +11,7 @@ midi "vihreahiha.kar" as SONG.VIHREA loop bus BUS_MUSIC bank fantasy
 - sing VOICE.BARDI
 ```
 
-Kuoro (vaihe 2):
+Kuoro:
 
 ```
 midi "verdi.mid" as SONG.DIES_IRAE bus BUS_MUSIC bank fantasy
@@ -34,13 +34,14 @@ midi "verdi.mid" as SONG.DIES_IRAE bus BUS_MUSIC bank fantasy
 - Kappaleen soitin lukee laulua kappaleen omasta kohdasta (`Mds::position`), joten silmukka, häivytys ja aloitus kesken pitävät laulun ja soittimet yhdessä. Laskematon kohta on hiljaa.
 - Ääni kulkee midisidiouksen läpi (`Mds::sample_with`), joten se saa kappaleen kaiun ja hiljennyksen.
 - Kuiskaaja tuo jokaisen säkeen samaan äänekkyyteen, joten yksi vakio (`LEVEL`) sovittaa kaikki äänet soittimiin.
-- Muistia kuluu noin 10 Mt minuutissa.
+- Kuoron säkeet lasketaan alkamisjärjestyksessä samaan PCM:ään, joten laulu on valmis alusta alkaen, vaikka loppu olisi kesken.
+- Muistia kuluu noin 10 Mt minuutissa, ja kaksinkertaisesti, jos joku laulaja on sivussa (stereo).
 - Selaimessa ei ole säikeitä: siellä lasketaan yksi säe pelin tikkiä kohti.
 
 ## Vaiheet
 
 1. Yksi laulaja ja `rlml audio`. **Tehty.**
-2. Kuoro, `from` ja äänet raidoittain.
+2. Kuoro, `from` ja äänet raidoittain. **Tehty.**
 3. Selain ja mittaukset puhelimella. Pitkälle kuorolle valmis `.ogg` (`audio … stream`) on yhä kevyempi.
 
 ## Rajat

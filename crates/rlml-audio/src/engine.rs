@@ -109,7 +109,7 @@ impl Player {
         for s in bus {
             let (mut l, mut r) = (0.0, 0.0);
             let x = self.singing.sample(self.mds.position());
-            self.mds.sample_with(&mut l, &mut r, [x; 2]);
+            self.mds.sample_with(&mut l, &mut r, x);
             self.level = (self.level + self.rise).min(1.0);
             s[0] += l * g * self.level;
             s[1] += r * g * self.level;
