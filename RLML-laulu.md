@@ -42,7 +42,7 @@ midi "verdi.mid" as SONG.DIES_IRAE bus BUS_MUSIC bank fantasy
 
 1. Yksi laulaja ja `rlml audio`. **Tehty.**
 2. Kuoro, `from` ja äänet raidoittain. **Tehty.**
-3. Selain ja mittaukset puhelimella. Selain on tehty, ja kohtauspeli (`esimerkit/kohtaus`) laulaa *Vihreähihan*; puhelinta ei ole vielä mitattu. Pitkälle kuorolle voi tehdä valmiin tiedoston: `rlml audio … --singing -o kuoro.ogg` ja `sing from "kuoro.ogg"`. **Tehty.** Se säästää laskennan muttei muistia, koska näytteet puretaan muistiin.
+3. Selain ja puhelin. **Tehty.** Kohtauspeli (`esimerkit/kohtaus`) laulaa *Vihreähihan*. Se on todettu kuuntelemalla toimivaksi iPhone 17:n Safarissa 25.12.2026; laskenta-aikoja ei ole mitattu puhelimella. Pitkälle kuorolle voi tehdä valmiin tiedoston: `rlml audio … --singing -o kuoro.ogg` ja `sing from "kuoro.ogg"`. Se säästää laskennan muttei muistia, koska näytteet puretaan muistiin.
 
 ## Rajat
 
