@@ -1,4 +1,6 @@
 target/
+# SDL3.framework (crates/rlml-sdl/fetch-sdl.sh)
+third_party/
 .DS_Store
 *.orig
 *.rej

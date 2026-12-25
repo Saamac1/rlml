@@ -10,10 +10,12 @@ edition = "2024"
 gilrs = ["dep:gilrs"]
 # the cues played on rlml-audio's circuit (`circuit`)
 audio = ["dep:rlml-audio"]
+# saves on disk, the audio device and the pads' thread (`desktop`)
+desktop = ["audio", "gilrs", "rlml-audio/device"]
 
 [dependencies]
 gilrs = { version = "0.11", optional = true }
 rlml-core = { path = "../rlml-core" }
 rlml-audio = { path = "../rlml-audio", optional = true }
 # Termplate's frame, layout, styles and keys (github.com/Saamac1/termplate)
-termplate-core = { git = "https://github.com/Saamac1/termplate", rev = "bebd8e356589ba6809732429b46c45d2da995a28" }
+termplate-core = { git = "https://github.com/Saamac1/termplate", rev = "c8a44618bcda370c30bca202771a29670f8ca281" }

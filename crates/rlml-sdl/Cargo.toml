@@ -1,0 +1,17 @@
+[package]
+name = "rlml-sdl"
+version = "0.1.0"
+edition = "2024"
+description = "RLML games in a window of their own, on Termplate's bitmap fonts and SDL3"
+
+# Without `window` the crate draws pictures only and needs no SDL3, so the
+# workspace builds and is tested without it.
+[features]
+window = ["termplate-sdl/window"]
+
+[dependencies]
+rlml-app = { path = "../rlml-app", features = ["desktop"] }
+rlml-core = { path = "../rlml-core" }
+# Termplate's keys, and its fonts, canvas and window (github.com/Saamac1/termplate)
+termplate-core = { git = "https://github.com/Saamac1/termplate", rev = "c8a44618bcda370c30bca202771a29670f8ca281" }
+termplate-sdl = { git = "https://github.com/Saamac1/termplate", rev = "c8a44618bcda370c30bca202771a29670f8ca281" }
