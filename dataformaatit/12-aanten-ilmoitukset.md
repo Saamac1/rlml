@@ -292,7 +292,7 @@ midi "teema.mid" as SONG.THEME loop from 4s bus BUS_MUSIC bank scifi
 
 - Kohta alkaa osiolla, kuten tiedostossa: `song` (koko kappale), `default` (kaikki kanavat), kanava `1`–`16`, `program P` (soitin 1–128 millä tahansa kanavalla) tai `KANAVA program P`. Sen jälkeen tulevat arvoparit `avain arvo`. Avaimet, arvot ja rajat ovat samat kuin asetustiedostossa, ja virhe kertoo rivin.
 - **Etusija** kasvaa tässä järjestyksessä: GM-oletus, äänipankin `[DEFAULT]`, äänipankin `[program P]`, `default`, `program P`, kanava ja lopuksi `KANAVA program P`.
-- **`bank NIMI`** otsikossa valitsee äänipankin, kuten `[song] bank`. Midisidiouksen pankit ovat `scifi` (dronet ja avaruus), `fantasy` (keskiajan ja renessanssin soittimia) ja `chiptune` (C64, NES ja Game Boy, kaikki 128 soitinta).
+- **`bank NIMI`** otsikossa valitsee äänipankin, kuten `[song] bank`. Midisidiouksen pankit ovat `scifi` (dronet ja avaruus), `fantasy` (keskiajan ja renessanssin soittimia), `chiptune` (C64, NES ja Game Boy, kaikki 128 soitinta) ja `popjazz` (67 jazz- ja popsoitinta). `popjazz` vaihtaa myös rumpusetiksi `pop`, ellei kappale valitse settiä itse.
 - **`loop`** soittaa kappaleen silmukkana. Silmukka palaa kohtaan `loop from AIKA`, kappaleen merkkitapahtumaan (meta-tapahtuma marker) `loop` tai kappaleen alkuun, tässä järjestyksessä.
 - **Kaiku.** Kappaleen oma kaiku (`song reverb`) soi midisidiouksen kaiulla. Väylän `reverb` lähettää kappaleen lisäksi tilan kaikuun (luku [12.8](#128-taustaäänet-ja-tilat)).
 
@@ -320,6 +320,7 @@ midi "verdi.mid" as SONG.DIES_IRAE bus BUS_MUSIC bank fantasy
 - sing "Sopraano 1" VOICE.NOITA pan -30%
 ```
 
+- **Valmis laulu.** `from` ottaa myös äänitiedoston (`.ogg`, `.wav` tai `.mp3`), jolloin laulua ei lasketa pelissä: `- sing from "verdi-kuoro.ogg"`. Tiedosto alkaa kappaleen alusta ja soi kappaleen tahdissa, kaiussa, silmukassa ja häivytyksissä. Kentät `gain`, `pan` ja `with melody` toimivat, mutta raitaa tai ääntä ei voi antaa. Tiedoston tekee komento `rlml audio peli.rlml SONG.DIES_IRAE --singing -o verdi-kuoro.ogg`.
 - **Etusija.** Ääni on raidan oman kohdan, sitten tiedoston ja viimeksi yhteisen kohdan. Yhteinen ja raidan `gain` kerrotaan keskenään. Raidan `pan` (-100–100 %) korvaa tiedoston arvon, ja yhteinen siirtää kaikkia.
 - Kuorotiedoston muut asetukset, kuten `formant`, `delay` ja `even`, kuvaa kuiskaajan [README](https://github.com/Saamac1/kuiskaaja-rust#readme).
 
@@ -332,7 +333,7 @@ instrument INSTR.CHIME program 10 bank scifi
 instrument INSTR.KIT drums orchestra
 ```
 
-- Otsikko on `instrument NIMI [program P] [bank B] [drums [SETTI]]`. Pohjana on GM-soitin P (1–128, oletus 1) tai rumpusetti, ja sen päällä äänipankki B.
+- Otsikko on `instrument NIMI [program P] [bank B] [drums [SETTI]]`. Pohjana on GM-soitin P (1–128, oletus 1) tai rumpusetti, ja sen päällä äänipankki B. Rumpusetit ovat `standard` (oletus), `orchestra`, `jazz`, `brush` ja `pop`.
 - Kohdat ovat arvopareja `avain arvo` kanavaosion avaimilla.
 
 **Nuotti tehosteessa.** Kerros `note` soittaa yhden nuotin soittimella:

@@ -9,6 +9,8 @@ use rlml_audio::parse::{GameFile, Note, Read};
 use rlml_audio::sample::Pcm;
 use rlml_audio::speech;
 use rlml_audio::voice::Play;
+use std::cell::RefCell;
+use std::rc::Rc;
 use std::sync::Arc;
 
 pub use rlml_audio::parse::{read_game, read_game_from};
@@ -45,6 +47,8 @@ struct Speech {
     /// The last lines' samples: the audio thread lets its copy go when the
     /// line ends, and this one is freed here.
     kept: std::collections::VecDeque<Arc<Pcm>>,
+    /// Who renders the lines, if not this side's threads.
+    elsewhere: Option<Rc<RefCell<Elsewhere>>>,
     #[cfg(not(target_arch = "wasm32"))]
     done: Option<(
         std::sync::mpsc::Sender<Rendered>,
@@ -52,12 +56,74 @@ struct Speech {
     )>,
 }
 
+/// A line for someone else to render.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Ask {
+    pub id: u32,
+    /// The voice's name in the bank.
+    pub voice: String,
+    pub text: String,
+}
+
+/// The lines that the front end has rendered elsewhere, as the browser
+/// does in a worker of its own: a line takes longer than the sound of a
+/// slow device may wait. It lives over games, and so do its ids: a line of
+/// the game before is nobody's.
+#[derive(Default)]
+pub struct Elsewhere {
+    last: u32,
+    /// Not taken yet.
+    asked: std::collections::VecDeque<Ask>,
+    /// Taken and not made yet.
+    taken: Vec<Ask>,
+    made: Vec<(u32, Option<Arc<Pcm>>)>,
+}
+
+impl Elsewhere {
+    fn ask(&mut self, voice: &str, text: String) -> u32 {
+        self.last = self.last.wrapping_add(1);
+        self.asked.push_back(Ask {
+            id: self.last,
+            voice: voice.into(),
+            text,
+        });
+        self.last
+    }
+
+    /// The next line to render.
+    pub fn take(&mut self) -> Option<Ask> {
+        let a = self.asked.pop_front()?;
+        self.taken.push(a.clone());
+        Some(a)
+    }
+
+    /// The line's samples ([`speech::render`]).
+    pub fn made(&mut self, id: u32, samples: &[f32]) {
+        self.taken.retain(|a| a.id != id);
+        self.made.push((id, speech::pcm(samples)));
+    }
+
+    /// Whoever took the lines is gone: those not made are to be taken
+    /// again.
+    pub fn give_back(&mut self) {
+        for a in std::mem::take(&mut self.taken).into_iter().rev() {
+            self.asked.push_front(a);
+        }
+    }
+
+    /// A new game: the old one's lines are not needed.
+    pub fn clear(&mut self) {
+        self.asked.clear();
+        self.taken.clear();
+        self.made.clear();
+    }
+}
+
 /// A line's id and its samples, from the thread that rendered it.
 #[cfg(not(target_arch = "wasm32"))]
 type Rendered = (u64, Option<Arc<Pcm>>);
 
 struct Line {
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     id: u64,
     narrate: bool,
     /// When it was asked for, on the circuit's clock.
@@ -105,6 +171,13 @@ impl<C: Circuit> CircuitSound<C> {
         if let Some((_, rx)) = &s.done {
             while let Ok((id, pcm)) = rx.try_recv() {
                 if let Some(l) = s.lines.iter_mut().find(|l| l.id == id) {
+                    l.pcm = Some(pcm);
+                }
+            }
+        }
+        if let Some(e) = &s.elsewhere {
+            for (id, pcm) in e.borrow_mut().made.drain(..) {
+                if let Some(l) = s.lines.iter_mut().find(|l| l.id == id as u64) {
                     l.pcm = Some(pcm);
                 }
             }
@@ -158,11 +231,16 @@ impl<C: Circuit> CircuitSound<C> {
 }
 
 impl Speech {
-    /// Renders a line: on a thread of its own where there are threads.
+    /// Renders a line: elsewhere if someone does it, or on a thread of its
+    /// own where there are threads.
     fn render(&mut self, line: &mut Line) {
         let Some((text, voice)) = line.text.take() else {
             return;
         };
+        if let Some(e) = &self.elsewhere {
+            line.id = e.borrow_mut().ask(&voice.name, text) as u64;
+            return;
+        }
         #[cfg(not(target_arch = "wasm32"))]
         {
             let (tx, _) = self.done.get_or_insert_with(std::sync::mpsc::channel);
@@ -198,6 +276,13 @@ impl<C: Circuit> CircuitSound<C> {
     /// How `f5` reads the sounds again (M 5.7).
     pub fn with_reader(mut self, reader: BankReader) -> CircuitSound<C> {
         self.reader = Some(reader);
+        self
+    }
+
+    /// The lines are rendered by whoever takes them from `e`.
+    pub fn with_elsewhere(mut self, e: Rc<RefCell<Elsewhere>>) -> CircuitSound<C> {
+        e.borrow_mut().clear();
+        self.speech.elsewhere = Some(e);
         self
     }
 
@@ -374,17 +459,6 @@ impl<C: Circuit> SoundOut for CircuitSound<C> {
 
     fn tick(&mut self) {
         self.speak_lines();
-        // no threads: a phrase of the asked singing at a time
-        #[cfg(target_arch = "wasm32")]
-        if let Some(s) = self
-            .bank
-            .songs
-            .iter()
-            .filter_map(|s| s.singing.as_ref())
-            .find(|s| s.asked() && !s.ready())
-        {
-            s.advance();
-        }
     }
 }
 
@@ -416,8 +490,6 @@ pub fn game_file(name: String, src: String, dir: std::path::PathBuf) -> GameFile
 mod tests {
     use super::*;
     use rlml_audio::circuit::Local;
-    use std::cell::RefCell;
-    use std::rc::Rc;
 
     fn bank() -> Bank {
         let src = "bus 3 role speech\n\nvoice V.A base mies\nvoice V.N base kertoja\n\n\
@@ -495,6 +567,53 @@ mod tests {
         s.cue(Cue::Hush);
         run(&mut s, &l, 8192);
         assert_eq!(run(&mut s, &l, 4096), 0.0);
+    }
+
+    #[test]
+    fn a_line_can_be_rendered_elsewhere() {
+        let b = bank();
+        let l = Rc::new(RefCell::new(Local::new(b.clone(), 1)));
+        l.borrow_mut().render(&mut [0.0; 64]);
+        let e = Rc::new(RefCell::new(Elsewhere::default()));
+        let mut s = CircuitSound::new(b.clone(), l.clone()).with_elsewhere(e.clone());
+        let samples = |a: &Ask| {
+            let v = b.find_voice(&a.voice).unwrap();
+            speech::render(&a.text, &b.voices[v])
+        };
+        s.cue(say("Hei vaan.", false));
+        let a = e.borrow_mut().take().unwrap();
+        assert_eq!((a.voice.as_str(), a.text.as_str()), ("V.A", "Hei vaan."));
+        assert!(e.borrow_mut().take().is_none());
+        assert_eq!(run(&mut s, &l, 4096), 0.0, "it waits");
+        // whoever took it is gone: another takes it again
+        e.borrow_mut().give_back();
+        assert_eq!(e.borrow_mut().take(), Some(a.clone()));
+        let x = samples(&a);
+        e.borrow_mut().made(a.id, &x);
+        assert!(run(&mut s, &l, 8192) > 0.05, "the line speaks");
+        // a line confirmed before it was made is not spoken
+        s.cue(Cue::Hush);
+        run(&mut s, &l, 8192);
+        s.cue(say("Myöhässä.", false));
+        let late = e.borrow_mut().take().unwrap();
+        s.cue(Cue::Hush);
+        let x = samples(&late);
+        e.borrow_mut().made(late.id, &x);
+        assert_eq!(run(&mut s, &l, 8192), 0.0);
+        // nor is one of the game before
+        s.cue(say("Vanha.", false));
+        let old = e.borrow_mut().take().unwrap();
+        let mut s = CircuitSound::new(b.clone(), l.clone()).with_elsewhere(e.clone());
+        s.cue(say("Uusi.", false));
+        assert_ne!(e.borrow_mut().take().unwrap().id, old.id);
+        e.borrow_mut().made(old.id, &x);
+        assert_eq!(run(&mut s, &l, 8192), 0.0);
+        // markup alone says nothing, and the next line comes
+        s.cue(say("{}", false));
+        let none = e.borrow_mut().take().unwrap();
+        e.borrow_mut().made(none.id, &[]);
+        run(&mut s, &l, 2048);
+        assert!(s.speech.lines.is_empty());
     }
 
     #[test]

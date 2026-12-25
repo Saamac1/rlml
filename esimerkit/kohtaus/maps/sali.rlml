@@ -6,7 +6,7 @@
 > sotilas `G` kulkee vartiopaikkojen `a` ja `b` väliä (`PATROL`), ja
 > soihdut `i` sykkivät, kun pää hehkuu (`HEAD_GLOWS`).
 
-map THRONE_ROOM
+map THRONE_ROOM music SONG.GREENSLEEVES
 
 ```
 ###############

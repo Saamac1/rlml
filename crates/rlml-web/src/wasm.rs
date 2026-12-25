@@ -172,6 +172,47 @@ impl WebGame {
         self.g.render(frames)
     }
 
+    /// The song whose singing waits to be rendered (`Singer`).
+    pub fn wants_singing(&self) -> Option<usize> {
+        self.g.wants_singing()
+    }
+
+    /// The song's next singing from `Singer::next`.
+    pub fn feed_singing(&self, song: usize, values: &[f32], done: bool) {
+        self.g.feed_singing(song, values, done);
+    }
+
+    /// Does someone in the game speak?
+    pub fn speaks(&self) -> bool {
+        self.g.speaks()
+    }
+
+    /// The next line to render as `[id, voice, text]`, or nothing.
+    pub fn next_line(&self) -> Option<js_sys::Array> {
+        let a = self.g.next_line()?;
+        Some(js_sys::Array::of3(
+            &JsValue::from_f64(a.id as f64),
+            &JsValue::from_str(&a.voice),
+            &JsValue::from_str(&a.text),
+        ))
+    }
+
+    /// A line's samples from `Singer::line`.
+    pub fn feed_line(&self, id: u32, samples: &[f32]) {
+        self.g.feed_line(id, samples);
+    }
+
+    /// Renders the waiting lines here, without another worker; `true` if
+    /// there were any.
+    pub fn speak_here(&self) -> bool {
+        self.g.speak_here()
+    }
+
+    /// Renders a phrase of the singing here, without another worker.
+    pub fn sing_here(&self) {
+        self.g.sing_here();
+    }
+
     /// The scene's field that waits for typing: `text`, `number`, or
     /// empty without one (RS 9.7). The page opens the phone's keyboard
     /// for it.
@@ -317,6 +358,50 @@ impl WebGame {
             })
             .map(JsValue::from)
             .collect()
+    }
+}
+
+/// Renders the songs' singing and the speakers' lines in workers of their
+/// own (singer.js).
+#[wasm_bindgen]
+pub struct Singer {
+    s: crate::game::Singer,
+    done: bool,
+}
+
+#[wasm_bindgen]
+impl Singer {
+    /// The same bundle as the game's: its songs have the same numbers.
+    #[wasm_bindgen(constructor)]
+    pub fn new(bundle: JsValue) -> Result<Singer, JsValue> {
+        let main = Reflect::get(&bundle, &JsValue::from_str("main"))?
+            .as_string()
+            .unwrap_or_else(|| "game.rlml".into());
+        let files = crate::bundle::files(tree(&bundle, "game")?, tree(&bundle, "engine")?);
+        let m = crate::bundle::load(&files, &main).map_err(err)?;
+        let bank = blobs(&bundle)
+            .and_then(|b| crate::bundle::sound(&m, &files, b))
+            .map_err(err)?;
+        Ok(Singer {
+            s: crate::game::Singer::new(bank),
+            done: false,
+        })
+    }
+
+    /// A line's samples in the voice of that name.
+    pub fn line(&self, voice: &str, text: &str) -> Vec<f32> {
+        self.s.line(voice, text)
+    }
+
+    /// The song's next samples; `done` tells whether they were the last.
+    pub fn next(&mut self, song: usize) -> Vec<f32> {
+        let (values, done) = self.s.next(song);
+        self.done = done;
+        values
+    }
+
+    pub fn done(&self) -> bool {
+        self.done
     }
 }
 

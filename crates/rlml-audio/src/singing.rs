@@ -7,10 +7,14 @@
 //! song's start. The song's player reads it at the song's own position, so
 //! a loop, a fade or a start in the middle keeps the two together. What is
 //! not rendered yet is silent: the singing joins where the song is then.
+//!
+//! The singing can also be a sound file (`sing from "CHOIR.ogg"`), which
+//! is decoded the same way in the singers' place.
 
 use crate::RATE;
 use crate::bank::VoiceDef;
-use crate::sample::{Pcm, Writer};
+use crate::engine::MUSIC_LEVEL;
+use crate::sample::{Decoding, Pcm, Writer, hermite, open_bytes};
 use kuiskaaja::{Prosody, Singer};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -20,11 +24,20 @@ use std::sync::{Arc, Mutex};
 /// kuiskaaja brings every phrase to the same loudness, so it fits all voices.
 const LEVEL: f32 = 2.4;
 
+/// Packets of a file decoded in one [`Singing::advance`].
+const PACKETS: usize = 50;
+
 /// The fade-in where the singing starts in the middle of a sound.
 const RISE: f32 = 1.0 / (RATE as f32 * 0.003);
 
 /// The fade-out of what was sung when a loop jumps back.
 const RING: f32 = 1.0 / (RATE as f32 * 0.1);
+
+/// The gains of left and right: in the middle full on both.
+fn sides(gain: f32, pan: f32) -> [f32; 2] {
+    let pan = pan.clamp(-1.0, 1.0);
+    [gain * (1.0 - pan).sqrt(), gain * (1.0 + pan).sqrt()]
+}
 
 /// One singer of a song.
 pub struct Part {
@@ -36,19 +49,22 @@ pub struct Part {
 
 impl Part {
     pub fn new(singer: Singer, voice: &VoiceDef, gain: f32, pan: f32) -> Part {
-        let g = gain * voice.gain * LEVEL;
-        let pan = pan.clamp(-1.0, 1.0);
         Part {
             singer,
             voice: voice.voice,
-            gain: [g * (1.0 - pan).sqrt(), g * (1.0 + pan).sqrt()],
+            gain: sides(gain * voice.gain * LEVEL, pan),
         }
     }
 }
 
 /// One song's singing, shared by the banks and players that hold the song.
 pub struct Singing {
+    /// None when a file sings.
     parts: Vec<Part>,
+    /// Left and right of the samples: a file's; the parts have theirs.
+    gain: [f32; 2],
+    /// Frames of `pcm` in one of the circuit's.
+    step: f64,
     /// One channel, or two when someone stands aside.
     pcm: Arc<Pcm>,
     /// Frames until the last note has surely ended.
@@ -67,6 +83,7 @@ struct Work {
     /// Samples a later phrase may still add to, from frame `from` on.
     open: Vec<f32>,
     from: i64,
+    file: Option<Decoding<Arc<Pcm>>>,
 }
 
 impl std::fmt::Debug for Singing {
@@ -104,10 +121,74 @@ impl Singing {
                 next: 0,
                 open: vec![],
                 from: 0,
+                file: None,
             }),
             pcm,
             parts,
+            gain: [1.0; 2],
+            step: 1.0,
         }
+    }
+
+    /// Singing from a sound file's bytes (OGG, WAV or MP3), whose start is
+    /// the song's. It is as loud as the file is as an `audio` sound.
+    pub fn from_file(data: Vec<u8>, gain: f32, pan: f32) -> Result<Singing, String> {
+        let (file, pcm, frames) = open_bytes(data)?;
+        let step = pcm.rate as f64 / RATE as f64;
+        Ok(Singing {
+            // unknown until it is decoded
+            length: frames.map_or(u64::MAX, |f| (f as f64 / step) as u64 + 1),
+            asked: AtomicBool::new(false),
+            work: Mutex::new(Work {
+                out: None,
+                phrases: vec![],
+                next: 0,
+                open: vec![],
+                from: 0,
+                file: Some(file),
+            }),
+            pcm,
+            parts: vec![],
+            gain: sides(gain / MUSIC_LEVEL, pan),
+            step,
+        })
+    }
+
+    /// All the singing as the file that would replace it: its channels and
+    /// samples at the circuit's rate. `None` if it is a file already.
+    pub fn samples(&self) -> Option<(usize, Vec<f32>)> {
+        if self.parts.is_empty() {
+            return None;
+        }
+        self.finish();
+        let ch = self.pcm.channels;
+        let all = (0..self.pcm.frames())
+            .flat_map(|i| (0..ch).map(move |c| self.pcm.get(i, c) * MUSIC_LEVEL))
+            .collect();
+        Some((ch, all))
+    }
+
+    /// The samples at the song's frame `at`, `None` when they are not
+    /// there (yet).
+    #[inline]
+    fn at(&self, at: u64) -> Option<[f32; 2]> {
+        if self.step == 1.0 {
+            return (at < self.pcm.frames() as u64)
+                .then(|| [0, 1].map(|c| self.pcm.get(at as usize, c) * self.gain[c]));
+        }
+        let x = at as f64 * self.step;
+        let i = x as usize;
+        let t = (x - i as f64) as f32;
+        (i < self.pcm.frames()).then(|| {
+            [0, 1].map(|c| {
+                let p = |k| self.pcm.get(k, c);
+                hermite(p(i.saturating_sub(1)), p(i), p(i + 1), p(i + 2), t) * self.gain[c]
+            })
+        })
+    }
+
+    pub fn channels(&self) -> usize {
+        self.pcm.channels
     }
 
     /// How many sing.
@@ -116,7 +197,9 @@ impl Singing {
     }
 
     /// Asks for the singing before it is played: a thread of its own
-    /// renders it. Where there are no threads, [`Singing::advance`] does.
+    /// renders it. Where there are no threads (the browser), whoever sees
+    /// that it is [`Singing::asked`] renders it elsewhere and
+    /// [`Singing::feed`]s it here, or calls [`Singing::advance`].
     pub fn prepare(self: &Arc<Self>) {
         if self.asked.swap(true, Ordering::Relaxed) {
             return;
@@ -148,6 +231,33 @@ impl Singing {
         while self.advance() {}
     }
 
+    /// What is rendered from frame `from` on, interleaved, for another
+    /// copy of the song to be fed.
+    pub fn rendered(&self, from: usize) -> Vec<f32> {
+        (from..self.pcm.frames())
+            .flat_map(|i| (0..self.pcm.channels).map(move |c| self.pcm.get(i, c)))
+            .collect()
+    }
+
+    /// Takes the next samples as another copy of the song
+    /// [`Singing::rendered`] them; `done` with the last. After the first
+    /// this copy renders nothing itself.
+    pub fn feed(&self, values: &[f32], done: bool) {
+        let Ok(mut w) = self.work.lock() else { return };
+        if self.pcm.done() {
+            return;
+        }
+        w.file = None;
+        w.next = w.phrases.len();
+        let out = w.out.get_or_insert_with(|| Writer::new(self.pcm.clone()));
+        let full = out.push(values).is_err();
+        if (done || full)
+            && let Some(out) = w.out.take()
+        {
+            out.finish();
+        }
+    }
+
     /// Renders the next phrase; `false` when all is rendered. Never on the
     /// audio thread.
     pub fn advance(&self) -> bool {
@@ -155,6 +265,24 @@ impl Singing {
             return false;
         };
         let w = &mut *w;
+        if let Some(file) = &mut w.file {
+            // about a second at a time
+            for _ in 0..PACKETS {
+                match file.step() {
+                    Ok(true) => {}
+                    end => {
+                        if let Err(e) = end {
+                            let _ = self.pcm.error.set(e);
+                        }
+                        if let Some(f) = w.file.take() {
+                            f.finish();
+                        }
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
         let Some(out) = &mut w.out else { return false };
         let mut full = false;
         let ch = self.pcm.channels;
@@ -222,9 +350,14 @@ impl Voice {
 
     /// Does the song still need to run for the singing at frame `at`?
     pub fn sings(&self, at: u64) -> bool {
-        self.singing
-            .as_ref()
-            .is_some_and(|s| at < s.length && (!s.pcm.done() || at < s.pcm.frames() as u64))
+        self.singing.as_ref().is_some_and(|s| {
+            at < s.length
+                && if s.pcm.done() {
+                    (at as f64 * s.step) < s.pcm.frames() as f64
+                } else {
+                    s.asked()
+                }
+        })
     }
 
     /// The singing at the song's frame `at`, in midisidious's scale.
@@ -240,15 +373,16 @@ impl Voice {
         }
         self.next = at + 1;
         let mut x = [0.0; 2];
-        if at < s.pcm.frames() as u64 {
+        if let Some(now) = s.at(at) {
             self.level = (self.level + RISE).min(1.0);
-            x = [0, 1].map(|c| s.pcm.get(at as usize, c) * self.level);
+            x = now.map(|x| x * self.level);
         } else {
             self.level = 0.0;
         }
         if self.ring_level > 0.0 {
-            for (c, x) in x.iter_mut().enumerate() {
-                *x += s.pcm.get(self.ring as usize, c) * self.ring_level;
+            if let Some(was) = s.at(self.ring) {
+                x[0] += was[0] * self.ring_level;
+                x[1] += was[1] * self.ring_level;
             }
             self.ring += 1;
             self.ring_level -= RING;

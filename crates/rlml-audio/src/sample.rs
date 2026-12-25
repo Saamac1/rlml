@@ -214,60 +214,99 @@ fn open_source(media: Box<dyn symphonia::core::io::MediaSource>) -> Result<Sourc
     })
 }
 
-/// Decodes all of `src` into `pcm`. More than two channels keep the first
-/// two.
-fn decode(mut src: Source, pcm: &Pcm) -> Result<(), String> {
-    let mut w = Writer::new(pcm);
-    let mut buf: Option<SampleBuffer<f32>> = None;
-    let mut two = vec![];
-    loop {
+/// A file being decoded into a [`Pcm`], a packet at a time. More than two
+/// channels keep the first two.
+pub(crate) struct Decoding<P: std::ops::Deref<Target = Pcm>> {
+    src: Source,
+    w: Writer<P>,
+    buf: Option<SampleBuffer<f32>>,
+    two: Vec<f32>,
+}
+
+impl<P: std::ops::Deref<Target = Pcm>> Decoding<P> {
+    fn new(src: Source, pcm: P) -> Decoding<P> {
+        Decoding {
+            src,
+            w: Writer::new(pcm),
+            buf: None,
+            two: vec![],
+        }
+    }
+
+    /// Decodes the next packet; `false` at the end of the file.
+    pub(crate) fn step(&mut self) -> Result<bool, String> {
+        let src = &mut self.src;
         let packet = match src.format.next_packet() {
             Ok(p) => p,
-            Err(Error::IoError(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => break,
-            Err(Error::ResetRequired) => break,
-            Err(e) => {
-                w.finish();
-                return Err(e.to_string());
+            Err(Error::IoError(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => {
+                return Ok(false);
             }
+            Err(Error::ResetRequired) => return Ok(false),
+            Err(e) => return Err(e.to_string()),
         };
         if packet.track_id() != src.track {
-            continue;
+            return Ok(true);
         }
         let decoded = match src.decoder.decode(&packet) {
             Ok(d) => d,
             // a damaged packet is skipped, as players do
-            Err(Error::DecodeError(_)) => continue,
-            Err(e) => {
-                w.finish();
-                return Err(e.to_string());
-            }
+            Err(Error::DecodeError(_)) => return Ok(true),
+            Err(e) => return Err(e.to_string()),
         };
         let spec = *decoded.spec();
-        let b = match &mut buf {
+        let b = match &mut self.buf {
             Some(b) if b.capacity() >= decoded.capacity() * spec.channels.count() => b,
-            _ => buf.insert(SampleBuffer::new(decoded.capacity() as u64, spec)),
+            _ => self
+                .buf
+                .insert(SampleBuffer::new(decoded.capacity() as u64, spec)),
         };
         b.copy_interleaved_ref(decoded);
         let n = spec.channels.count();
-        let r = if n <= 2 {
-            w.push(b.samples())
+        if n <= 2 {
+            self.w.push(b.samples())?;
         } else {
-            two.clear();
+            self.two.clear();
             for f in b.samples().chunks(n) {
-                two.extend_from_slice(&f[..2]);
+                self.two.extend_from_slice(&f[..2]);
             }
-            w.push(&two)
-        };
-        if let Err(e) = r {
-            w.finish();
-            return Err(e);
+            self.w.push(&self.two)?;
         }
+        Ok(true)
     }
-    w.finish();
+
+    /// What was decoded is all there will be.
+    pub(crate) fn finish(self) {
+        self.w.finish();
+    }
+}
+
+/// Decodes all of `src` into `pcm`.
+fn decode(src: Source, pcm: &Pcm) -> Result<(), String> {
+    let mut d = Decoding::new(src, pcm);
+    let end = loop {
+        match d.step() {
+            Ok(true) => {}
+            Ok(false) => break Ok(()),
+            Err(e) => break Err(e),
+        }
+    };
+    d.finish();
+    end?;
     if pcm.frames() == 0 {
         return Err("the file holds no samples".into());
     }
     Ok(())
+}
+
+/// Opens a file's bytes to be decoded later: the samples it will fill, the
+/// decoding, and its frames if the file says.
+pub(crate) fn open_bytes(
+    data: Vec<u8>,
+) -> Result<(Decoding<Arc<Pcm>>, Arc<Pcm>, Option<u64>), String> {
+    let src = open_source(Box::new(std::io::Cursor::new(data)))?;
+    let pcm = Arc::new(Pcm::empty(src.rate, src.channels));
+    let frames = src.frames;
+    Ok((Decoding::new(src, pcm.clone()), pcm, frames))
 }
 
 /// Decodes a whole file.

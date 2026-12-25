@@ -312,3 +312,25 @@ fn strings_and_materials_play() {
     let bad = read("sfx SFX.X\n- note GM 10 C4 with material juusto\n");
     assert_eq!(bad.errors.len(), 1);
 }
+
+/// Midisidious's pop and jazz bank and its drum kits in a layer.
+#[test]
+fn the_popjazz_bank_and_kits_play() {
+    const S: &str = "instrument INSTR.KIT drums brush\n\n\
+        sfx SFX.PIANO\n- note GM 1 C4 hold 400ms with bank popjazz\n\n\
+        sfx SFX.JAZZ\n- note DRUMS.JAZZ 38 vel 110\n\n\
+        sfx SFX.BRUSH\n- note INSTR.KIT 38 vel 110\n\n\
+        sfx SFX.POP\n- note DRUMS.POP 38 vel 110\n\n\
+        sfx SFX.PLAIN\n- note DRUMS 38 vel 110\n";
+    let r = read(S);
+    assert!(r.errors.is_empty(), "{:?}", r.errors);
+    use midisidious::kit;
+    let kits: Vec<u8> = r.bank.notes[1..].iter().map(|n| n.instrument.kit).collect();
+    assert_eq!(kits, [kit::JAZZ, kit::BRUSH, kit::POP, kit::STANDARD]);
+    let outs = ["PIANO", "JAZZ", "BRUSH", "POP", "PLAIN"].map(|n| render(S, &format!("SFX.{n}")));
+    for (i, a) in outs.iter().enumerate() {
+        assert!(a.iter().all(|x| x.is_finite()));
+        assert!(rms(a) > 0.001, "{i}: {}", rms(a));
+        assert!(outs[..i].iter().all(|b| a != b), "{i} is its own sound");
+    }
+}

@@ -2,7 +2,8 @@
 //! circuit's rate, and the engine's slot that plays it on its voice's bus.
 //!
 //! Rendering takes tens of milliseconds a line, so the game's side does it
-//! off the audio thread (on a thread of its own where there are threads)
+//! off the audio thread (on a thread of its own, or in the browser in a
+//! worker of its own)
 //! and sends the samples to the circuit. One line speaks at a time: a new
 //! one fades the one before out.
 
@@ -26,8 +27,12 @@ pub fn render(text: &str, voice: &VoiceDef) -> Vec<f32> {
 
 /// [`render`] as a sound the circuit plays.
 pub fn render_pcm(text: &str, voice: &VoiceDef) -> Option<Arc<Pcm>> {
-    let x = render(text, voice);
-    (!x.is_empty()).then(|| Arc::new(Pcm::from_samples(RATE, 1, &x)))
+    pcm(&render(text, voice))
+}
+
+/// A line's samples as a sound; `None` if it has nothing to say.
+pub fn pcm(samples: &[f32]) -> Option<Arc<Pcm>> {
+    (!samples.is_empty()).then(|| Arc::new(Pcm::from_samples(RATE, 1, samples)))
 }
 
 /// The text as kuiskaaja reads it: the markup of a styled text (`{…}`)

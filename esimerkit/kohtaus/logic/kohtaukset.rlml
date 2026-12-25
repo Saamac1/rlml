@@ -3,7 +3,7 @@
 > RS 9:n esimerkkien rakenne Ozin tarinana. Erot speksin esimerkkeihin:
 > tehtävän tila on `game.STORY`-komponentin kentissä, säädettävä kohta
 > (`adjust`) ja kauppa (`open SHOP.BUY`) puuttuvat, ja aikajanoista puuttuu
-> ääni (`play`), koska pelissä ei ole äänitiedostoja. Aikajanan rivi on
+> ääni (`play`). Aikajanan rivi on
 > aina kutsu, joten tila asetetaan funktioilla (`UNMASK`).
 
 ```roguescript

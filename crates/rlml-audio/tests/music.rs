@@ -432,3 +432,63 @@ fn choir_errors_name_the_singer() {
     has("SONG.E", "has its `sing` already");
     has("SONG.F", "without its pair");
 }
+
+/// `sing from` a sound file: ready singing in the singers' place, at the
+/// same level and time.
+#[test]
+fn a_sound_file_can_be_the_singing() {
+    let dir = game("ready", "", None).with_file_name("");
+    std::fs::copy(
+        concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/tone.ogg"),
+        dir.join("tone.ogg"),
+    )
+    .unwrap();
+    let r = sung(
+        "ready",
+        &format!("{VOICE}midi \"sung.mid\" as SONG.A\n- song reverb 0\n- sing VOICE.V\n"),
+    );
+    let (channels, x) = r.bank.songs[0].singing.as_ref().unwrap().samples().unwrap();
+    let mut wav = vec![];
+    rlml_audio::wav::write(&mut wav, &x, channels as u16).unwrap();
+    std::fs::write(dir.join("ready.wav"), wav).unwrap();
+    let live = left(&Engine::new(r.bank, 1).render_song(0, 10.0));
+    let r = sung(
+        "ready",
+        "midi \"sung.mid\" as SONG.A\n- song reverb 0\n- sing from \"ready.wav\"\n\n\
+         midi \"sung.mid\" as SONG.B\n- sing from \"tone.ogg\" gain 50% with melody\n\n\
+         midi \"song.mid\" as SONG.C\n- sing from \"tone.ogg\" pan -100%\n",
+    );
+    assert!(r.errors.is_empty(), "{:?}", r.errors);
+    let ready = left(&Engine::new(r.bank.clone(), 1).render_song(0, 10.0));
+    let n = live.len().min(ready.len());
+    let d: Vec<f32> = live[..n]
+        .iter()
+        .zip(&ready[..n])
+        .map(|(a, b)| a - b)
+        .collect();
+    assert!(rms(&d) < rms(&live) * 0.01, "{} {}", rms(&d), rms(&live));
+    let ons = |i: usize| {
+        let on = midisidious::ev::ON;
+        let events = &r.bank.songs[i].song.events;
+        events.iter().filter(|e| e.kind == on).count()
+    };
+    assert_eq!([ons(0), ons(1), ons(2)], [4, 7, 3]);
+    // a thread decodes it, as it renders the singers
+    let singing = r.bank.songs[2].singing.clone().unwrap();
+    singing.prepare();
+    while !singing.ready() {
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    assert!(singing.samples().is_none(), "a file already");
+
+    let r = sung(
+        "ready",
+        &format!(
+            "{VOICE}midi \"sung.mid\" as SONG.A\n- sing VOICE.V from \"tone.ogg\"\n\n\
+             midi \"sung.mid\" as SONG.B\n- sing from \"game.rlml\"\n"
+        ),
+    );
+    assert_eq!(r.errors.len(), 2, "{:?}", r.errors);
+    assert!(r.errors[0].text.contains("its own voices"));
+    assert!(r.errors[1].text.contains("not a WAV, OGG Vorbis or MP3"));
+}

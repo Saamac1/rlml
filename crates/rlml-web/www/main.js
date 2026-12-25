@@ -378,21 +378,40 @@ function pollPads(pads) {
 
 // the game's sound: an AudioWorklet (audio.js) that plays what the
 // worker renders, through a port of their own. The context is made in
-// the first key's or touch's handler, as browsers ask.
+// a key's or touch's handler, as browsers ask.
 let hasSound = false;
 let sound = null;
 
+// A key or a mouse press lets the page sound at once, but a touch only when
+// the finger lifts, and a swipe may not at all. So every gesture tries until
+// the context runs, and the worker gets its port only then: the game's
+// one-off sounds before that are dropped, not played late (circuit.rs).
 function startSound() {
-  if (sound || !hasSound || !worker || params.has('mute')) return;
-  let ctx;
-  try {
-    ctx = new AudioContext({ sampleRate: 44100, latencyHint: 'interactive' });
-  } catch (e) {
-    // a browser that will not run at 44.1 kHz: the worklet resamples
-    ctx = new AudioContext({ latencyHint: 'interactive' });
+  if (!hasSound || !worker || params.has('mute')) return;
+  if (!sound) {
+    let ctx;
+    try {
+      ctx = new AudioContext({ sampleRate: 44100, latencyHint: 'interactive' });
+    } catch (e) {
+      // a browser that will not run at 44.1 kHz: the worklet resamples
+      ctx = new AudioContext({ latencyHint: 'interactive' });
+    }
+    sound = ctx;
+    ctx.addEventListener('statechange', connectSound);
   }
-  sound = ctx;
-  ctx.resume();
+  // also after the browser has stopped it, as for a phone call
+  if (sound.state !== 'running' && !document.hidden) {
+    sound.resume().then(connectSound, () => {});
+  }
+  connectSound();
+}
+
+let connected = false;
+
+function connectSound() {
+  if (connected || sound.state !== 'running') return;
+  connected = true;
+  const ctx = sound;
   ctx.audioWorklet
     .addModule('audio.js')
     .then(() => {
@@ -407,13 +426,14 @@ function startSound() {
     .catch((e) => console.warn('rlml-web: no sound:', e));
 }
 
-addEventListener('keydown', startSound, { capture: true });
-addEventListener('pointerdown', startSound, { capture: true });
+for (const e of ['keydown', 'pointerdown', 'pointerup', 'touchend', 'click']) {
+  addEventListener(e, startSound, { capture: true, passive: true });
+}
 // a hidden page is silent, and its worker renders nothing ahead
 document.addEventListener('visibilitychange', () => {
   if (!sound) return;
   if (document.hidden) sound.suspend();
-  else sound.resume();
+  else sound.resume().catch(() => {});
 });
 
 async function start() {
@@ -436,6 +456,8 @@ async function start() {
         } catch (err) {
           console.warn('rlml-web: no pads:', err);
         }
+        // keys and touches while the game loaded count too
+        if (navigator.userActivation && navigator.userActivation.hasBeenActive) startSound();
         break;
       case 'font':
         // the size the worker took: its cells come next

@@ -1229,6 +1229,8 @@ impl Reader {
             .file_name()
             .map(|f| f.to_string_lossy().into_owned())
             .unwrap_or_default();
+        let mut mute = vec![];
+        let own_words = sing_from.is_none();
         let singers = if sing.is_empty() && sing_from.is_none() {
             vec![]
         } else {
@@ -1261,9 +1263,46 @@ impl Reader {
                 },
                 None => data.clone(),
             };
-            match self.singers(&song.name, &words, &sing, &sc) {
-                Some(s) => s,
-                None => return,
+            if sing_from.is_some() && !words.starts_with(b"MThd") {
+                // a sound file: the singing itself, ready
+                if let Some(s) = sing.iter().find(|s| s.track.is_some() || s.voice.is_some()) {
+                    self.errors.push(Note {
+                        file: s.scope.file.clone(),
+                        line: s.scope.line,
+                        text: format!(
+                            "`{}`: a sound file sings with its own voices; `sing` takes no track or voice",
+                            song.name
+                        ),
+                    });
+                    return;
+                }
+                let all = &sing[0];
+                match crate::singing::Singing::from_file(words, all.gain, all.pan.unwrap_or(0.0)) {
+                    Ok(s) => {
+                        let s = std::sync::Arc::new(s);
+                        if preload {
+                            s.prepare();
+                        }
+                        song.singing = Some(s);
+                    }
+                    Err(e) => {
+                        let p = sing_from.unwrap_or_default();
+                        fail(self, format!("`{}` ({}): {e}", song.name, p.display()));
+                        return;
+                    }
+                }
+                // it sings the song's own lyrics, if there are any
+                if !all.melody
+                    && let Ok(own) = kuiskaaja::MidiSong::parse(&data)
+                {
+                    mute = own.singers.iter().map(|x| (x.track, x.channel)).collect();
+                }
+                vec![]
+            } else {
+                match self.singers(&song.name, &words, &sing, &sc) {
+                    Some(s) => s,
+                    None => return,
+                }
             }
         };
         // a singer has its melody: the instrument is silent
@@ -1271,15 +1310,13 @@ impl Reader {
             sing.iter()
                 .any(|s| s.melody && s.track.as_ref().is_none_or(|t| t.trim() == x.name.trim()))
         };
-        let mute = if sing_from.is_some() {
-            vec![]
-        } else {
-            singers
+        if own_words {
+            mute = singers
                 .iter()
                 .filter(|x| !plays(x))
                 .map(|x| (x.track, x.channel))
-                .collect()
-        };
+                .collect();
+        }
         let options = midisidious::SongOptions {
             bank,
             sections,

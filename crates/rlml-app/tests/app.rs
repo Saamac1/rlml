@@ -19,7 +19,7 @@ fn read_tree(root: &Path, dir: &Path, out: &mut std::collections::BTreeMap<Strin
         }
         if p.is_dir() {
             read_tree(root, &p, out);
-        } else {
+        } else if p.extension().is_some_and(|e| e != "kar") {
             out.insert(
                 p.strip_prefix(root)
                     .unwrap()
