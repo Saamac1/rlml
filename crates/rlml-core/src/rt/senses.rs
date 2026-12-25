@@ -5,7 +5,8 @@
 //!   centre is, a blocking cell when any part of it is (M 7.2).
 //! * A visible cell is in sight and either lit and within `radius` or
 //!   within `dark`; a cell is lit by a `lit` tile in it or next to it, or by
-//!   a `light` source. With `room true`, a viewer on a lit cell also sees
+//!   a `light` source. The radii are round: a cell is within `r` when its
+//!   centre is within `r + ½` of the centre (`within`). With `room true`, a viewer on a lit cell also sees
 //!   its lit room, with any building in it whole: the
 //!   lit cells that do not block sight joined to its own, and the cells
 //!   around them, within `radius`.
@@ -54,6 +55,17 @@ impl Frac {
     fn ge(self, depth: i64, col: i64) -> bool {
         col * self.d <= depth * self.n
     }
+}
+
+/// Is `p` within the round radius `r` of `at` (M 7.2): its centre within
+/// `r + ½` of `at`'s, so a radius is a circle rather than the square of
+/// `distance`. Radius 1 is the eight neighbours.
+pub fn within(at: Pos, p: Pos, r: i64) -> bool {
+    if at.map != p.map || r < 0 {
+        return false;
+    }
+    let (dx, dy) = ((p.x - at.x) as i64, (p.y - at.y) as i64);
+    dx * dx + dy * dy <= r * r + r
 }
 
 /// The cells in line of sight from `origin` up to `radius`, by symmetric
@@ -210,7 +222,7 @@ impl World<'_> {
             for (x, y) in line_of_sight((at.x, at.y), r, &|x, y| {
                 self.blocks_sight(map, x, y, blockers)
             }) {
-                if at.distance(Pos { map, x, y }) <= r {
+                if within(at, Pos { map, x, y }, r) {
                     out.insert((x, y));
                 }
             }
@@ -236,8 +248,7 @@ impl World<'_> {
             .filter(|&(x, y)| m.inside(x, y))
             .filter(|&(x, y)| {
                 let p = Pos { map: at.map, x, y };
-                let d = at.distance(p);
-                d == 0 || d <= dark || (d <= radius && self.lit_in(p, &reach))
+                p == at || within(at, p, dark) || (within(at, p, radius) && self.lit_in(p, &reach))
             })
             .collect();
         // with `room`, a lit room is seen whole from inside it (M 7.2)
@@ -257,7 +268,7 @@ impl World<'_> {
                             x: nx,
                             y: ny,
                         };
-                        if !m.inside(nx, ny) || at.distance(p) > radius {
+                        if !m.inside(nx, ny) || !within(at, p, radius) {
                             continue;
                         }
                         seen.insert((nx, ny));
@@ -307,7 +318,7 @@ impl World<'_> {
                 if !edge {
                     seen.extend(
                         part.into_iter()
-                            .filter(|&(x, y)| at.distance(Pos { map: at.map, x, y }) <= radius),
+                            .filter(|&(x, y)| within(at, Pos { map: at.map, x, y }, radius)),
                     );
                 }
             }
@@ -852,6 +863,18 @@ mod tests {
                 assert_eq!(sa.contains(&b), sb.contains(&a), "{a:?} and {b:?}");
             }
         }
+    }
+
+    #[test]
+    fn a_radius_is_round() {
+        let at = Pos { map: 0, x: 0, y: 0 };
+        let p = |x, y| Pos { map: 0, x, y };
+        // radius 1 is the eight neighbours
+        assert!(within(at, p(1, 1), 1) && !within(at, p(2, 0), 1));
+        // radius 3 reaches 3 straight and (2, 2) but not the corner (3, 3)
+        assert!(within(at, p(3, 0), 3) && within(at, p(2, 2), 3));
+        assert!(!within(at, p(3, 3), 3) && !within(at, p(3, 2), 3));
+        assert!(!within(at, Pos { map: 1, x: 0, y: 0 }, 9), "another map");
     }
 
     #[test]
