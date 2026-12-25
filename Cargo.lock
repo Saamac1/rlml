@@ -503,7 +503,7 @@ dependencies = [
 [[package]]
 name = "kuiskaaja"
 version = "0.1.0"
-source = "git+https://github.com/Saamac1/kuiskaaja-rust?rev=91917b18af4b071573c356d8b1f110085682c8a5#91917b18af4b071573c356d8b1f110085682c8a5"
+source = "git+https://github.com/Saamac1/kuiskaaja-rust?rev=b90e406419365ba646eb69dcdb04496a51376de7#b90e406419365ba646eb69dcdb04496a51376de7"
 
 [[package]]
 name = "lazy_static"
@@ -576,7 +576,7 @@ checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 [[package]]
 name = "midisidious"
 version = "0.1.0"
-source = "git+https://github.com/Saamac1/midisidious?rev=d80f1f903c9c8b8d16e8bda2b0ef8c5e09b31993#d80f1f903c9c8b8d16e8bda2b0ef8c5e09b31993"
+source = "git+https://github.com/Saamac1/midisidious?rev=168ccd1920072a47dd24fbc27462ff7b207b6b73#168ccd1920072a47dd24fbc27462ff7b207b6b73"
 
 [[package]]
 name = "minimal-lexical"
