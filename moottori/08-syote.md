@@ -9,10 +9,11 @@
 
   | Konteksti | Toiminto | Näppäimet | Peliohjain |
   | --- | --- | --- | --- |
-  | `MENU`, `DIALOGUE` | `cursor.north`, `cursor.south` | `up` `k`, `down` `j` | `dpad` |
+  | `MENU`, `DIALOGUE` | `cursor.north`, `cursor.south` | `up` `k`, `down` `j` | `dpad`, vasen tikku |
+  | `DIALOGUE` | `cursor.west`, `cursor.east` | `left` `h`, `right` `l` | `dpad`, vasen tikku |
   | `MENU`, `DIALOGUE` | `confirm`, `back` | `enter` `space`, `esc` `backspace` | `south`, `east` |
-  | `MENU` | `page.up`, `page.down`, `first`, `last` | `pageup`, `pagedown`, `home`, `end` | `lb`, `rb`, –, – |
-  | `SCENE` | `confirm`, `skip`, `restart`, `rewind` | `enter` `space`, `tab`, `r`, `backspace` | `south`, `start`, –, `east` |
+  | `MENU` | `page.up`, `page.down`, `first`, `last` | `pageup`, `pagedown`, `home`, `end` | `lb`, `rb`, `lt`, `rt` |
+  | `SCENE` | `confirm`, `skip`, `restart`, `rewind` | `enter` `space`, `tab`, `r`, `backspace` | `south`, `start`, `north`, `east` |
   | `AIM` | `cursor.north` … `cursor.northwest` | nuolet, `hjklyubn`, numeronäppäimistö | `dpad`, vasen tikku |
   | `AIM` | `next`, `prev` | `tab`, `shift+tab` | `rb`, `lb` |
   | `AIM` | `confirm`, `back` | `enter` `space`, `esc` | `south`, `east` |
@@ -173,9 +174,9 @@ Lähteet arvioidaan jo täytetyillä arvoilla, ja ne ovat kyselyjä, joten sää
 
 Moninpelissä (luku [6.1.10](06-ajo.md#6110-istuimet-ja-ryhmä)) laite on näppäimistöosa ([D 11.3](../dataformaatit/11-kayttoliittyman-data.md#113-näppäimet-hiiri-ja-gamepad)) tai peliohjain. Reititin kuvaa laitteen istuimeksi. Hiiri on yhteinen laite, jota käytetään vuorotellen (reititys alla). Ydin saa syötteen parina (istuin, toiminto) eikä tiedä laitteista mitään.
 
-**Laitteet.** Kun pelissä voi olla useampi istuin, laitteet tulevat liittymisruudusta (alla), ja kesken pelin liittyvä laite saa liittymänsä istuimen. Kytketty peliohjain ei silloin ota istuinta, ja irrotettu ohjain jättää istuimensa näppäimistöosalle 1. Yhden istuimen pelissä istuin 1 saa näppäimistöosan 1, ja kytketty peliohjain ottaa sen. Istuinta, jolla ei ole laitetta, ohjataan näppäimistöosalla 1. Näppäin kuuluu osaan, jonka osio sitoo sen, ja muuten osaan 1. Pelin peruskontekstissa osa käyttää omaa osiotaan, ja konteksti ilman osioita, kuten `MENU`, käyttää osan 1 sidontoja kaikille osille.
+**Laitteet.** Kun pelissä voi olla useampi istuin, laitteet tulevat liittymisruudusta (alla), ja kesken pelin liittyvä laite saa liittymänsä istuimen. Kytketty peliohjain ei silloin ota istuinta, ja irrotettu ohjain jättää istuimensa näppäimistöosalle 1. Yhden istuimen pelissä istuin 1 saa näppäimistöosan 1, ja kytketty peliohjain ohjaa sitä näppäimistön rinnalla, kunnes toinen istuin liittyy. Istuinta, jolla ei ole laitetta, ohjataan näppäimistöosalla 1. Näppäin kuuluu osaan, jonka osio sitoo sen, ja muuten osaan 1. Pelin peruskontekstissa osa käyttää omaa osiotaan, ja konteksti ilman osioita, kuten `MENU`, käyttää osan 1 sidontoja kaikille osille.
 
-**Peliohjaimet.** Painikkeiden nimet ovat paikkapohjaisia ([D 11.3](../dataformaatit/11-kayttoliittyman-data.md#113-näppäimet-hiiri-ja-gamepad)). Painike, joka pidetään pohjassa toista painettaessa, tekee yhdistelmän (`lb+start`). Tatti antaa suuntansa kerran, kun se ylittää kontekstin kuolleen alueen (`pad K deadzone P%`, oletus 50 %), eikä se toista suuntaa pidettäessä.
+**Peliohjaimet.** Painikkeiden nimet ovat paikkapohjaisia ([D 11.3](../dataformaatit/11-kayttoliittyman-data.md#113-näppäimet-hiiri-ja-gamepad)). Painike, joka pidetään pohjassa toista painettaessa, tekee yhdistelmän (`lb+start`). Tatti antaa suuntansa kerran, kun se ylittää kontekstin kuolleen alueen (`pad K deadzone P%`, oletus 50 %), eikä se toista suuntaa pidettäessä. Tatti palaa keskelle vasta, kun se on alle puolen kuolleesta alueesta, joten reunalla väpättävä tatti ei anna suuntaa kahdesti. Ilman tahtia yksin pohjassa pidetty suunta (ristiohjain tai tatti) toistuu kuten pidetty nuolinäppäin: ensimmäisen kerran 350 ms:n päästä ja sitten 140 ms:n välein, kunnes se vapautuu. Muut painikkeet ja yhdistelmät eivät toistu. Tahtipelissä pidon hoitaa `latch`.
 
 **Liittymisruutu: konteksti `JOIN`.** Järjestys on moottorin pelivalitsin, pelin alkuvalikko, `new_game`, liittymisruutu ja laskettu aloitus. Ruutu näytetään vain, kun `seats`-yläraja on yli 1, ja `new_game` pelin aikana ei ohita sitä.
 

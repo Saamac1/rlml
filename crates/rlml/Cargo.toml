@@ -14,7 +14,10 @@ rlml-tui = { path = "../rlml-tui" }
 # `rlml audio -o X.ogg`: libvorbis (needs a C compiler); reading OGG is
 # symphonia's, in Rust
 vorbis_rs = { version = "0.5", default-features = false }
+rlml-sdl = { path = "../rlml-sdl", optional = true }
 
 [features]
+# `rlml play --window`: a window of its own with SDL3 (see rlml-sdl)
+window = ["dep:rlml-sdl", "rlml-sdl/window"]
 # the interpreter's counters in `rlml bench` (rlml-core's `stats`)
 stats = ["rlml-core/stats"]

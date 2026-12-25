@@ -11,6 +11,7 @@ use rlml_app::app::App;
 pub use rlml_app::app::{DevFiles, Reloader};
 pub use rlml_app::debug::DebugSetup;
 use rlml_app::debug::DebugView;
+use rlml_app::desktop;
 use rlml_app::events::{Event, Feed};
 use rlml_core::model::Model;
 use rlml_core::rt::debug::{Debugger, Step};
@@ -59,21 +60,13 @@ pub fn play<'m>(
         app.debugger = Some(d.shared());
     }
     if let Some(dir) = data {
-        app.set_store(Box::new(crate::saves::DiskStore::new(&dir.join("saves"))));
-        // the first game started before the profile was there
-        app.set_profile_store(Box::new(crate::saves::DiskStore::plain(dir)), true)?;
+        desktop::set_data(&mut app, dir)?;
     }
     let result = run(&mut app, &mut screen, &redraw);
     drop(enhanced);
     drop(guard);
     if let Some(path) = log_out {
-        let written =
-            app.r.input_log().write().and_then(|t| {
-                std::fs::write(path, t).map_err(|e| format!("{}: {e}", path.display()))
-            });
-        if let Err(e) = written {
-            eprintln!("the input log was not written: {e}");
-        }
+        desktop::write_log(&app, path);
     }
     result
 }
@@ -121,7 +114,7 @@ fn run(
     let start = Instant::now();
     app.view.truecolor = std::env::var("COLORTERM").is_ok_and(|v| v == "truecolor" || v == "24bit");
     // pads come from their own thread, as raw events (M 8.2)
-    let pads = crate::pad::spawn();
+    let pads = desktop::pad::spawn();
     let mut feed = Feed::default();
     loop {
         // in-between frames first, each shown `frame` long (M 7.2)

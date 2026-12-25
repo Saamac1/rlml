@@ -79,19 +79,23 @@ impl Store for DiskStore {
 /// The player's data folder for a game (D 3.2): the system's user data
 /// folder, then `rlml/GAME`.
 pub fn user_data(game: &str) -> Option<PathBuf> {
+    Some(system_data()?.join("rlml").join(game))
+}
+
+/// The system's user data folder, for a program of its own name.
+pub fn system_data() -> Option<PathBuf> {
     let env = |k: &str| {
         std::env::var_os(k)
             .filter(|v| !v.is_empty())
             .map(PathBuf::from)
     };
-    let base = if cfg!(target_os = "windows") {
+    if cfg!(target_os = "windows") {
         env("APPDATA")
     } else if cfg!(target_os = "macos") {
         env("HOME").map(|h| h.join("Library/Application Support"))
     } else {
         env("XDG_DATA_HOME").or_else(|| env("HOME").map(|h| h.join(".local/share")))
-    }?;
-    Some(base.join("rlml").join(game))
+    }
 }
 
 #[cfg(test)]

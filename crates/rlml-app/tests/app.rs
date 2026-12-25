@@ -2159,6 +2159,22 @@ fn quit_saves_and_the_engine_menu_loads_it() {
 }
 
 #[test]
+fn closing_the_window_saves_as_quit_does() {
+    let m = model(&saving("", |_| {}));
+    let mut app = with_store(&m);
+    press(&mut app, "s s");
+    app.close().unwrap();
+    assert!(app.quit);
+    assert_eq!(saved(&app), ["quit"]);
+    // in the engine's menu there is no game to save
+    let mut app = with_store(&m);
+    press(&mut app, "esc j enter");
+    let before = saved(&app);
+    app.close().unwrap();
+    assert_eq!(saved(&app), before);
+}
+
+#[test]
 fn the_players_save_takes_its_own_slot() {
     let m = model(&saving("autosave\n- slots 2\n- manual 2", |_| {}));
     let mut app = with_store(&m);
@@ -2531,6 +2547,54 @@ fn a_pad_joins_mid_game_and_leaves_from_the_pause_menu() {
     assert!(app.r.w.s.get(member).has("STD.FOLLOW"), "PART_PLAYER");
     assert!(!app.seat_devices.contains_key(&2));
     replays_the_same(&m, &app);
+}
+
+#[test]
+fn a_pad_plays_the_only_seat_beside_the_keyboard() {
+    use rlml_app::input::PadPress;
+    let m = model(&mini_with(|g| g.push_str("\npad GAME\n- WAIT south\n")));
+    let mut app = App::new(&m, 7, (40, 12)).unwrap();
+    press(&mut app, "enter");
+    assert!(app.playing && app.r.w.s.seats.len() == 1);
+    let t = app.r.w.s.game.time;
+    app.pad(5, PadPress::parse("south").unwrap(), ms(10))
+        .unwrap();
+    assert!(app.r.w.s.game.time > t, "the pad waits on seat 1's turn");
+    let t = app.r.w.s.game.time;
+    press(&mut app, "s");
+    assert!(app.r.w.s.game.time > t, "and the keyboard still plays");
+}
+
+#[test]
+fn a_held_pad_direction_repeats_as_a_held_key_does() {
+    use rlml_app::input::PadPress;
+    let m = model(&mini_with(|g| {
+        g.push_str("\npad GAME\n- WAIT dpad.right\n- MOVE.NORTH lb\n")
+    }));
+    let mut app = App::new(&m, 7, (40, 12)).unwrap();
+    press(&mut app, "enter");
+    let t0 = app.r.w.s.game.time;
+    app.pad(5, PadPress::parse("dpad.right").unwrap(), ms(1000))
+        .unwrap();
+    let t1 = app.r.w.s.game.time;
+    assert!(t1 > t0);
+    app.tick(ms(1300)).unwrap();
+    assert_eq!(app.r.w.s.game.time, t1, "not before the delay");
+    app.tick(ms(1350)).unwrap();
+    let t2 = app.r.w.s.game.time;
+    assert!(t2 > t1, "repeats after the delay");
+    app.tick(ms(1490)).unwrap();
+    assert!(app.r.w.s.game.time > t2, "and on at the keys' pace");
+    app.pad_release(5, "dpad.right", ms(1500));
+    let t3 = app.r.w.s.game.time;
+    app.tick(ms(3000)).unwrap();
+    assert_eq!(app.r.w.s.game.time, t3, "a let-go direction stops");
+    // a button that is no direction does not repeat
+    app.pad(5, PadPress::parse("lb").unwrap(), ms(4000))
+        .unwrap();
+    let t4 = app.r.w.s.game.time;
+    app.tick(ms(5000)).unwrap();
+    assert_eq!(app.r.w.s.game.time, t4);
 }
 
 #[test]

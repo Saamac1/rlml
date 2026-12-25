@@ -1,13 +1,16 @@
 //! The pads' reader (D 11.3, M 8.2): gilrs events as raw events, which
-//! `rlml_app::pad::PadState` turns into presses.
+//! `crate::pad::PadState` turns into presses.
 
-use rlml_app::pad::Raw;
+use crate::pad::Raw;
 
 /// The pads' reading thread: gilrs events as raw events by pad id, sent
-/// to the terminal loop. Without pad support (no permission, no backend)
-/// the thread ends and the game plays from the keyboard.
+/// to the front end's loop. Without pad support (no permission, no backend)
+/// the thread ends and the game plays from the keyboard. On macOS wired
+/// Xbox 360 pads, which gilrs does not see, come from `xinput`'s threads.
 pub fn spawn() -> std::sync::mpsc::Receiver<(usize, Raw)> {
     let (tx, rx) = std::sync::mpsc::channel();
+    #[cfg(all(feature = "xinput", target_os = "macos"))]
+    super::xinput::spawn(tx.clone());
     std::thread::spawn(move || {
         let Ok(mut gilrs) = gilrs::Gilrs::new() else {
             return;
@@ -22,7 +25,7 @@ pub fn spawn() -> std::sync::mpsc::Receiver<(usize, Raw)> {
             else {
                 continue;
             };
-            let Some(raw) = rlml_app::pad::from_gilrs(ev.event) else {
+            let Some(raw) = crate::pad::from_gilrs(ev.event) else {
                 continue;
             };
             if tx.send((usize::from(ev.id), raw)).is_err() {

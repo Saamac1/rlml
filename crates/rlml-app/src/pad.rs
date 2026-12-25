@@ -36,14 +36,8 @@ impl PadState {
         match raw {
             Raw::Button { name, down: false } => self.held.contains(name).then(|| name.clone()),
             Raw::Axis { name, value } => {
-                let side = if *value > deadzone {
-                    1
-                } else if *value < -deadzone {
-                    -1
-                } else {
-                    0
-                };
                 let was = self.sides.get(name).copied().unwrap_or(0);
+                let side = side(was, *value, deadzone);
                 if was == 0 || side == was {
                     return None;
                 }
@@ -77,14 +71,9 @@ impl PadState {
                 None
             }
             Raw::Axis { name, value } => {
-                let side = if *value > deadzone {
-                    1
-                } else if *value < -deadzone {
-                    -1
-                } else {
-                    0
-                };
-                let was = self.sides.insert(name.clone(), side).unwrap_or(0);
+                let was = self.sides.get(name).copied().unwrap_or(0);
+                let side = side(was, *value, deadzone);
+                self.sides.insert(name.clone(), side);
                 if side == 0 || side == was {
                     return None;
                 }
@@ -102,6 +91,21 @@ impl PadState {
             }
             Raw::Connected | Raw::Disconnected => None,
         }
+    }
+}
+
+/// An axis' side past the deadzone: -1, 0 or 1. A stick that is out
+/// stays out until it comes back inside half the deadzone, so one that
+/// shakes at the edge gives its direction once (M 8.2).
+fn side(was: i8, value: f32, deadzone: f32) -> i8 {
+    if value > deadzone {
+        1
+    } else if value < -deadzone {
+        -1
+    } else if (was == 1 && value > deadzone / 2.0) || (was == -1 && value < -deadzone / 2.0) {
+        was
+    } else {
+        0
     }
 }
 
@@ -159,4 +163,90 @@ pub fn from_gilrs(ev: gilrs::EventType) -> Option<Raw> {
         EventType::Disconnected => Raw::Disconnected,
         _ => return None,
     })
+}
+
+/// What a wired Xbox 360 pad holds, read from its 20-byte input report
+/// (the reader is `desktop::xinput`). The default is a pad let go.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Xinput {
+    /// Report bytes 2 and 3: the d-pad, start, back, the sticks' clicks,
+    /// the shoulders, the guide button and the four faces.
+    buttons: u16,
+    /// The analog triggers as buttons.
+    lt: bool,
+    rt: bool,
+    /// The sticks: left x, left y, right x, right y, up positive.
+    axes: [i16; 4],
+}
+
+/// The report's button bits by place-based name, bit 0 of byte 2 first.
+/// The guide button (0x0400) has no name in `pad` sections.
+const XINPUT_BUTTONS: [(u16, &str); 14] = [
+    (0x0001, "dpad.up"),
+    (0x0002, "dpad.down"),
+    (0x0004, "dpad.left"),
+    (0x0008, "dpad.right"),
+    (0x0010, "start"),
+    (0x0020, "select"),
+    (0x0040, "lstick"),
+    (0x0080, "rstick"),
+    (0x0100, "lb"),
+    (0x0200, "rb"),
+    (0x1000, "south"),
+    (0x2000, "east"),
+    (0x4000, "west"),
+    (0x8000, "north"),
+];
+
+const XINPUT_AXES: [&str; 4] = ["lstick.x", "lstick.y", "rstick.x", "rstick.y"];
+
+impl Xinput {
+    /// The pad after `report`, or `None` when it is not an input report
+    /// (the pad also tells its LEDs and rumble).
+    pub fn read(&self, report: &[u8]) -> Option<Xinput> {
+        if report.len() < 14 || report[0] != 0x00 || report[1] < 14 {
+            return None;
+        }
+        let word = |i: usize| i16::from_le_bytes([report[i], report[i + 1]]);
+        // a trigger presses past a quarter and lets go under an eighth, so
+        // a finger resting on it does not chatter
+        let trigger = |was: bool, v: u8| if was { v >= 32 } else { v >= 64 };
+        Some(Xinput {
+            buttons: u16::from_le_bytes([report[2], report[3]]),
+            lt: trigger(self.lt, report[4]),
+            rt: trigger(self.rt, report[5]),
+            axes: [word(6), word(8), word(10), word(12)],
+        })
+    }
+
+    /// The raw events that take the pad from `self` to `now`.
+    pub fn changes(&self, now: &Xinput) -> Vec<Raw> {
+        let mut out = vec![];
+        for (bit, name) in XINPUT_BUTTONS {
+            let down = now.buttons & bit != 0;
+            if (self.buttons & bit != 0) != down {
+                out.push(Raw::Button {
+                    name: name.into(),
+                    down,
+                });
+            }
+        }
+        for (name, was, down) in [("lt", self.lt, now.lt), ("rt", self.rt, now.rt)] {
+            if was != down {
+                out.push(Raw::Button {
+                    name: name.into(),
+                    down,
+                });
+            }
+        }
+        for (i, name) in XINPUT_AXES.iter().enumerate() {
+            if self.axes[i] != now.axes[i] {
+                out.push(Raw::Axis {
+                    name: (*name).into(),
+                    value: (f32::from(now.axes[i]) / 32767.0).clamp(-1.0, 1.0),
+                });
+            }
+        }
+        out
+    }
 }

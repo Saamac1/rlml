@@ -532,7 +532,7 @@ Tehty 25.11.2026 haarassa `claude/moninpeli-std`:
 ### Vaihe 6: päätteen käyttöliittymä (odottaa peliohjaimia)
 
 Tehty 7.11.2026 commitissa `4d81cd8` (merkitty jälkikäteen 1.12.2026):
-- Peliohjaimet luetaan gilrs-kirjastolla omassa säikeessään (`rlml-tui/src/pad.rs`), ja niiden tapahtumat tulevat samaan syötteeseen näppäimistön kanssa.
+- Peliohjaimet luetaan gilrs-kirjastolla omassa säikeessään (`rlml-app/src/desktop/pad.rs`), ja niiden tapahtumat tulevat samaan syötteeseen näppäimistön kanssa.
 - Näppäimistöosat toimivat päätteessä.
 - Testit: `a_pad_joins_on_the_join_screen`, `a_pad_joins_mid_game_and_leaves_from_the_pause_menu` ja `seat_2_moves_its_cursor_from_its_keyboard_part_on_seat_1s_turn`.
 - Web sai peliohjaimet myöhemmin (`RLML-web.md`, vaihe 5).

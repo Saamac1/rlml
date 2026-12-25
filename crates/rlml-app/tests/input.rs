@@ -444,3 +444,110 @@ fn pad_events_make_presses() {
     );
     assert_eq!(s.event(&ax("dpad.y", -1.0), 0.5), Some(pad("dpad.down")));
 }
+
+#[test]
+fn a_stick_shaking_at_the_deadzones_edge_gives_its_direction_once() {
+    use rlml_app::pad::{PadState, Raw};
+    let mut s = PadState::default();
+    let ax = |value| Raw::Axis {
+        name: "lstick.x".into(),
+        value,
+    };
+    assert_eq!(s.event(&ax(0.55), 0.5), Some(pad("lstick.right")));
+    assert_eq!(s.released(&ax(0.45), 0.5), None, "still out");
+    assert_eq!(s.event(&ax(0.45), 0.5), None);
+    assert_eq!(s.event(&ax(0.55), 0.5), None, "no second step");
+    // under half the deadzone the stick is back
+    assert_eq!(s.released(&ax(0.2), 0.5), Some("lstick.right".into()));
+    assert_eq!(s.event(&ax(0.2), 0.5), None);
+    assert_eq!(s.event(&ax(0.6), 0.5), Some(pad("lstick.right")));
+}
+
+mod xinput {
+    use rlml_app::pad::{Raw, Xinput};
+
+    fn report(buttons: u16, lt: u8, rt: u8, axes: [i16; 4]) -> Vec<u8> {
+        let mut r = vec![0x00, 0x14];
+        r.extend(buttons.to_le_bytes());
+        r.extend([lt, rt]);
+        for a in axes {
+            r.extend(a.to_le_bytes());
+        }
+        r.extend([0; 6]);
+        r
+    }
+
+    fn button(name: &str, down: bool) -> Raw {
+        Raw::Button {
+            name: name.into(),
+            down,
+        }
+    }
+
+    #[test]
+    fn a_report_gives_the_buttons_that_changed_by_place() {
+        let idle = Xinput::default();
+        let a_and_up = idle.read(&report(0x1001, 0, 0, [0; 4])).unwrap();
+        assert_eq!(
+            idle.changes(&a_and_up),
+            vec![button("dpad.up", true), button("south", true)]
+        );
+        let b = a_and_up.read(&report(0x2000, 0, 0, [0; 4])).unwrap();
+        assert_eq!(
+            a_and_up.changes(&b),
+            vec![
+                button("dpad.up", false),
+                button("south", false),
+                button("east", true)
+            ]
+        );
+    }
+
+    #[test]
+    fn the_guide_button_is_not_told() {
+        let idle = Xinput::default();
+        let guide = idle.read(&report(0x0400, 0, 0, [0; 4])).unwrap();
+        assert_eq!(idle.changes(&guide), vec![]);
+    }
+
+    #[test]
+    fn a_trigger_presses_past_a_quarter_and_lets_go_under_an_eighth() {
+        let idle = Xinput::default();
+        let light = idle.read(&report(0, 50, 0, [0; 4])).unwrap();
+        assert_eq!(idle.changes(&light), vec![]);
+        let pressed = light.read(&report(0, 64, 0, [0; 4])).unwrap();
+        assert_eq!(light.changes(&pressed), vec![button("lt", true)]);
+        let resting = pressed.read(&report(0, 40, 0, [0; 4])).unwrap();
+        assert_eq!(pressed.changes(&resting), vec![]);
+        let off = resting.read(&report(0, 10, 0, [0; 4])).unwrap();
+        assert_eq!(resting.changes(&off), vec![button("lt", false)]);
+    }
+
+    #[test]
+    fn a_stick_moves_from_minus_one_to_one_with_up_positive() {
+        let idle = Xinput::default();
+        let up_left = idle
+            .read(&report(0, 0, 0, [i16::MIN, i16::MAX, 0, 0]))
+            .unwrap();
+        assert_eq!(
+            idle.changes(&up_left),
+            vec![
+                Raw::Axis {
+                    name: "lstick.x".into(),
+                    value: -1.0
+                },
+                Raw::Axis {
+                    name: "lstick.y".into(),
+                    value: 1.0
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn a_report_that_is_not_input_is_passed_over() {
+        let idle = Xinput::default();
+        // the LED report the pad sends when it connects
+        assert_eq!(idle.read(&[0x01, 0x03, 0x0e]), None);
+    }
+}

@@ -14,7 +14,7 @@ rlml-app = { path = "../rlml-app", features = ["audio"] }
 rlml-audio = { path = "../rlml-audio" }
 rlml-core = { path = "../rlml-core" }
 # Termplate's frame, styles and keys (github.com/Saamac1/termplate)
-termplate-core = { git = "https://github.com/Saamac1/termplate", rev = "bebd8e356589ba6809732429b46c45d2da995a28" }
+termplate-core = { git = "https://github.com/Saamac1/termplate", rev = "c8a44618bcda370c30bca202771a29670f8ca281" }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 # the same version as the wasm-bindgen CLI that build.sh runs

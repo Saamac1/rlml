@@ -108,6 +108,15 @@ cargo test
 cargo run -p rlml -- play esimerkit/mini --seed 7
 ```
 
+**Omassa ikkunassa.** `rlml play PELI --window` pelaa saman pelin omassa ikkunassaan bittikarttafontilla. Ikkuna käyttää SDL3:a, joten se käännetään mukaan ominaisuudella `window`; ilman sitä RLML ei tarvitse SDL3:a:
+
+```sh
+crates/rlml-sdl/fetch-sdl.sh   # macOS, kerran: SDL3.framework kansioon third_party/
+cargo run -p rlml --features window -- play esimerkit/mini --window
+```
+
+Linuxilla ikkuna linkittyy järjestelmän libSDL3:een; sitä ei ole vielä kokeiltu. Ikkunan koko määrää merkkien määrän kuten päätteessä, ja `--zoom N` antaa fontin pikselin koon (oletus 2). `--font` on `dos8x16` (oletus), `dos8x8` tai PNG-kuva, jossa on 16 × 16 merkkiä koodisivun 437 järjestyksessä. Muun järjestyksen kertoo kuvan vieressä oleva samanniminen Playsciin `.char`-tiedosto, joten esimerkiksi PETSCII-merkistö toimii sellaisenaan. Merkit, joita kuvassa ei ole, tulevat DOS-fontista. Fontti on yksivärinen: väritettyjä tiilikuvia (`tiles.glyphs spritesheet`, [D 9.2](dataformaatit/09-ulkoasu.md#92-tilejen-ulkoasu-tilesglyphs)) ikkuna ei vielä piirrä. Ikkunan sulkeminen tallentaa pelin kuten Lopeta. `--dev` toimii ikkunassa, mutta `--break` vain päätteessä. Oma ohjelma voi käyttää ikkunaa kirjastona (`crates/rlml-sdl`) ja piirtää omia kuviaan merkkien päälle.
+
 Minipelin näppäimet tulevat sen tiedostosta [`ui/main.rlml`](esimerkit/mini/ui/main.rlml):
 
 | Näppäin | Toiminto |
