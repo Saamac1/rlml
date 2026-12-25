@@ -5,9 +5,12 @@ use crate::pad::Raw;
 
 /// The pads' reading thread: gilrs events as raw events by pad id, sent
 /// to the front end's loop. Without pad support (no permission, no backend)
-/// the thread ends and the game plays from the keyboard.
+/// the thread ends and the game plays from the keyboard. On macOS wired
+/// Xbox 360 pads, which gilrs does not see, come from `xinput`'s threads.
 pub fn spawn() -> std::sync::mpsc::Receiver<(usize, Raw)> {
     let (tx, rx) = std::sync::mpsc::channel();
+    #[cfg(all(feature = "xinput", target_os = "macos"))]
+    super::xinput::spawn(tx.clone());
     std::thread::spawn(move || {
         let Ok(mut gilrs) = gilrs::Gilrs::new() else {
             return;

@@ -10,8 +10,11 @@ edition = "2024"
 gilrs = ["dep:gilrs"]
 # the cues played on rlml-audio's circuit (`circuit`)
 audio = ["dep:rlml-audio"]
+# wired Xbox 360 pads read over USB on macOS, which has no driver for
+# them (`desktop::xinput`); elsewhere gilrs reads them
+xinput = ["dep:rusb"]
 # saves on disk, the audio device and the pads' thread (`desktop`)
-desktop = ["audio", "gilrs", "rlml-audio/device"]
+desktop = ["audio", "gilrs", "xinput", "rlml-audio/device"]
 
 [dependencies]
 gilrs = { version = "0.11", optional = true }
@@ -19,3 +22,7 @@ rlml-core = { path = "../rlml-core" }
 rlml-audio = { path = "../rlml-audio", optional = true }
 # Termplate's frame, layout, styles and keys (github.com/Saamac1/termplate)
 termplate-core = { git = "https://github.com/Saamac1/termplate", rev = "c8a44618bcda370c30bca202771a29670f8ca281" }
+
+# libusb built from source, so nothing needs installing
+[target.'cfg(target_os = "macos")'.dependencies]
+rusb = { version = "0.9", optional = true, features = ["vendored"] }

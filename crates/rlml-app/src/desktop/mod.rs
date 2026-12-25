@@ -6,6 +6,8 @@
 pub mod pad;
 pub mod saves;
 pub mod sound;
+#[cfg(all(feature = "xinput", target_os = "macos"))]
+mod xinput;
 
 use std::path::Path;
 

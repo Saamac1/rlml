@@ -220,17 +220,35 @@ fn pad_defaults() -> Vec<(&'static str, Vec<(&'static str, &'static str)>)> {
         ("back", "east"),
     ];
     let menu = vec![
-        ("cursor.north", "dpad.up"),
-        ("cursor.south", "dpad.down"),
+        ("cursor.north", "dpad.up lstick.up"),
+        ("cursor.south", "dpad.down lstick.down"),
         ("confirm", "south"),
         ("back", "east"),
+        ("page.up", "lb"),
+        ("page.down", "rb"),
+        ("first", "lt"),
+        ("last", "rt"),
     ];
+    // a dialogue's `adjust` items move with left and right (RS 9.7)
+    let dialogue: Vec<_> = menu
+        .iter()
+        .copied()
+        .chain([
+            ("cursor.west", "dpad.left lstick.left"),
+            ("cursor.east", "dpad.right lstick.right"),
+        ])
+        .collect();
     vec![
         ("MENU", menu.clone()),
-        ("DIALOGUE", menu),
+        ("DIALOGUE", dialogue),
         (
             "SCENE",
-            vec![("confirm", "south"), ("skip", "start"), ("rewind", "east")],
+            vec![
+                ("confirm", "south"),
+                ("skip", "start"),
+                ("restart", "north"),
+                ("rewind", "east"),
+            ],
         ),
         (
             "JOIN",

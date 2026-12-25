@@ -302,6 +302,9 @@ pub struct App<'m> {
     pub releases: bool,
     /// The held button's action and when it repeats next.
     held: Option<(ItemAction, Duration)>,
+    /// A pad's held direction, which repeats as a held arrow key does,
+    /// and when it repeats next (M 8.2).
+    pad_held: Option<(usize, PadPress, Duration)>,
     /// The panel a held `hold PANEL` button shows over the window.
     pub overlay: Option<String>,
     /// `settings - targeting cursor|list|auto` (D 3.2), `cursor` by default.
@@ -585,6 +588,7 @@ impl<'m> App<'m> {
             pixels: None,
             releases: false,
             held: None,
+            pad_held: None,
             overlay: None,
             targeting: setting("targeting").unwrap_or_else(|| "cursor".into()),
             typed: 0,
@@ -996,6 +1000,9 @@ impl<'m> App<'m> {
     }
 
     pub fn pad_disconnected(&mut self, id: usize) {
+        if self.pad_held.as_ref().is_some_and(|(p, _, _)| *p == id) {
+            self.pad_held = None;
+        }
         self.pads.retain(|&p| p != id);
         // a seat whose pad went is played from keyboard part 1 (M 8.2)
         if self.chosen_devices {
@@ -1005,8 +1012,15 @@ impl<'m> App<'m> {
     }
 
     /// Does `device` play seat `n`? Its own device does, and keyboard part
-    /// 1 plays a seat that has none.
+    /// 1 plays a seat that has none. With one seat and no devices chosen,
+    /// keyboard part 1 and every pad play it (M 8.2).
     pub fn drives(&self, device: Device, n: SeatId) -> bool {
+        if !self.chosen_devices
+            && self.r.w.s.seats.len() == 1
+            && matches!(device, Device::Keyboard(1) | Device::Pad(_))
+        {
+            return true;
+        }
         match self.seat_devices.get(&n) {
             Some(d) => *d == device,
             None => device == Device::Keyboard(1),
@@ -2232,6 +2246,9 @@ impl<'m> App<'m> {
         self.clock = now;
         self.note = None;
         self.pad_connected(id);
+        // a direction held alone repeats; at a pace `latch` keeps it instead
+        self.pad_held = (p.held.is_empty() && is_direction(&p.button) && self.pace_ms().is_none())
+            .then_some((id, p.clone(), now + HOLD_DELAY));
         self.press(Device::Pad(id), Press::Pad(p), now)?;
         self.sync_scene()
     }
@@ -3262,6 +3279,16 @@ impl<'m> App<'m> {
                 self.button_action(action, now)?;
             }
         }
+        // a pad's held direction repeats at the keys' pace too
+        if let Some((id, p, next)) = self.pad_held.clone()
+            && now >= next
+        {
+            self.pad_held = Some((id, p.clone(), now + HOLD_REPEAT));
+            self.typed_out(now);
+            self.last_key = now;
+            self.press(Device::Pad(id), Press::Pad(p), now)?;
+            self.sync_scene()?;
+        }
         // realtime background scenes go on, also while the game waits
         // (RS 9.9)
         if self.playing {
@@ -3397,7 +3424,14 @@ impl<'m> App<'m> {
 
     /// The time until the next tick matters: the round's pace or `idle`.
     pub fn wait(&self) -> Duration {
-        if let Some((_, next)) = &self.held {
+        let next = self
+            .held
+            .as_ref()
+            .map(|(_, n)| n)
+            .into_iter()
+            .chain(self.pad_held.as_ref().map(|(_, _, n)| n))
+            .min();
+        if let Some(next) = next {
             return next
                 .saturating_sub(self.clock)
                 .clamp(Duration::from_millis(10), HOLD_REPEAT);
@@ -4521,6 +4555,13 @@ impl<'m> App<'m> {
 
     /// A pad's button or stick side let go (M 8).
     pub fn pad_release(&mut self, id: usize, button: &str, _now: Duration) {
+        if self
+            .pad_held
+            .as_ref()
+            .is_some_and(|(p, pp, _)| *p == id && pp.button == button)
+        {
+            self.pad_held = None;
+        }
         self.let_go(|l| matches!(l, Latch::Held(Device::Pad(p), Press::Pad(pp)) if *p == id && pp.button == button));
     }
 
@@ -4727,4 +4768,9 @@ fn ear_of(w: &World, view: &View) -> Option<crate::sound::Ear> {
         at,
         half_width: half.max(1.0),
     })
+}
+
+/// Is a pad's button a direction: the d-pad's or a stick's (M 8.2)?
+fn is_direction(button: &str) -> bool {
+    button.starts_with("dpad.") || ["lstick.", "rstick."].iter().any(|s| button.starts_with(s))
 }
