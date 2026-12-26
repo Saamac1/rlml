@@ -11,6 +11,10 @@ use rlml_core::rt::value::Value;
 fn read_tree(root: &Path, dir: &Path, out: &mut std::collections::BTreeMap<String, String>) {
     for e in std::fs::read_dir(dir).unwrap().flatten() {
         let p = e.path();
+        // sound files are not text
+        if p.extension().is_some_and(|x| x == "mid") {
+            continue;
+        }
         // Finder's .DS_Store and other hidden files are no game files
         if e.file_name().to_string_lossy().starts_with('.') {
             continue;

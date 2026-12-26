@@ -583,7 +583,7 @@ fn block_kind(kind: &str) -> Option<Kind> {
         "layout" => Kind::Layout,
         "log" => Kind::Log,
         "sfx" | "audio" => Kind::Sfx,
-        "midi" => Kind::Song,
+        "midi" | "suite" => Kind::Song,
         "instrument" => Kind::Instrument,
         "voice" => Kind::Voice,
         "room" => Kind::Room,
@@ -687,6 +687,24 @@ pub fn build(loaded: Loaded, report: &mut Report) -> Model {
                     kind => {
                         let Some(k) = block_kind(kind) else { continue };
                         let full = qualify(b.namespace.as_deref(), &b.name);
+                        // a suite's parts are songs too (D 12.12)
+                        if kind == "suite" {
+                            for item in b.items.iter().filter(|i| i.key() == "part") {
+                                let Some(part) = item.word(1) else { continue };
+                                m.define(
+                                    report,
+                                    Def {
+                                        kind: k,
+                                        full: format!("{full}.{part}"),
+                                        file: b.file.clone(),
+                                        line: item.line,
+                                        overrides: b.modifier == Modifier::Override,
+                                        source: Source::Block(Box::new(b.clone())),
+                                        patched: vec![],
+                                    },
+                                );
+                            }
+                        }
                         let def = Def {
                             kind: k,
                             full,
@@ -713,6 +731,22 @@ pub fn build(loaded: Loaded, report: &mut Report) -> Model {
 }
 
 impl Model {
+    /// Is the song a suite's part that plays once: no `loop`, no `then`
+    /// (D 12.12)? A suite's own name is its first part.
+    pub fn plays_once(&self, song: &str) -> bool {
+        let Some(b) = self.defs.get(song).and_then(|d| d.block()) else {
+            return false;
+        };
+        if b.kind != "suite" {
+            return false;
+        }
+        let suite = qualify(b.namespace.as_deref(), &b.name);
+        let mut parts = b.items.iter().filter(|i| i.key() == "part");
+        let part = parts
+            .find(|i| song == suite || i.word(1).is_some_and(|p| song == format!("{suite}.{p}")));
+        part.is_some_and(|i| !i.tokens.iter().any(|t| t.is("loop") || t.is("then")))
+    }
+
     fn define(&mut self, report: &mut Report, def: Def) {
         if def.overrides {
             self.overrides

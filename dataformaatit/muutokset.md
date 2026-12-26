@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 26.12.2026 (kappaleen osat):** uusi lohko `suite` kokoaa MIDI-tiedostot osiksi, jotka vaihtuvat seuraavan tahdin alussa (luku [12.12](12-aanten-ilmoitukset.md#1212-kappaleen-osat-ja-tahti)). Funktio `music` sai parametrin `at`. Kaiutin seuraa nyt soivan kappaleen tempoa, kuten luku 12.11 lupaa. Aiemmin se soi aina tempossa 120.
+
 **Muutokset 25.12.2026 (popjazz ja kuiskaus):** uusi midisidious tuo äänipankin `popjazz` ja rumpusetit `jazz`, `brush` ja `pop` (luku [12.9](12-aanten-ilmoitukset.md#129-midi-kappaleet-ja-soittimet)). Uusi kuiskaaja pehmentää kuiskaavien äänten t:n, p:n ja l:n. Muut äänet eivät muutu, eikä syntaksi muuttunut.
 
 **Muutokset 24.12.2026 (puhe selaimessa):** selain laskee myös repliikit omassa työsäikeessään, joten musiikki ei katkea, kun joku alkaa puhua. Syntaksi ei muuttunut.

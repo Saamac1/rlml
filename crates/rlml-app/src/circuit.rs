@@ -5,9 +5,11 @@
 use crate::sound::{Cue, SoundOut};
 use rlml_audio::bank::{Bank, Speech as SpeechSetting, VoiceDef};
 use rlml_audio::circuit::Circuit;
+use rlml_audio::engine::Change;
 use rlml_audio::parse::{GameFile, Note, Read};
 use rlml_audio::sample::Pcm;
 use rlml_audio::speech;
+use rlml_audio::suite::At;
 use rlml_audio::voice::Play;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -286,6 +288,22 @@ impl<C: Circuit> CircuitSound<C> {
         self
     }
 
+    fn music(&mut self, name: Option<String>, fade: f32, from: f32, at: Option<At>, state: bool) {
+        let song = name.as_ref().and_then(|n| self.bank.find_song(n));
+        let sound = name.as_ref().and_then(|n| self.bank.find(n));
+        self.prepare_singing(song);
+        match (song, sound) {
+            (None, Some(s)) => self.circuit.set_music_sound(Some(s), samples(fade)),
+            _ => self.circuit.change_music(Change {
+                song,
+                fade: samples(fade),
+                from_ms: (from.max(0.0) * 1000.0) as u32,
+                at,
+                state,
+            }),
+        }
+    }
+
     /// A song's singing is rendered from its first play on.
     fn prepare_singing(&self, song: Option<usize>) {
         if let Some(s) = song.and_then(|i| self.bank.songs[i].singing.as_ref()) {
@@ -383,17 +401,15 @@ impl<C: Circuit> SoundOut for CircuitSound<C> {
                 self.circuit.set_ambience(sfx, samples(fade));
             }
             // a song, or a sound (`audio … loop`) as the music
-            Cue::Music(name, fade, from) => {
-                let song = name.as_ref().and_then(|n| self.bank.find_song(n));
-                let sound = name.as_ref().and_then(|n| self.bank.find(n));
-                self.prepare_singing(song);
-                match (song, sound) {
-                    (None, Some(s)) => self.circuit.set_music_sound(Some(s), samples(fade)),
-                    _ => {
-                        self.circuit
-                            .set_music(song, samples(fade), (from.max(0.0) * 1000.0) as u32)
-                    }
-                }
+            Cue::Music(name, fade, from) => self.music(name, fade, from, None, true),
+            Cue::MusicCall {
+                name,
+                fade,
+                from,
+                at,
+            } => {
+                let at = at.and_then(|w| At::from_word(&w));
+                self.music(name, fade, from, at, false);
             }
             Cue::Stinger(name) => {
                 if let Some(i) = self.bank.find_song(&name) {

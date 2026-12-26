@@ -67,6 +67,7 @@ pub const BLOCK_KINDS: &[&str] = &[
     "duck",
     "instrument",
     "voice",
+    "suite",
 ];
 
 pub const DRAWING_KINDS: &[&str] = &["map", "prefab", "layout", "panel", "curve", "wave"];

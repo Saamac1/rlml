@@ -13,6 +13,10 @@ use termplate_core::keys::{Binding, KeyCode, Mods, parse_binding};
 fn read_tree(root: &Path, dir: &Path, out: &mut std::collections::BTreeMap<String, String>) {
     for e in std::fs::read_dir(dir).unwrap().flatten() {
         let p = e.path();
+        // sound files are not text
+        if p.extension().is_some_and(|x| x == "mid") {
+            continue;
+        }
         // hidden files, such as Finder's `.DS_Store`, are not game data
         if e.file_name().to_string_lossy().starts_with('.') {
             continue;
@@ -41,12 +45,16 @@ fn mini_as_is() -> MemFiles {
     f
 }
 
-/// The minigame without its phone layout, buttons, `walk` and pause
+/// The minigame without its music, phone layout, buttons, `walk` and pause
 /// menu's Save, which the tests of those engine parts set up as they
 /// need, and `edit` on its game.rlml.
 fn mini_with(edit: impl FnOnce(&mut String)) -> MemFiles {
     let mut f = mini_as_is();
+    f.game.remove("music/trolls.rlml");
     let g = f.game.get_mut("game.rlml").unwrap();
+    *g = g
+        .replace("- music MUSIC_NOW\n", "")
+        .replace("include music/*\n", "");
     *g = g.replace(
         "- layout WIDE when width >= 80\n- layout MAIN\n- layout PHONE when portrait and width < 70\n- walk STD.MOVE\n",
         "",
@@ -4146,6 +4154,65 @@ fn the_music_query_wins_over_the_place() {
     );
 }
 
+/// A suite's parts are songs (D 12.12). One that plays once is the logic's
+/// interruption: the state's choice goes on being told under it.
+#[test]
+fn a_suites_parts_are_the_music() {
+    use rlml_app::sound::{Cue, Recorder};
+    let mut f = mini_with_music(
+        "query MUSIC_NOW() -> name:\n    if game.turn > 1:\n        return SONG.CAVE.FIGHT\n    return none\n\n\
+         on begin() as FANFARE:\n    music(SONG.CAVE.WON, at: \"bar\")",
+    );
+    let music = f.game.get_mut("music.rlml").unwrap();
+    *music = music.replace(
+        "midi \"cave.mid\" as SONG.CAVE loop\n",
+        "suite SONG.CAVE bus 2\n- song reverb 0.2\n- part CALM \"cave.mid\" loop\n\
+         - part FIGHT \"a.mid\" \"b.mid\" loop\n- part WON \"won.mid\"\n- CALM to FIGHT at beat\n",
+    );
+    let m = model(&f);
+    assert!(m.plays_once("SONG.CAVE.WON"));
+    assert!(!m.plays_once("SONG.CAVE") && !m.plays_once("SONG.CAVE.FIGHT"));
+    assert!(!m.plays_once("SONG.WIN"), "a `midi` keeps the logic's hold");
+    let mut app = App::new(&m, 7, (40, 12)).unwrap();
+    let cues = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
+    app.set_sound(Some(Box::new(Recorder(cues.clone()))));
+    app.draw();
+    app.tick(ms(5)).unwrap();
+    let music = |c: &Cue| matches!(c, Cue::Music(..) | Cue::MusicCall { .. });
+    let sent = || -> Vec<Cue> { cues.borrow_mut().drain(..).filter(music).collect() };
+    let won = Cue::MusicCall {
+        name: Some("SONG.CAVE.WON".into()),
+        fade: 2.0,
+        from: 0.0,
+        at: Some("bar".into()),
+    };
+    assert_eq!(
+        sent(),
+        [won, Cue::Music(Some("SONG.CAVE".into()), 2.0, 0.0)]
+    );
+    for k in 1..4 {
+        app.key(key("l"), ms(10 * k)).unwrap();
+        app.tick(ms(10 * k + 300)).unwrap();
+    }
+    assert_eq!(
+        sent(),
+        [Cue::Music(Some("SONG.CAVE.FIGHT".into()), 2.0, 0.0)]
+    );
+}
+
+#[test]
+fn a_suite_names_only_its_parts() {
+    let mut f = mini_with_music("query MUSIC_NOW() -> name:\n    return SONG.CAVE.NONE");
+    let music = f.game.get_mut("music.rlml").unwrap();
+    *music = music.replace(
+        "midi \"cave.mid\" as SONG.CAVE loop\n",
+        "suite SONG.CAVE\n- part CALM \"cave.mid\" loop\n",
+    );
+    let (_, r) = rlml_core::check_game(&f, "game.rlml");
+    let e: Vec<String> = r.errors().map(|d| d.to_string()).collect();
+    assert!(e.iter().any(|e| e.contains("SONG.CAVE.NONE")), "{e:?}");
+}
+
 #[test]
 fn a_music_query_takes_no_parameters() {
     let f = mini_with_music("query MUSIC_NOW(n: number) -> name:\n    return none");
@@ -4347,5 +4414,52 @@ fn play_by_tile_looks_up_the_floor() {
             .any(|c| matches!(c, Cue::Play { sound, .. } if sound == "SFX.BELL.FLOOR")),
         "{:?}",
         cues.borrow()
+    );
+}
+
+/// The minigame's own music: the fight starts when a rat sees the player
+/// near, and the last one's death plays the end once.
+#[test]
+fn the_minigames_music_follows_the_rats() {
+    use rlml_app::sound::{Cue, Recorder};
+    let mut f = mini_as_is();
+    let caves = f.game.get_mut("maps/caves.rlml").unwrap();
+    // one rat, and the player at the end of a corridor it comes into
+    *caves = caves
+        .replace("#....#........r....#", "######.............#")
+        .replace("#.@..#", "##@###")
+        .replace("#....#..#....#..r..#", "##.###..#....#.....#");
+    let g = f.game.get_mut("game.rlml").unwrap();
+    // it does not kill the player first
+    *g = g.replace("- MELEE 1d2\n", "- MELEE 0\n");
+    let m = model(&f);
+    let mut app = App::new(&m, 7, (40, 12)).unwrap();
+    let cues = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
+    app.set_sound(Some(Box::new(Recorder(cues.clone()))));
+    app.draw();
+    app.tick(ms(5)).unwrap();
+    for k in 1..40 {
+        // it comes to the player, who then strikes down
+        app.key(key(if k < 10 { "s" } else { "j" }), ms(1000 * k))
+            .unwrap();
+        app.tick(ms(1000 * k + 500)).unwrap();
+    }
+    let sent: Vec<String> = cues
+        .borrow()
+        .iter()
+        .filter_map(|c| match c {
+            Cue::Music(n, ..) => n.clone(),
+            Cue::MusicCall { name, .. } => name.clone().map(|n| format!("{n}!")),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        sent,
+        [
+            "SONG.TROLLS.CALM",
+            "SONG.TROLLS.FIGHT",
+            "SONG.TROLLS.WON!",
+            "SONG.TROLLS.CALM"
+        ]
     );
 }

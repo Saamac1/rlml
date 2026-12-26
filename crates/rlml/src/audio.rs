@@ -15,6 +15,7 @@ pub fn main(args: &[String]) -> ExitCode {
     let mut list = false;
     let mut play = false;
     let mut singing = false;
+    let mut cues: Option<String> = None;
     let mut room: Option<String> = None;
     let mut seconds: Option<f32> = None;
     let mut i = 0;
@@ -37,6 +38,10 @@ pub fn main(args: &[String]) -> ExitCode {
             "--list" => list = true,
             "--play" => play = true,
             "--singing" => singing = true,
+            "--cue" if i + 1 < args.len() => {
+                cues = Some(args[i + 1].clone());
+                i += 1;
+            }
             "--room" if i + 1 < args.len() => {
                 room = Some(args[i + 1].clone());
                 i += 1;
@@ -129,6 +134,21 @@ pub fn main(args: &[String]) -> ExitCode {
     let bank = r.bank;
     let mut engine = rlml_audio::Engine::new(bank.clone(), seed);
     engine.set_room(room, 0);
+    if let Some(cues) = cues {
+        let Some(first) = song else {
+            eprintln!("rlml audio: --cue changes a song's parts, and `{name}` is not a song");
+            return ExitCode::from(2);
+        };
+        let samples = match play_cues(&mut engine, &bank, first, &cues, seconds) {
+            Ok(s) => s,
+            Err(e) => {
+                eprintln!("rlml audio: --cue: {e}");
+                return ExitCode::from(2);
+            }
+        };
+        let out = out.unwrap_or_else(|| PathBuf::from(format!("{name}.wav")));
+        return save(&out, &samples, 2);
+    }
     let samples = if song.is_some() {
         engine.render_song(index, seconds.unwrap_or(600.0))
     } else if looped {
@@ -150,7 +170,10 @@ pub fn main(args: &[String]) -> ExitCode {
         };
         dev.set_room(room, 0);
         if song.is_some() {
-            dev.set_music(Some(index), 0, 0);
+            dev.change_music(rlml_audio::engine::Change {
+                song: Some(index),
+                ..Default::default()
+            });
         } else if looped {
             dev.set_ambience(Some(index), fade);
         } else {
@@ -172,6 +195,106 @@ pub fn main(args: &[String]) -> ExitCode {
     }
     let out = out.unwrap_or_else(|| PathBuf::from(format!("{name}.wav")));
     save(&out, &samples, 2)
+}
+
+/// `TIME NAME [now|beat|bar|end], …`: the music from song `first`, changed
+/// at the times as a game would, and a line for every file that starts.
+/// `NAME` is a part of its suite or any song. A part that plays once is
+/// asked for as by the logic, others as by the game's state.
+fn play_cues(
+    e: &mut rlml_audio::Engine,
+    bank: &rlml_audio::bank::Bank,
+    first: usize,
+    cues: &str,
+    seconds: Option<f32>,
+) -> Result<Vec<f32>, String> {
+    use rlml_audio::engine::Change;
+    use rlml_audio::suite::At;
+    let rate = rlml_audio::RATE as f32;
+    let suite = bank.songs[first].part.map(|(s, _)| &bank.suites[s]);
+    let mut list: Vec<(u64, Change)> = vec![];
+    for cue in cues.split(',') {
+        let w: Vec<&str> = cue.split_whitespace().collect();
+        let (time, name, at) = match w[..] {
+            [t, n] => (t, n, None),
+            [t, n, a] => {
+                let at = At::from_word(a).ok_or(format!("`{a}` is not now, beat, bar or end"))?;
+                (t, n, Some(at))
+            }
+            _ => return Err(format!("`{}` is not `TIME NAME`", cue.trim())),
+        };
+        let sec: f32 = time
+            .strip_suffix('s')
+            .and_then(|t| t.parse().ok())
+            .filter(|t| (0.0..=600.0).contains(t))
+            .ok_or(format!("`{time}` is not a time such as `9.5s`"))?;
+        let own = suite.and_then(|s| bank.find_song(&format!("{}.{name}", s.name)));
+        let song = own
+            .or_else(|| bank.find_song(name))
+            .ok_or(format!("no part or song `{name}`"))?;
+        let once = bank.songs[song]
+            .part
+            .is_some_and(|(s, p)| bank.suites[s].parts[p].once());
+        let change = Change {
+            song: Some(song),
+            fade: 2 * rlml_audio::RATE,
+            at,
+            state: !once && at.is_none(),
+            ..Change::default()
+        };
+        list.push(((sec * rate) as u64, change));
+    }
+    list.sort_by_key(|c| c.0);
+    let last = list.last().map_or(0.0, |c| c.0 as f32 / rate);
+    let end = (seconds.unwrap_or(last + 15.0) * rate) as u64;
+    if list.first().is_none_or(|c| c.0 > 0) {
+        e.set_music(Some(first), 0, 0);
+    }
+    let short = |i: usize| {
+        let name = &bank.songs[i].name;
+        let own = suite.and_then(|s| name.strip_prefix(&format!("{}.", s.name)));
+        own.unwrap_or(name).to_string()
+    };
+    let mut out = vec![];
+    let mut was: Option<(usize, usize, u64)> = None;
+    let mut list = list.into_iter().peekable();
+    let mut block = [0.0f32; 2 * 32];
+    while e.clock() < end {
+        while let Some((t, c)) = list.next_if(|c| c.0 <= e.clock()) {
+            if t > 0
+                && let Some(i) = c.song
+            {
+                println!("{:7.2} s  asked for {}", t as f32 / rate, short(i));
+            }
+            e.change_music(c);
+        }
+        e.render(&mut block);
+        out.extend_from_slice(&block);
+        let now = e.playing_file();
+        if now != was {
+            if let Some((song, file, clock)) = now {
+                let (s, p) = bank.songs[song].part.unwrap_or_default();
+                let part = &bank.suites[s].parts[p];
+                // the old file's bars that have begun, less the one that would
+                let after = was.map_or(String::new(), |(old, k, from)| {
+                    let (s, p) = bank.songs[old].part.unwrap_or_default();
+                    let f = &bank.suites[s].parts[p].files[k];
+                    let ms = (clock - from) as f64 * 1000.0 / rate as f64;
+                    let n = f.beats.iter().filter(|b| b.bar && b.ms < ms - 1.0).count();
+                    format!(", after bar {n} of {}", short(old))
+                });
+                println!(
+                    "{:7.2} s  {} ({}, {:.0} bpm){after}",
+                    clock as f32 / rate,
+                    short(song),
+                    part.files[file].name,
+                    part.files[file].tempo,
+                );
+            }
+            was = now;
+        }
+    }
+    Ok(out)
 }
 
 /// Writes interleaved samples as OGG Vorbis or WAV, by the file's name.

@@ -47,7 +47,8 @@ fn play_and_render_do_not_allocate() {
          midi \"tests/fixtures/tune.mid\" as SONG.B\n\n\
          duck BUS_SFX under SONG.B to 60%\n\n\
          voice VOICE.V base nainen\n\n\
-         midi \"tests/fixtures/sung.mid\" as SONG.SUNG loop from 500ms\n- sing VOICE.V\n"
+         midi \"tests/fixtures/sung.mid\" as SONG.SUNG loop from 500ms\n- sing VOICE.V\n\n\
+         suite SONG.S\n- part A \"tests/fixtures/sung.mid\" loop\n- part B \"tests/fixtures/tune.mid\" then A\n- part C \"tests/fixtures/sung.mid\"\n- A to C via B at beat\n"
     );
     let mut r = parse::read(&src, false);
     assert!(r.errors.is_empty(), "{:?}", r.errors);
@@ -70,6 +71,8 @@ fn play_and_render_do_not_allocate() {
     // the singing is rendered off the audio thread, as the stream is
     let sung = r.bank.find_song("SONG.SUNG").unwrap();
     r.bank.songs[sung].singing.as_ref().unwrap().finish();
+    let part = |n: &str| r.bank.find_song(&format!("SONG.S.{n}"));
+    let parts = [part("A"), part("C"), part("A"), part("B")];
     let mut e = Engine::new(r.bank, 7);
     let mut out = vec![0.0f32; 512 * 2];
     WATCH.store(true, Ordering::Relaxed);
@@ -101,6 +104,18 @@ fn play_and_render_do_not_allocate() {
         if k % 40 == 0 {
             e.set_room(rooms[k / 40 % 3], 22_050);
             e.set_ambience(ambiences[k / 40 % 3], 22_050);
+        }
+        e.render(&mut out);
+    }
+    // a suite's files follow one another, and its parts change
+    e.set_tempo(None);
+    for k in 0..1600 {
+        if k % 100 == 0 {
+            e.change_music(rlml_audio::engine::Change {
+                song: parts[k / 100 % 4],
+                state: k % 200 == 0,
+                ..Default::default()
+            });
         }
         e.render(&mut out);
     }

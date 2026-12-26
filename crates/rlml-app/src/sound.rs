@@ -48,9 +48,18 @@ pub enum Cue {
     /// seconds.
     Room(Option<String>, f32),
     Ambience(Option<String>, f32),
-    /// The music: a `midi` song or `None`, its fade and where it starts,
-    /// in seconds.
+    /// The music that the game's state chooses (the place or the `music`
+    /// query): a `midi` song, a suite's part or `None`, its fade and where
+    /// it starts, in seconds.
     Music(Option<String>, f32, f32),
+    /// The music that the logic's `music(…)` asks for. `at` is where it
+    /// changes: `now`, `beat`, `bar` or `end` (D 12.12).
+    MusicCall {
+        name: Option<String>,
+        fade: f32,
+        from: f32,
+        at: Option<String>,
+    },
     /// A song once over the music.
     Stinger(String),
     /// `bus_volume`: the bus, its level 0..1 and the fade in seconds.
@@ -160,6 +169,9 @@ pub struct Sound {
     room_by_logic: Option<String>,
     ambience_by_logic: Option<String>,
     music_by_logic: Option<String>,
+    /// `music(none)` was called: the place's music comes back at once, also
+    /// over a part that plays once.
+    music_freed: bool,
     /// Continuous sources playing: the entity, its handle and how it was
     /// last heard (gain, pan, far).
     sources: Vec<(EntityId, u64, (f32, f32, bool))>,
@@ -207,6 +219,7 @@ impl Sound {
         self.room_by_logic = None;
         self.ambience_by_logic = None;
         self.music_by_logic = None;
+        self.music_freed = false;
         self.said = None;
         self.in_say = false;
     }
@@ -392,13 +405,25 @@ impl Sound {
                 };
                 let fade = seconds(arg("fade", 1)).unwrap_or(MUSIC_FADE);
                 let from = seconds(arg("from", 2)).unwrap_or(0.0);
-                self.music_by_logic = name.clone();
-                // `none` gives the place's music back
+                let at = match arg("at", 3) {
+                    Some(Value::Text(t)) => Some(t),
+                    _ => None,
+                };
+                // a part that plays once gives the music back by itself
+                let once = name.as_ref().is_some_and(|n| m.plays_once(n));
+                if !once {
+                    self.music_by_logic = name.clone();
+                    // `none` gives the place's music back
+                    self.music = name.clone().map(Some);
+                    self.music_freed = name.is_none();
+                }
                 if name.is_some() {
-                    self.music = Some(name.clone());
-                    self.send(Cue::Music(name, fade, from));
-                } else {
-                    self.music = None;
+                    self.send(Cue::MusicCall {
+                        name,
+                        fade,
+                        from,
+                        at,
+                    });
                 }
             }
             "stinger" => {
@@ -459,7 +484,17 @@ impl Sound {
             .or_else(|| pick("music"));
         if self.music.as_ref() != Some(&music) {
             self.music = Some(music.clone());
-            self.send(Cue::Music(music, MUSIC_FADE, 0.0));
+            let freed = std::mem::take(&mut self.music_freed);
+            self.send(if freed {
+                Cue::MusicCall {
+                    name: music,
+                    fade: MUSIC_FADE,
+                    from: 0.0,
+                    at: None,
+                }
+            } else {
+                Cue::Music(music, MUSIC_FADE, 0.0)
+            });
         }
     }
 
