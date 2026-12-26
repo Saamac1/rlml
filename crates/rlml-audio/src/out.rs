@@ -35,6 +35,7 @@ pub enum Command {
     Ambience(Option<usize>, u32),
     /// The music: the song, its fade in samples and where it starts (ms).
     Music(Change),
+    Tension(f32),
     Stinger(usize),
     /// Music that is a sound, and its fade.
     MusicSound(Option<usize>, u32),
@@ -200,6 +201,10 @@ impl Device {
         self.send(Command::Music(change));
     }
 
+    pub fn set_tension(&mut self, percent: f32) {
+        self.send(Command::Tension(percent));
+    }
+
     pub fn set_music_sound(&mut self, sfx: Option<usize>, fade: u32) {
         self.send(Command::MusicSound(sfx, fade));
     }
@@ -270,6 +275,9 @@ impl crate::circuit::Circuit for Device {
     fn change_music(&mut self, change: Change) {
         Device::change_music(self, change)
     }
+    fn set_tension(&mut self, percent: f32) {
+        Device::set_tension(self, percent)
+    }
     fn set_music_sound(&mut self, sfx: Option<usize>, fade: u32) {
         Device::set_music_sound(self, sfx, fade)
     }
@@ -314,6 +322,7 @@ fn apply(e: &mut Engine, c: Command) -> Option<Swapped> {
         Command::Room(r, fade) => e.set_room(r, fade),
         Command::Ambience(a, fade) => e.set_ambience(a, fade),
         Command::Music(c) => e.change_music(c),
+        Command::Tension(t) => e.set_tension(t),
         Command::Stinger(s) => e.stinger(s),
         Command::MusicSound(s, fade) => e.set_music_sound(s, fade),
         Command::Volume(r, v) => e.set_volume(r, v),

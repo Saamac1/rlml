@@ -46,6 +46,8 @@ pub struct Part {
     /// The part's song in the bank (`SONG.CAVE.FIGHT`).
     pub song: usize,
     pub files: Vec<Arc<midisidious::Song>>,
+    /// Each file's layers.
+    pub layers: Vec<crate::layers::Layers>,
     pub looped: bool,
     pub then: Option<usize>,
 }
@@ -55,6 +57,7 @@ impl PartialEq for Part {
         self.song == o.song
             && self.looped == o.looped
             && self.then == o.then
+            && self.layers == o.layers
             && self.files.len() == o.files.len()
             && self
                 .files
@@ -111,6 +114,13 @@ pub(crate) fn place(s: &midisidious::Song, now: u64, at: At) -> u64 {
     }
 }
 
+/// Does a beat begin at this sample, and is it a bar's first?
+pub(crate) fn beat_at(s: &midisidious::Song, at: u64) -> Option<bool> {
+    let k = s.beats.partition_point(|b| samples(b.ms) < at);
+    let b = s.beats.get(k)?;
+    (samples(b.ms) == at).then_some(b.bar)
+}
+
 /// A change that waits.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Want {
@@ -153,6 +163,11 @@ impl Seq {
     pub fn song<'a>(&self, s: &'a Suite) -> &'a Arc<midisidious::Song> {
         let files = &s.parts[self.part].files;
         &files[self.file.min(files.len() - 1)]
+    }
+
+    pub fn layers(&self, s: &Suite) -> crate::layers::Layers {
+        let p = &s.parts[self.part];
+        p.layers[self.file.min(p.layers.len() - 1)]
     }
 
     /// Asks for a part while sample `now` of the file plays. The part it

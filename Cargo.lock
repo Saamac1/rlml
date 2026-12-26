@@ -623,7 +623,7 @@ checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 [[package]]
 name = "midisidious"
 version = "0.1.0"
-source = "git+https://github.com/Saamac1/midisidious?rev=6c27dfa82cd1f4073ba3bd6d5a90d1b5a95d2971#6c27dfa82cd1f4073ba3bd6d5a90d1b5a95d2971"
+source = "git+https://github.com/Saamac1/midisidious?rev=50f54b9ac1d1c9b660b73490ec528e7957b29b29#50f54b9ac1d1c9b660b73490ec528e7957b29b29"
 
 [[package]]
 name = "minimal-lexical"

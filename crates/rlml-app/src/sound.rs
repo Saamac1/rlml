@@ -60,6 +60,9 @@ pub enum Cue {
         from: f32,
         at: Option<String>,
     },
+    /// The game's tension 0..100, which the music's layers follow
+    /// (`game … tension QUERY`, D 12.12).
+    Tension(u8),
     /// A song once over the music.
     Stinger(String),
     /// `bus_volume`: the bus, its level 0..1 and the fade in seconds.
@@ -172,6 +175,8 @@ pub struct Sound {
     /// `music(none)` was called: the place's music comes back at once, also
     /// over a part that plays once.
     music_freed: bool,
+    /// What the output was last told of the game's tension.
+    tension: u8,
     /// Continuous sources playing: the entity, its handle and how it was
     /// last heard (gain, pan, far).
     sources: Vec<(EntityId, u64, (f32, f32, bool))>,
@@ -216,6 +221,7 @@ impl Sound {
         self.room = None;
         self.ambience = None;
         self.music = None;
+        self.tension(0);
         self.room_by_logic = None;
         self.ambience_by_logic = None;
         self.music_by_logic = None;
@@ -495,6 +501,14 @@ impl Sound {
             } else {
                 Cue::Music(music, MUSIC_FADE, 0.0)
             });
+        }
+    }
+
+    /// The game's tension, 0 with no `tension` query. Sent when it changes.
+    pub fn tension(&mut self, percent: u8) {
+        if self.out.is_some() && self.tension != percent {
+            self.tension = percent;
+            self.send(Cue::Tension(percent));
         }
     }
 

@@ -486,6 +486,9 @@ pub struct Song {
     pub loop_from: u32,
     /// `- sing VOICE`: kuiskaaja sings the file's lyrics (RLML-laulu).
     pub singing: Option<std::sync::Arc<crate::singing::Singing>>,
+    /// `- layer "TRACK" from P%`: the tension from which each channel is
+    /// heard. A suite's part has them file by file ([`crate::suite::Part`]).
+    pub layers: crate::layers::Layers,
     /// The suite and its part, when the name is a suite's part or the suite
     /// itself, which is its first part.
     pub part: Option<(usize, usize)>,
@@ -499,6 +502,7 @@ impl PartialEq for Song {
             && self.gain == o.gain
             && self.looped == o.looped
             && self.loop_from == o.loop_from
+            && self.layers == o.layers
             && self.part == o.part
             && match (&self.singing, &o.singing) {
                 (Some(a), Some(b)) => std::sync::Arc::ptr_eq(a, b),

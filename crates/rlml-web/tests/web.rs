@@ -662,7 +662,7 @@ fn mini_with_sound() -> (rlml_core::load::MemFiles, rlml_web::bundle::Blobs) {
     f.game.remove("music/trolls.rlml");
     let g = f.game.get_mut("game.rlml").unwrap();
     *g = g
-        .replace("- music MUSIC_NOW\n", "")
+        .replace("- music MUSIC_NOW\n- tension TENSION_NOW\n", "")
         .replace("include music/*\n", "");
     let main = f.game.get_mut("game.rlml").unwrap();
     main.push_str("\ninclude sound/*\n");

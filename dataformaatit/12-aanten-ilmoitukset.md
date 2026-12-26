@@ -290,7 +290,7 @@ midi "teema.mid" as SONG.THEME loop from 4s bus BUS_MUSIC bank scifi
 - 10 kit orchestra
 ```
 
-- Kohta alkaa osiolla, kuten tiedostossa: `song` (koko kappale), `default` (kaikki kanavat), kanava `1`–`16`, `program P` (soitin 1–128 millä tahansa kanavalla) tai `KANAVA program P`. Sen jälkeen tulevat arvoparit `avain arvo`. Avaimet, arvot ja rajat ovat samat kuin asetustiedostossa, ja virhe kertoo rivin.
+- `layer "RAITA" from P%` tuo raidan mukaan jännityksen noustessa (luku [12.12](#jännitys-ja-kerrokset)). Muu kohta alkaa osiolla, kuten tiedostossa: `song` (koko kappale), `default` (kaikki kanavat), kanava `1`–`16`, `program P` (soitin 1–128 millä tahansa kanavalla) tai `KANAVA program P`. Sen jälkeen tulevat arvoparit `avain arvo`. Avaimet, arvot ja rajat ovat samat kuin asetustiedostossa, ja virhe kertoo rivin.
 - **Etusija** kasvaa tässä järjestyksessä: GM-oletus, äänipankin `[DEFAULT]`, äänipankin `[program P]`, `default`, `program P`, kanava ja lopuksi `KANAVA program P`.
 - **`bank NIMI`** otsikossa valitsee äänipankin, kuten `[song] bank`. Midisidiouksen pankit ovat `scifi` (dronet ja avaruus), `fantasy` (keskiajan ja renessanssin soittimia), `chiptune` (C64, NES ja Game Boy, kaikki 128 soitinta), `popjazz` (67 jazz- ja popsoitinta) ja `gm` (tavalliset GM-soittimet, kun kappaleen asetuksissa on muu pankki). `popjazz` vaihtaa myös rumpusetiksi `pop`, ellei kappale valitse settiä itse.
 - **`loop`** soittaa kappaleen silmukkana. Silmukka palaa kohtaan `loop from AIKA`, kappaleen merkkitapahtumaan (meta-tapahtuma marker) `loop` tai kappaleen alkuun, tässä järjestyksessä.
@@ -445,11 +445,37 @@ suite SONG.CAVE bus BUS_MUSIC bank fantasy
 - **Kertaosa.** Kun logiikka soittaa osan, jolla ei ole sanaa `loop` eikä `then`, musiikki palaa sen jälkeen pelin tilan valintaan.
 - **Tahti** luetaan tiedoston tahtilajista ja tempoista. Ilman tahtilajia tahti on 4/4. Vajaa viimeinen tahti täydentyy tauolla. Kohotahdin jälkeen ensimmäisen täyden tahdin alku merkitään tapahtumalla `start` (meta-tapahtuma marker).
 
+### Jännitys ja kerrokset
+
+`game`-lohkon kenttä `tension KYSELY` antaa pelin jännityksen 0–100. Rivi `layer` kertoo, mistä jännityksestä alkaen raita kuuluu:
+
+```
+suite SONG.CAVE bus BUS_MUSIC bank fantasy
+- part CALM "rauha1.mid" "rauha2.mid" loop
+- layer "Rummut" from 30%
+- layer "Vasket" from 70%
+
+game …
+- tension TENSION_NOW
+```
+
+- **`layer "RAITA" from P%`** kelpaa lohkoissa `suite` ja `midi`. P on 1–100. Raidan nimi on MIDI-tiedoston raidan nimi (meta-tapahtuma track name). Raita, jolla ei ole riviä, soi aina.
+- **Kysely** on `query Q() -> number` ilman parametreja. Ilman kenttää jännitys on 0.
+- **Kaikki osat.** Rivi koskee jokaista osaa, jossa on sen niminen raita. Jos nimeä ei ole missään tiedostossa, lataus antaa virheen, joka luettelee raidat. Anna raidalle eri nimi osassa, jossa sen pitää soida aina, esimerkiksi loppusoinnuissa.
+- **Nousu ja lasku.** Raita soi koko ajan mutta hiljaa, joten se tulee mukaan oikeasta kohdasta. Se nousee seuraavalla iskulla ja laskee tahtiviivalla, kun jännitys on ollut rajan alla kaksi täyttä tahtia. Kappaleen alussa kerrokset ovat heti jännityksen mukaiset.
+- **Kanava.** Kerroksen yksikkö on MIDI-kanava. Saman kanavan raidat kuuluvat samaan kerrokseen, ja kaksi eri rajaa samalle kanavalle on latausvirhe.
+- Hiljainenkin kerros kuluttaa laskentaa ja ääniä.
+
+### Kuuntelu ilman peliä
+
 Vaihtoja voi kuunnella ilman peliä. Komento kertoo, milloin vaihtoa pyydettiin ja missä tahdissa se tapahtui:
 
 ```
 rlml audio esimerkit/mini/music/trolls.rlml SONG.TROLLS --cue "10.7s FIGHT, 25s WON, 26s CALM" -o koe.wav
+rlml audio esimerkit/mini/music/trolls.rlml SONG.TROLLS --cue "9s tension 25, 17s tension 65, 25s tension 0" -o koe.wav
 ```
+
+Jännitys on vaihtoja soitettaessa 0, kunnes `tension` muuttaa sen. Ilman vaihtoja kappale soi kaikkine kerroksineen.
 
 ---
 

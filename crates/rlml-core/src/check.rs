@@ -85,6 +85,7 @@ const GAME_FIELDS: &[&str] = &[
     "leash",
     "pace",
     "music",
+    "tension",
 ];
 
 const SETTINGS: &[&str] = &[
@@ -754,6 +755,7 @@ impl Checker<'_> {
             ("rest", &[Kind::Command]),
             ("follow_ai", &[Kind::Ai]),
             ("music", &[Kind::Query]),
+            ("tension", &[Kind::Query]),
         ];
         // `pace 100ms`: a time above 0, and the `rest` command it runs
         if let Some(item) = fields.get("pace") {
@@ -790,17 +792,29 @@ impl Checker<'_> {
                 }
             }
         }
-        // `music`: `query Q() -> name` (D 12.8)
-        if let Some(item) = fields.get("music")
-            && let Some(n) = one(item)
-            && let Ok(d) = self.m.resolve_kind(ns, &n, &[Kind::Query])
-            && let crate::model::Source::Decl(decl) = &d.source
-            && let crate::rs::ast::ItemKind::Function { params, .. } = &decl.item.kind
-            && params.iter().any(|p| p.default.is_none())
-        {
-            self.r.push(item.err(format!(
-                "`music`: `{n}` takes no parameters; it gives a song's name or `none` (D 12.8)"
-            )));
+        // `music`: `query Q() -> name` (D 12.8), `tension`: `query Q() ->
+        // number` (D 12.12)
+        for (field, gives) in [
+            ("music", "a song's name or `none` (D 12.8)"),
+            ("tension", "a number from 0 to 100 (D 12.12)"),
+        ] {
+            if let Some(item) = fields.get(field)
+                && let Some(n) = one(item)
+                && let Ok(d) = self.m.resolve_kind(ns, &n, &[Kind::Query])
+                && let crate::model::Source::Decl(decl) = &d.source
+                && let crate::rs::ast::ItemKind::Function { params, ret, .. } = &decl.item.kind
+            {
+                if params.iter().any(|p| p.default.is_none()) {
+                    self.r.push(item.err(format!(
+                        "`{field}`: `{n}` takes no parameters; it gives {gives}"
+                    )));
+                } else if field == "tension"
+                    && ret.as_ref().is_none_or(|r| r.to_string() != "number")
+                {
+                    self.r
+                        .push(item.err(format!("`{field}`: `{n}` gives {gives}")));
+                }
+            }
         }
         // `neighbors`: `query Q(m: name) -> list name` (D 3.3)
         if let Some(item) = fields.get("neighbors")
