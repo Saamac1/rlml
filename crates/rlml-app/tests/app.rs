@@ -4516,3 +4516,42 @@ fn the_tension_is_a_number_the_music_follows() {
         assert!(e.iter().any(|e| e.contains(error)), "{e:?}");
     }
 }
+
+/// The player's death has music of its own, chosen by the query, once.
+#[test]
+fn the_minigame_mourns_the_player() {
+    use rlml_app::sound::{Cue, Recorder};
+    let mut f = mini_as_is();
+    let g = f.game.get_mut("game.rlml").unwrap();
+    *g = g.replace("- MELEE 1d2\n", "- MELEE 99\n");
+    let m = model(&f);
+    let mut app = App::new(&m, 7, (40, 12)).unwrap();
+    let cues = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
+    app.set_sound(Some(Box::new(Recorder(cues.clone()))));
+    app.draw();
+    app.tick(ms(5)).unwrap();
+    for k in 1..60 {
+        app.key(key("s"), ms(1000 * k)).unwrap();
+        app.tick(ms(1000 * k + 500)).unwrap();
+    }
+    assert!(app.without_player());
+    let cues = cues.borrow();
+    let music: Vec<&str> = cues
+        .iter()
+        .filter_map(|c| match c {
+            Cue::Music(Some(n), ..) => Some(&n[..]),
+            _ => None,
+        })
+        .collect();
+    let dead = music.iter().filter(|n| **n == "SONG.TROLLS.DEAD").count();
+    assert_eq!(
+        (dead, music.last()),
+        (1, Some(&"SONG.TROLLS.DEAD")),
+        "{music:?}"
+    );
+    let tension = cues.iter().rev().find_map(|c| match c {
+        Cue::Tension(t) => Some(*t),
+        _ => None,
+    });
+    assert_eq!(tension, Some(60));
+}

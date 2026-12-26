@@ -129,7 +129,7 @@ Komento kertoo jokaisesta vaihdosta, milloin sitä pyydettiin ja missä tahdissa
    - Kuunneltava näyte: osat vaihtuvat keskeltä tahtia pyydettyinä.
    - *Tehty:* syntaksi on luvussa [D 12.12](dataformaatit/12-aanten-ilmoitukset.md#1212-kappaleen-osat-ja-tahti) ja kokeilukappale minipelissä (`esimerkit/mini/music`), jossa kysely valitsee osan rottien mukaan.
 2. **Jännitys ja kerrokset.** `set_heard`, `layer`, `phrase`, `tension` ja näyte, jossa jännitys nousee ja laskee.
-   - *Tehty:* syntaksi on luvussa [D 12.12](dataformaatit/12-aanten-ilmoitukset.md#jännitys-ja-kerrokset). Täyte (`fill`) vie toiseen osaan seuraavan tahdin alussa (käyttäjän ajatus). Rivi `vary` liu'uttaa ilmaisua, kaikua, virettä ja suodinta jännityksen mukana (käyttäjän ajatus ja näytteistä valitsemat). Tempo jäi pois. Kerros lähtee vasta säkeen lopussa, ei keskellä säettä (käyttäjän palaute). Minipelin musiikissa on kerrokset, ja kysely `TENSION_NOW` laskee jännityksen rotista.
+   - *Tehty:* syntaksi on luvussa [D 12.12](dataformaatit/12-aanten-ilmoitukset.md#jännitys-ja-kerrokset). Täyte (`fill`) vie toiseen osaan seuraavan tahdin alussa (käyttäjän ajatus). Kuollessa soi kerran osa `DEAD`, Griegin *Åsen kuolema*. Rivi `vary` liu'uttaa ilmaisua, kaikua, virettä ja suodinta jännityksen mukana (käyttäjän ajatus ja näytteistä valitsemat). Tempo jäi pois. Kerros lähtee vasta säkeen lopussa, ei keskellä säettä (käyttäjän palaute). Minipelin musiikissa on kerrokset, ja kysely `TENSION_NOW` laskee jännityksen rotista.
 3. **Stingerit iskulle.** `stinger(…, at:)`.
 4. **Peli.** Luolasto-esimerkki (`esimerkit/luolasto`) saa kokonaisuuden ja kyselyt. Kokeilu selaimessa ja puhelimella.
 
