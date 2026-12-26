@@ -68,6 +68,7 @@ struct MidiDef {
     preload: bool,
     sing: Vec<Sing>,
     layers: Vec<LayerDef>,
+    vary: Vec<VaryDef>,
     /// `sing from "FILE"`: the words and melodies are another file's.
     sing_from: Option<std::path::PathBuf>,
 }
@@ -79,6 +80,26 @@ struct LayerDef {
     from: u8,
     file: String,
     line: usize,
+}
+
+/// `- vary "TRACK"|all WHAT A..B` (D 12.12).
+#[derive(Debug)]
+struct VaryDef {
+    /// `None` is all of them.
+    track: Option<String>,
+    what: Varied,
+    ends: [f32; 2],
+    q: Option<f32>,
+    file: String,
+    line: usize,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Varied {
+    Expression,
+    Reverb,
+    Detune,
+    Low,
 }
 
 /// A `suite` as read, until its items end (D 12.12).
@@ -238,6 +259,15 @@ pub fn read_game_from(files: &[GameFile], root: &std::path::Path, blobs: Option<
     }
     r.file.clear();
     r.done()
+}
+
+fn words_of(v: Varied) -> &'static str {
+    match v {
+        Varied::Expression => "expression",
+        Varied::Reverb => "reverb",
+        Varied::Detune => "detune",
+        Varied::Low => "low",
+    }
 }
 
 impl Reader {
@@ -827,7 +857,7 @@ impl Reader {
                 looped: false,
                 loop_from: 0,
                 singing: None,
-                layers: [0; 16],
+                layers: Default::default(),
                 phrase: crate::layers::PHRASE,
                 part: None,
             },
@@ -840,6 +870,7 @@ impl Reader {
             preload: false,
             sing: vec![],
             layers: vec![],
+            vary: vec![],
             sing_from: None,
         }
     }
@@ -908,6 +939,10 @@ impl Reader {
                 self.layer_item(m, item);
                 return;
             }
+            Some(&"vary") => {
+                self.vary_item(m, item);
+                return;
+            }
             // `- phrase N` (D 12.12)
             Some(&"phrase") => {
                 let n = toks.get(1).and_then(|n| n.parse::<u8>().ok());
@@ -926,7 +961,7 @@ impl Reader {
             Some(_) if num(toks.first()) => 1,
             _ => {
                 self.err(format!(
-                    "`{}`: an item starts with `sing`, `layer`, `phrase`, `song`, `default`, a channel or `program P`",
+                    "`{}`: an item starts with `sing`, `layer`, `vary`, `phrase`, `song`, `default`, a channel or `program P`",
                     m.song.name
                 ));
                 return;
@@ -982,18 +1017,161 @@ impl Reader {
         });
     }
 
-    /// The layers of each file. A track is in some of them, and a channel
-    /// is in one layer.
+    /// `- vary "TRACK"|all expression|reverb|detune A..B` or `- vary all low
+    /// A..B [q N]` (D 12.12): the values at the tensions 0 and 100.
+    fn vary_item(&mut self, m: &mut MidiDef, item: &str) {
+        let name = m.song.name.clone();
+        let usage =
+            "it is `vary \"TRACK\"|all expression|reverb|detune A..B` or `vary all low A..B [q N]`";
+        let words = words(item.trim_start().trim_start_matches("vary"));
+        let words = words.unwrap_or_default();
+        let track = match words.first() {
+            Some(Word::Quoted(t)) => Some(t.trim().to_string()),
+            Some(Word::Plain("all")) => None,
+            _ => {
+                self.err(format!("`{name}`: {usage}"));
+                return;
+            }
+        };
+        let (what, range, q) = match words[1..] {
+            [Word::Plain(w), Word::Plain(r)] => (w, r, None),
+            [
+                Word::Plain("low"),
+                Word::Plain(r),
+                Word::Plain("q"),
+                Word::Plain(q),
+            ] => ("low", r, Some(q)),
+            _ => {
+                self.err(format!("`{name}`: {usage}"));
+                return;
+            }
+        };
+        let (what, kind, ends, scale) = match what {
+            "expression" => (Varied::Expression, Kind::Percent, [0.0, 1.0], "0% to 100%"),
+            "reverb" => (Varied::Reverb, Kind::Percent, [0.0, 1.0], "0% to 100%"),
+            "detune" => (
+                Varied::Detune,
+                Kind::Cents,
+                [-100.0, 100.0],
+                "-100c to 100c",
+            ),
+            "low" => (Varied::Low, Kind::Freq, [20.0, 20_000.0], "20hz to 20khz"),
+            _ => {
+                self.err(format!("`{name}`: `vary … {what}`: {usage}"));
+                return;
+            }
+        };
+        let Some(v) = self.get(range, &[kind]) else {
+            return;
+        };
+        let wrong = if !(ends[0]..=ends[1]).contains(&v.lo) || !(ends[0]..=ends[1]).contains(&v.hi)
+        {
+            Some(format!("`{what:?} {range}`: it is {scale}").to_lowercase())
+        } else if what == Varied::Detune && track.is_none() {
+            Some("`vary all detune` would only move the song's pitch: name a track".into())
+        } else if what == Varied::Low && track.is_some() {
+            Some("the filter is over the whole song: `vary all low A..B`".into())
+        } else if (m.vary.iter()).any(|d| d.track == track && d.what == what) {
+            Some(format!("this `vary … {}` is there already", words_of(what)))
+        } else {
+            None
+        };
+        if let Some(w) = wrong {
+            self.err(format!("`{name}`: {w}"));
+            return;
+        }
+        let q = match q {
+            None => None,
+            Some(t) => match self.get(t, &[Kind::Ratio, Kind::Int]) {
+                Some(v) if (0.5..=10.0).contains(&v.lo) && !v.is_range() => Some(v.lo),
+                Some(_) => {
+                    self.err(format!("`{name}`: `q {t}`: it is 0.5 to 10"));
+                    return;
+                }
+                None => return,
+            },
+        };
+        m.vary.push(VaryDef {
+            track,
+            what,
+            ends: [v.lo, v.hi],
+            q,
+            file: self.file.clone(),
+            line: self.line,
+        });
+    }
+
+    /// What the tension does to each file: the layers and `vary`, where a
+    /// track's own row wins over `all`.
     fn file_layers(
         &mut self,
         name: &str,
-        defs: &[LayerDef],
+        midi: (&[LayerDef], &[VaryDef]),
         files: &[&midisidious::Song],
     ) -> Vec<crate::layers::Layers> {
-        let mut fail = |l: &LayerDef, text: String| {
+        use crate::layers::{Layers, Low};
+        let (layers, vary) = midi;
+        let from = self.file_limits(name, layers, vary, files);
+        let mut out = vec![];
+        for (f, from) in files.iter().zip(from) {
+            let mut l = Layers {
+                from,
+                ..Layers::default()
+            };
+            // the tracks whose row a channel has, by what it varies
+            let mut by: Vec<(usize, &VaryDef)> = vec![];
+            let all = vary.iter().filter(|d| d.track.is_none());
+            for d in all.chain(vary.iter().filter(|d| d.track.is_some())) {
+                if d.what == Varied::Low {
+                    l.low = Some(Low::new(d.ends, d.q, f.bank.as_deref()));
+                    continue;
+                }
+                let mine = |t: &&midisidious::Track| d.track.as_ref().is_none_or(|n| t.name == *n);
+                let channels = f.tracks.iter().filter(mine).fold(0, |a, t| a | t.channels);
+                for ch in (0..16).filter(|c| channels >> c & 1 != 0) {
+                    let v = &mut l.vary[ch];
+                    match d.what {
+                        Varied::Expression => v.expression = d.ends,
+                        Varied::Reverb => v.reverb = d.ends,
+                        Varied::Detune => v.cents = d.ends,
+                        Varied::Low => {}
+                    }
+                    let other = by.iter().find(|(c, o)| {
+                        *c == ch && o.what == d.what && o.track.is_some() && o.ends != d.ends
+                    });
+                    if let (Some((_, o)), Some(b)) = (other, &d.track) {
+                        let a = o.track.clone().unwrap_or_default();
+                        self.errors.push(Note {
+                            file: d.file.clone(),
+                            line: d.line,
+                            text: format!(
+                                "`{name}`: \"{a}\" and \"{b}\" share channel {} in {}: it varies one way",
+                                ch + 1,
+                                f.name
+                            ),
+                        });
+                    }
+                    by.push((ch, d));
+                }
+            }
+            out.push(l);
+        }
+        out
+    }
+
+    /// The layers of each file. A track is in some of them, and a channel
+    /// is in one layer.
+    fn file_limits(
+        &mut self,
+        name: &str,
+        defs: &[LayerDef],
+        vary: &[VaryDef],
+        files: &[&midisidious::Song],
+    ) -> Vec<[u8; 16]> {
+        let mut fail = |(file, line): (&String, usize), text: String| {
             self.errors.push(Note {
-                file: l.file.clone(),
-                line: l.line,
+                file: file.clone(),
+                line,
                 text: format!("`{name}`: {text}"),
             })
         };
@@ -1003,14 +1181,16 @@ impl Reader {
                 all.push(&t.name);
             }
         }
-        for l in defs.iter().filter(|l| !all.contains(&&l.track[..])) {
+        let named = (defs.iter().map(|l| (&l.track, (&l.file, l.line))))
+            .chain((vary.iter()).filter_map(|d| d.track.as_ref().map(|t| (t, (&d.file, d.line)))));
+        for (track, place) in named.filter(|(t, _)| !all.contains(&&t[..])) {
             let there = if all.is_empty() {
                 "its tracks have no names".to_string()
             } else {
                 let names: Vec<String> = all.iter().map(|n| format!("\"{n}\"")).collect();
                 format!("the tracks are {}", names.join(", "))
             };
-            fail(l, format!("no track \"{}\"; {there}", l.track));
+            fail(place, format!("no track \"{track}\"; {there}"));
         }
         let limits: Vec<(String, u8)> = defs.iter().map(|l| (l.track.clone(), l.from)).collect();
         let mut out = vec![];
@@ -1020,7 +1200,7 @@ impl Reader {
                 Err((a, b, ch)) => {
                     if let Some(l) = defs.iter().find(|l| l.track == b) {
                         fail(
-                            l,
+                            (&l.file, l.line),
                             format!(
                                 "\"{a}\" and \"{b}\" share channel {ch} in {}: a channel has one limit",
                                 f.name
@@ -1585,7 +1765,7 @@ impl Reader {
         if self.errors.len() == before {
             let all: Vec<&midisidious::Song> =
                 made.iter().flat_map(|m| &m.0).map(|f| &**f).collect();
-            layers = self.file_layers(&name, &midi.layers, &all);
+            layers = self.file_layers(&name, (&midi.layers, &midi.vary), &all);
         }
         if self.errors.len() > before {
             return;
@@ -1681,6 +1861,7 @@ impl Reader {
             preload,
             mut sing,
             layers,
+            vary,
             sing_from,
         } = m;
         let fail = |r: &mut Reader, text: String| {
@@ -1811,8 +1992,8 @@ impl Reader {
                     );
                     return;
                 }
-                if !layers.is_empty() {
-                    if s.beats.is_empty() {
+                if !layers.is_empty() || !vary.is_empty() {
+                    if s.beats.is_empty() && !layers.is_empty() {
                         fail(
                             self,
                             format!(
@@ -1823,7 +2004,7 @@ impl Reader {
                         return;
                     }
                     let before = self.errors.len();
-                    song.layers = self.file_layers(&song.name, &layers, &[&s])[0];
+                    song.layers = self.file_layers(&song.name, (&layers, &vary), &[&s])[0];
                     if self.errors.len() > before {
                         return;
                     }

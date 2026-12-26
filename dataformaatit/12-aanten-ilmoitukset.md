@@ -290,7 +290,7 @@ midi "teema.mid" as SONG.THEME loop from 4s bus BUS_MUSIC bank scifi
 - 10 kit orchestra
 ```
 
-- `layer "RAITA" from P%` tuo raidan mukaan jännityksen noustessa, ja `phrase N` on säkeen pituus tahteina (luku [12.12](#jännitys-ja-kerrokset)). Muu kohta alkaa osiolla, kuten tiedostossa: `song` (koko kappale), `default` (kaikki kanavat), kanava `1`–`16`, `program P` (soitin 1–128 millä tahansa kanavalla) tai `KANAVA program P`. Sen jälkeen tulevat arvoparit `avain arvo`. Avaimet, arvot ja rajat ovat samat kuin asetustiedostossa, ja virhe kertoo rivin.
+- `layer "RAITA" from P%` tuo raidan mukaan jännityksen noustessa, `vary` liu'uttaa ääntä sen mukana, ja `phrase N` on säkeen pituus tahteina (luku [12.12](#jännitys-ja-kerrokset)). Muu kohta alkaa osiolla, kuten tiedostossa: `song` (koko kappale), `default` (kaikki kanavat), kanava `1`–`16`, `program P` (soitin 1–128 millä tahansa kanavalla) tai `KANAVA program P`. Sen jälkeen tulevat arvoparit `avain arvo`. Avaimet, arvot ja rajat ovat samat kuin asetustiedostossa, ja virhe kertoo rivin.
 - **Etusija** kasvaa tässä järjestyksessä: GM-oletus, äänipankin `[DEFAULT]`, äänipankin `[program P]`, `default`, `program P`, kanava ja lopuksi `KANAVA program P`.
 - **`bank NIMI`** otsikossa valitsee äänipankin, kuten `[song] bank`. Midisidiouksen pankit ovat `scifi` (dronet ja avaruus), `fantasy` (keskiajan ja renessanssin soittimia), `chiptune` (C64, NES ja Game Boy, kaikki 128 soitinta), `popjazz` (67 jazz- ja popsoitinta) ja `gm` (tavalliset GM-soittimet, kun kappaleen asetuksissa on muu pankki). `popjazz` vaihtaa myös rumpusetiksi `pop`, ellei kappale valitse settiä itse.
 - **`loop`** soittaa kappaleen silmukkana. Silmukka palaa kohtaan `loop from AIKA`, kappaleen merkkitapahtumaan (meta-tapahtuma marker) `loop` tai kappaleen alkuun, tässä järjestyksessä.
@@ -469,6 +469,33 @@ game …
 - **`phrase N`** on säkeen pituus tahteina (1–64) tiedoston alusta laskien. Oletus on 4. Rivi kelpaa samoissa lohkoissa kuin `layer` ja koskee kaikkia osia. Arvolla 1 soitin lähtee heti kahden rauhallisen tahdin jälkeen.
 - **Kanava.** Kerroksen yksikkö on MIDI-kanava. Saman kanavan raidat kuuluvat samaan kerrokseen, ja kaksi eri rajaa samalle kanavalle on latausvirhe.
 - Hiljainenkin kerros kuluttaa laskentaa ja ääniä.
+
+### Jännitys liu'uttaa ääntä
+
+Kerros on mukana tai pois. Rivi `vary` muuttaa ääntä vähitellen jännityksen mukana:
+
+```
+- vary all reverb 100%..15%
+- vary all low 700hz..12khz
+- vary "Vielle" expression 60%..100%
+- vary "Luuttu" detune 0c..18c
+```
+
+Alue on `A..B`: A on voimassa jännityksessä 0 ja B jännityksessä 100. Rivi kelpaa lohkoissa `suite` ja `midi`.
+
+| Rivi | Vaikutus | Rajat |
+|---|---|---|
+| `vary "RAITA"\|all expression A..B` | ilmaisu: voimakkuus ja soittimen `filter_expr` | 0–100 % |
+| `vary "RAITA"\|all reverb A..B` | soittimen osuus kappaleen kaiusta (`song reverb`) | 0–100 % |
+| `vary "RAITA" detune A..B` | vire sentteinä, ei rumpuihin | -100c–100c |
+| `vary all low A..B [q N]` | alipäästö koko kappaleen ja laulun päällä | 20 Hz – 20 kHz, `q` 0.5–10 |
+
+- **Raita** on MIDI-raidan nimi, ja `all` tarkoittaa kaikkia. Raidan oma rivi voittaa rivin `all`. Muutoksen yksikkö on MIDI-kanava kuten kerroksilla.
+- **Liuku.** Ääni liukuu uuteen jännitykseen pääosin yhdessä tahdissa. Kappaleen alussa se on heti jännityksen mukainen.
+- **Suotimen luonne** tulee kappaleen äänipankista. Pankeissa `scifi` ja `chiptune` se on jyrkkä ja resonoiva (24 dB oktaavilla, `q` 3), muuten loiva (12 dB, `q` 0.7).
+- **Kertaosa** (esimerkiksi voitto) soi sen jännityksen mukaan, joka oli sitä pyydettäessä, vaikka jännitys laskisi sen aikana.
+- **Stingeri** soi kuin jännitys olisi 100.
+- MIDI-tiedoston omat ohjaimet (CC 11, CC 91 ja taivutus) toimivat yhä, ja `vary` vaikuttaa niiden päälle.
 
 ### Kuuntelu ilman peliä
 

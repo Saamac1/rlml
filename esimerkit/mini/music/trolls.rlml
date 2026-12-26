@@ -6,7 +6,7 @@
 > `rlml audio esimerkit/mini/music/trolls.rlml SONG.TROLLS --cue "10.7s FIGHT, 25s WON"`.
 
 suite SONG.TROLLS bank fantasy gain 150%
-- song reverb 0.3 room 0.8
+- song reverb 0.7 room 0.8
 - program 48 volume 1.856 wave modal attack 0 sustain 1 material plank decay 0.45 hardness 0.35 release 0.4 strike 0.4 scatter 0.1
 - program 117 volume 3 wave modal attack 0 sustain 1 material plank decay 1.2 hardness 0.2 release 0.5 strike 0.48 scatter 0.1
 - program 61 attack 0.012 vel_attack 0
@@ -23,6 +23,15 @@ suite SONG.TROLLS bank fantasy gain 150%
 - layer "Symbaali" from 70%
 - layer "Sotarumpu" from 70%
 - layer "Torvet" from 90%
+- vary all low 700hz..12khz
+- vary all reverb 100%..15%
+- vary "Fagotti" expression 60%..100%
+- vary "Luuttu" expression 60%..100%
+- vary "Vielle" expression 60%..100%
+- vary "Skalmeija" expression 60%..100%
+- vary "Luuttu" detune 0c..18c
+- vary "Vielle" detune 0c..-14c
+- vary "Skalmeija" detune 0c..10c
 
 > Täyte `LIFT` vie taisteluun seuraavan tahdin alussa. Pidempi vaihto on
 > kiihtyvä nousu: `CALM to FIGHT via RISE at beat`.
@@ -31,7 +40,9 @@ suite SONG.TROLLS bank fantasy gain 150%
 
 > Jännitys (`TENSION_NOW`) tuo soittimia mukaan rivien `layer` mukaan.
 > Kaukaa näkevä rotta tuo rummut ja viellen, yksi uhkaava rotta myös
-> skalmeijan ja sotarummun, ja useampi uhkaaja torvet.
+> skalmeijan ja sotarummun, ja useampi uhkaaja torvet. Rivien `vary`
+> mukaan rauha on hiljainen, tumma ja kaukana, ja vaara kirkas, kuiva ja
+> hieman epävireinen.
 
 > Taistelu alkaa, kun rotta näkee sankarin enintään `DANGER` askeleen
 > päästä. Kun viimeinen uhkaava rotta kuolee, `WON` soi kerran, ja sen

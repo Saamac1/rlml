@@ -182,6 +182,26 @@ fn errors() {
             "- layer \"Drums\" from 50%\n- layer \"Drums\" from 60%\n",
             "`layer \"Drums\"` is there already",
         ),
+        (
+            "- vary \"Drum\" reverb 100%..0%\n",
+            "no track \"Drum\"; the tracks are \"Base\", \"Drums\"",
+        ),
+        (
+            "- vary Drums reverb 100%..0%\n",
+            "it is `vary \"TRACK\"|all",
+        ),
+        ("- vary all tempo 90%..100%\n", "it is `vary \"TRACK\"|all"),
+        ("- vary all expression 40%..120%\n", "it is 0% to 100%"),
+        ("- vary all reverb 40..100\n", "expected a percent"),
+        ("- vary \"Drums\" detune 0c..200c\n", "it is -100c to 100c"),
+        ("- vary all detune 0c..10c\n", "name a track"),
+        ("- vary \"Drums\" low 300hz..5khz\n", "over the whole song"),
+        ("- vary all low 10hz..5khz\n", "it is 20hz to 20khz"),
+        ("- vary all low 300hz..5khz q 40\n", "it is 0.5 to 10"),
+        (
+            "- vary all reverb 90%..0%\n- vary all reverb 80%..0%\n",
+            "this `vary … reverb` is there already",
+        ),
         ("- phrase 0\n", "a phrase is `phrase N`, 1 to 64 bars"),
         ("- phrase 65\n", "a phrase is `phrase N`, 1 to 64 bars"),
         ("- phrase four\n", "a phrase is `phrase N`, 1 to 64 bars"),
@@ -238,4 +258,93 @@ fn the_last_note_rings_out() {
     );
     off.render_for(0.1);
     assert_eq!(peak(off.render_for(1.0)), 0.0);
+}
+
+/// The peak over a beat, once the glide is over.
+fn level(vary: &str, tension: f32) -> f32 {
+    let src = format!("midi \"a.mid\" as SONG.S loop\nSOUND{vary}");
+    let mut e = engine("vary", &src);
+    e.set_tension(tension);
+    e.set_music(e.bank().find_song("SONG.S"), 0, 0);
+    let first = beats(&mut e, 2);
+    assert!(
+        (first[0] - first[1]).abs() < 0.01,
+        "it starts there: {first:?}"
+    );
+    first[1]
+}
+
+#[test]
+fn expression_and_a_filter_follow_the_tension() {
+    let full = level("", 0.0);
+    let near = |a: f32, b: f32| assert!((a / b - 1.0).abs() < 0.03, "{a} {b}");
+    let row = "- vary all expression 40%..100%\n";
+    near(level(row, 0.0), full * 0.4);
+    near(level(row, 50.0), full * 0.7);
+    near(level(row, 100.0), full);
+    // a track's own row wins, in either order
+    let own = "- vary \"Drums\" expression 20%..100%\n";
+    near(level(&format!("{row}{own}"), 0.0), full * 0.2);
+    near(level(&format!("{own}{row}"), 0.0), full * 0.2);
+    // middle C (262 Hz) through a filter that is shut, and one that is open
+    let row = "- vary all low 30hz..20khz\n";
+    // (what is left is the thump of the notes that start)
+    let shut = level(row, 0.0);
+    assert!(shut < full * 0.35, "{shut} {full}");
+    assert!((level(row, 100.0) / full - 1.0).abs() < 0.3);
+}
+
+#[test]
+fn the_mood_glides_to_the_tension() {
+    let src = "midi \"a.mid\" as SONG.S loop\nSOUND- vary all expression 0%..100%\n";
+    let mut e = engine("glide", src);
+    e.set_music(e.bank().find_song("SONG.S"), 0, 0);
+    assert_eq!(beats(&mut e, 2), [0.0, 0.0]);
+    e.set_tension(100.0);
+    let up = beats(&mut e, 12);
+    assert!(up.windows(2).all(|w| w[1] >= w[0] * 0.95), "{up:?}");
+    let full = up[11];
+    assert!(up[0] > 0.05 * full && up[0] < 0.4 * full, "{up:?}");
+    assert!(up[4] > 0.8 * full, "most of the way in a bar: {up:?}");
+}
+
+/// A filter's character is the bank's, unless the row says.
+#[test]
+fn a_filters_character_comes_from_the_bank() {
+    let low = |head: &str, q: &str| {
+        let src = format!("midi \"a.mid\" as SONG.S{head}\n- vary all low 300hz..7khz{q}\n");
+        let r = read("bank", &src);
+        assert!(r.errors.is_empty(), "{:?}", r.errors);
+        let l = r.bank.songs[0].layers.low.unwrap();
+        (l.steep, l.q)
+    };
+    assert_eq!(low(" bank scifi", ""), (true, 3.0));
+    assert_eq!(low(" bank chiptune", ""), (true, 3.0));
+    let gentle = std::f32::consts::FRAC_1_SQRT_2;
+    assert_eq!(low(" bank fantasy", ""), (false, gentle));
+    assert_eq!(low("", ""), (false, gentle));
+    assert_eq!(low("", " q 2"), (false, 2.0));
+    assert_eq!(low(" bank scifi", " q 1.5"), (true, 1.5));
+}
+
+/// A part that plays once keeps the mood it was asked for in, though the
+/// tension falls with what it is about.
+#[test]
+fn a_part_that_plays_once_keeps_its_mood() {
+    let src = "suite SONG.S\nSOUND- part A \"a.mid\" loop\n- part WON \"long.mid\"\n\
+        - vary all expression 10%..100%\n";
+    let mut e = engine("once", src);
+    e.set_tension(100.0);
+    e.set_music(e.bank().find_song("SONG.S"), 0, 0);
+    let full = beats(&mut e, 2)[1];
+    e.change_music(Change {
+        song: e.bank().find_song("SONG.S.WON"),
+        ..Change::default()
+    });
+    e.set_tension(0.0);
+    // 12 bars of it, from bar 1's end on
+    let won = beats(&mut e, 48);
+    assert!(won.iter().all(|p| (p / full - 1.0).abs() < 0.06), "{won:?}");
+    let after = beats(&mut e, 14);
+    assert!(after[13] < 0.12 * full, "{after:?}");
 }
