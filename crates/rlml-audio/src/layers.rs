@@ -1,17 +1,27 @@
 //! Layers (D 12.12): tracks of a song that are heard only from some tension
 //! on. They play all the time, so one comes in where the song is.
 //!
-//! The tension the music feels rises at the next beat and falls at a bar
-//! line, once two whole bars have been calmer, so that the music does not
-//! flutter when the tension goes back and forth over a limit.
+//! The tension the music feels rises at the next beat. It falls between two
+//! phrases, once two whole bars have been calmer: a layer plays its phrase
+//! to the end, and does not flutter when the tension goes back and forth
+//! over a limit. A phrase is four bars from the start of a file, or what is
+//! left of it.
 
 /// The tension (percent) from which each MIDI channel is heard, 0 always.
 pub type Layers = [u8; 16];
 
 /// Whole calm bars before a layer goes.
 pub const CALM_BARS: usize = 2;
-/// A layer comes in this fast (seconds): its notes start on the beat.
-pub(crate) const RISE: f32 = 0.008;
+/// Bars in a phrase.
+pub const PHRASE: usize = 4;
+
+/// What begins with a beat.
+#[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
+pub(crate) enum Begins {
+    Beat,
+    Bar,
+    Phrase,
+}
 
 /// `- layer "TRACK" from P%` as one file has it: the file's channels where
 /// a track of that name plays. `Err` names two layers on one channel.
@@ -63,13 +73,15 @@ impl Tension {
         };
     }
 
-    /// A beat of the music begins, or with `bar` a bar.
-    pub fn beat(&mut self, bar: bool) {
+    /// A beat of the music begins, and with it maybe a bar or a phrase.
+    pub fn beat(&mut self, what: Begins) {
         self.felt = self.felt.max(self.bar);
-        if bar {
+        if what >= Begins::Bar {
             self.bars.rotate_right(1);
             self.bars[0] = self.bar;
             self.bar = self.now;
+        }
+        if what == Begins::Phrase {
             self.felt = self.bars.iter().fold(self.now, |a, b| a.max(*b));
         }
     }
@@ -88,40 +100,59 @@ impl Tension {
 mod tests {
     use super::*;
 
+    /// Beat `k` of a song in 4/4.
+    fn at(k: usize) -> Begins {
+        match k {
+            k if k % (4 * PHRASE) == 0 => Begins::Phrase,
+            k if k % 4 == 0 => Begins::Bar,
+            _ => Begins::Beat,
+        }
+    }
+
+    /// The first beat without the layer, when the tension falls just before
+    /// beat `calm`.
+    fn gone(calm: usize) -> usize {
+        let mut t = Tension::default();
+        t.set(60.0);
+        t.settle();
+        (0..64)
+            .find(|k| {
+                if *k == calm {
+                    t.set(0.0);
+                }
+                t.beat(at(*k));
+                !t.hears(50)
+            })
+            .unwrap()
+    }
+
     #[test]
-    fn it_rises_on_a_beat_and_falls_after_two_calm_bars() {
+    fn it_rises_on_a_beat_and_falls_between_phrases() {
         let mut t = Tension::default();
         t.settle();
-        t.beat(true);
+        t.beat(Begins::Phrase);
         t.set(60.0);
         assert!(!t.hears(50));
-        t.beat(false);
+        t.beat(Begins::Beat);
         assert!(t.hears(50) && t.hears(60) && !t.hears(61));
-        t.set(0.0);
-        // the rest of this bar and two whole ones
-        for _ in 0..2 {
-            t.beat(false);
-            t.beat(true);
-            assert!(t.hears(50));
-        }
-        t.beat(false);
-        assert!(t.hears(50));
-        t.beat(true);
-        assert_eq!(t.felt(), 0.0);
         // a peak between two beats is felt too
         t.set(80.0);
         t.set(10.0);
-        t.beat(false);
+        t.beat(Begins::Beat);
         assert!(t.hears(80));
+        // bars 3 and 4 are calm: the phrase of 4 bars ends
+        assert_eq!(gone(8), 16);
+        // only bar 4 is: the next phrase ends
+        assert_eq!(gone(9), 32);
     }
 
     #[test]
     fn back_and_forth_over_a_limit_keeps_the_layer() {
         let mut t = Tension::default();
         t.settle();
-        for k in 0..40 {
+        for k in 0..80 {
             t.set(if k % 8 == 0 { 40.0 } else { 20.0 });
-            t.beat(k % 4 == 0);
+            t.beat(at(k));
             assert!(t.hears(40), "beat {k}");
         }
     }

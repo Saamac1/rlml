@@ -1,5 +1,5 @@
 //! Layers (D 12.12): tracks that come in with the tension on a beat and go
-//! after two calm bars.
+//! when a phrase has ended, after two calm bars.
 
 use rlml_audio::engine::Change;
 use rlml_audio::{Engine, RATE, parse};
@@ -71,13 +71,15 @@ const SUITE: &str = "suite SONG.S\nSOUND- part A \"a.mid\" \"b.mid\" loop\n\
     - part B \"b.mid\" loop\n- layer \"Drums\" from 50%\n";
 
 #[test]
-fn a_layer_comes_on_the_beat_and_goes_after_two_calm_bars() {
-    for (name, src) in [
-        ("suite", SUITE),
+fn a_layer_comes_on_the_beat_and_goes_between_phrases() {
+    for (name, src, after) in [
+        // bars 3 (b), 4 and 5 (a): the next file starts with bar 6
+        ("suite", SUITE, "############...."),
         // a song that loops goes on just the same
         (
             "midi",
             "midi \"a.mid\" as SONG.S loop\nSOUND- layer \"Drums\" from 50%\n",
+            "########........",
         ),
     ] {
         let mut e = engine(name, src);
@@ -89,10 +91,9 @@ fn a_layer_comes_on_the_beat_and_goes_after_two_calm_bars() {
         let x = e.render_for(0.25);
         assert!(x.iter().all(|x| *x == 0.0), "{name}: not before the beat");
         assert_eq!(heard(&mut e, 2), "##", "{name}");
-        // bar 3 begins calm: bars 3 and 4 have it still, 5 does not (its
-        // first beat fades)
+        // bars 3 and 4 are calm
         e.set_tension(49.0);
-        assert_eq!(heard(&mut e, 12), "#########...", "{name}");
+        assert_eq!(heard(&mut e, 16), after, "{name}");
     }
 }
 
@@ -184,4 +185,34 @@ fn errors() {
         "{:?}",
         r.errors
     );
+}
+
+/// A layer's last note rings to its end over the change, and no new one
+/// begins.
+#[test]
+fn the_last_note_rings_out() {
+    let src = "midi \"a.mid\" as SONG.S loop\n- song reverb 0\n\
+        - default wave square sustain 1 attack 0 release 0.4\n- layer \"Drums\" from 50%\n";
+    let mut on = engine("ring", src);
+    let mut off = engine("ring", src);
+    for e in [&mut on, &mut off] {
+        e.set_tension(60.0);
+        e.set_music(e.bank().find_song("SONG.S"), 0, 0);
+        e.render_for(3.9);
+    }
+    // calm from bar 3 on: the phrase ends at 8 s, and its last note, let go
+    // at 7.75 s, sounds until 8.15 s
+    off.set_tension(0.0);
+    assert!(
+        on.render_for(4.1) == off.render_for(4.1),
+        "it plays its phrase"
+    );
+    let peak = |x: Vec<f32>| x.iter().fold(0.0f32, |a, b| a.max(b.abs()));
+    let ring = peak(off.render_for(0.1));
+    assert!(
+        ring > 0.001 && ring < peak(on.render_for(0.1)) / 2.0,
+        "{ring}"
+    );
+    off.render_for(0.1);
+    assert_eq!(peak(off.render_for(1.0)), 0.0);
 }

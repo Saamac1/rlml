@@ -8,7 +8,7 @@
 
 use crate::bank::{BUSES, Bank, DuckSource, MAX_DUCKS, MAX_EVENTS, Role};
 use crate::dsp::{Echo, Fdn, Limiter, Rng};
-use crate::layers::{self, Layers, Tension};
+use crate::layers::{Layers, Tension};
 use crate::suite::{self, At, Next, Seq};
 use crate::voice::{Play, STEAL_FADE, Voice};
 use crate::{CONTROL, RATE};
@@ -117,20 +117,12 @@ impl Player {
         self.layers = layers;
     }
 
-    /// The layers sound as the tension has them, gliding there: up at once
-    /// on the beat, down over `fall` seconds.
-    fn layer(&mut self, t: &Tension, glide: bool) {
-        // down over the time of a beat
-        let beat = self.mds.song().map_or(0.5, |s| 60.0 / s.tempo.max(20.0));
+    /// The layers are heard as the tension has them: up at once, down as
+    /// their last notes end.
+    fn layer(&mut self, t: &Tension) {
         for (ch, &from) in self.layers.iter().enumerate() {
             if from > 0 {
-                let (to, time) = if t.hears(from) {
-                    (1.0, layers::RISE)
-                } else {
-                    (0.0, beat)
-                };
-                let time = if glide { time } else { 0.0 };
-                self.mds.set_level(ch as u8, to, time);
+                self.mds.set_heard(ch as u8, t.hears(from));
             }
         }
     }
@@ -527,7 +519,7 @@ impl Engine {
     }
 
     /// The game's tension (`game … tension QUERY`, D 12.12), 0..100: the
-    /// music's layers follow it, up on a beat and down after two calm bars.
+    /// music's layers follow it, up on a beat and down between phrases.
     pub fn set_tension(&mut self, percent: f32) {
         self.tension.set(percent);
         if self.music().is_none() {
@@ -582,7 +574,7 @@ impl Engine {
             p.layers = q.layers(&self.bank.suites[q.suite]);
         }
         self.tension.settle();
-        p.layer(&self.tension, false);
+        p.layer(&self.tension);
         self.find_beat(0);
         self.changed = self.clock;
     }
@@ -623,11 +615,11 @@ impl Engine {
             return;
         }
         let p = &mut self.players[self.music];
-        if let Some(bar) = p.mds.song().and_then(|s| suite::beat_at(s, self.beat.0)) {
+        if let Some(what) = p.mds.song().and_then(|s| suite::beat_at(s, self.beat.0)) {
             let was = self.tension.felt();
-            self.tension.beat(bar);
+            self.tension.beat(what);
             if was != self.tension.felt() {
-                p.layer(&self.tension, true);
+                p.layer(&self.tension);
             }
         }
         self.find_beat(1);
@@ -698,7 +690,7 @@ impl Engine {
                     let ms = (late * 1000 / RATE as u64) as u32;
                     p.start_file(&self.bank, i, (&file, layers), 0, ms, false);
                     (p.level, p.rise) = (level, rise);
-                    p.layer(&self.tension, false);
+                    p.layer(&self.tension);
                     self.seq = Some(n);
                     self.players[old].let_go = Some(at.saturating_sub(now));
                     self.find_beat(0);

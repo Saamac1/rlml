@@ -103,12 +103,12 @@ game …
 
 - Raita soi koko ajan mutta on hiljaa rajan alla, joten se tulee mukaan tahdissa ja oikeasta kohdasta. Myös tavallinen `midi` ottaa rivin `layer`.
 - Rivi koskee kaikkia osia, joissa on sen niminen raita. Jos nimi ei löydy mistään osasta, lataus antaa virheen, joka luettelee raidat.
-- **Nousu ja lasku.** Kerros nousee seuraavalla iskulla ja laskee vasta, kun jännitys on ollut rajan alla kaksi täyttä tahtia. Näin musiikki ei sahaa rajan molemmin puolin.
+- **Nousu ja lasku.** Kerros nousee seuraavalla iskulla ja laskee säkeen (neljän tahdin) tai tiedoston lopussa, kun jännitys on ollut rajan alla kaksi täyttä tahtia. Näin musiikki ei sahaa rajan molemmin puolin.
 - Kerroksen yksikkö on MIDI-kanava, joten kerroksia on enintään 16. Saman kanavan raidat kuuluvat samaan kerrokseen, ja eri rajat niille ovat latausvirhe.
 - Hiljainenkin kerros kuluttaa laskentaa ja ääniä. Musiikin 32 ääntä soitinta kohti rajoittaa tiheitä kappaleita.
 - Laulu (`sing`) ei kuulu kerroksiin ensimmäisessä versiossa. Se voi soida `midi`-kappaleessa kuten nyt mutta ei `suite`-osassa.
 
-midisidious saa funktion `set_level(kanava, taso, liuku)`. Taso kertoo kanavan voimakkuuden MIDI-ohjainten (CC 7 ja 11) päälle eikä muuta niitä.
+midisidious saa funktion `set_heard(kanava, kuuluuko)`. Hiljennettäessä soivat nuotit soivat loppuun, ja vasta uudet alkavat hiljaa.
 
 ## 4. Kuuntelu ilman peliä
 
@@ -129,7 +129,7 @@ Komento kertoo jokaisesta vaihdosta, milloin sitä pyydettiin ja missä tahdissa
    - Kuunneltava näyte: osat vaihtuvat keskeltä tahtia pyydettyinä.
    - *Tehty:* syntaksi on luvussa [D 12.12](dataformaatit/12-aanten-ilmoitukset.md#1212-kappaleen-osat-ja-tahti) ja kokeilukappale minipelissä (`esimerkit/mini/music`), jossa kysely valitsee osan rottien mukaan. Nousu alkaa seuraavalla iskulla (käyttäjän päätös).
 2. **Jännitys ja kerrokset.** `set_level`, `layer`, `tension` ja näyte, jossa jännitys nousee ja laskee.
-   - *Tehty:* syntaksi on luvussa [D 12.12](dataformaatit/12-aanten-ilmoitukset.md#jännitys-ja-kerrokset). Minipelin musiikissa on kerrokset, ja kysely `TENSION_NOW` laskee jännityksen rotista.
+   - *Tehty:* syntaksi on luvussa [D 12.12](dataformaatit/12-aanten-ilmoitukset.md#jännitys-ja-kerrokset). Kerros lähtee vasta säkeen lopussa, ei keskellä säettä (käyttäjän palaute). Minipelin musiikissa on kerrokset, ja kysely `TENSION_NOW` laskee jännityksen rotista.
 3. **Stingerit iskulle.** `stinger(…, at:)`.
 4. **Peli.** Luolasto-esimerkki (`esimerkit/luolasto`) saa kokonaisuuden ja kyselyt. Kokeilu selaimessa ja puhelimella.
 
@@ -160,7 +160,7 @@ Griegin *Vuorenpeikkojen luolassa* (1875) sovitettuna fantasy-pankille: hiipivä
 Käyttäjä hyväksyi nämä 26.12.2026.
 
 1. **Vaihtokohdan oletus:** `bar`. Vaihtoehto on `beat`, joka on nopeampi mutta katkaisee useammin sävelen kesken.
-2. **Jännityksen lasku:** kahden rauhallisen tahdin jälkeen. Vaihtoehto on heti seuraavassa tahdissa.
+2. **Jännityksen lasku:** kahden rauhallisen tahdin jälkeen, säkeen lopussa. Vaihtoehto on heti seuraavassa tahdissa.
 3. **Kokeilukappale:** *Vuorenpeikkojen luolassa*. Vaihtoehto on jokin jo sovitetuista kappaleista.
 4. **midisidiouksen C-versio:** muutokset tehdään ensin vain Rust-versioon, jota RLML käyttää.
 

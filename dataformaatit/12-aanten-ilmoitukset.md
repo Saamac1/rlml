@@ -462,7 +462,7 @@ game …
 - **`layer "RAITA" from P%`** kelpaa lohkoissa `suite` ja `midi`. P on 1–100. Raidan nimi on MIDI-tiedoston raidan nimi (meta-tapahtuma track name). Raita, jolla ei ole riviä, soi aina.
 - **Kysely** on `query Q() -> number` ilman parametreja. Ilman kenttää jännitys on 0.
 - **Kaikki osat.** Rivi koskee jokaista osaa, jossa on sen niminen raita. Jos nimeä ei ole missään tiedostossa, lataus antaa virheen, joka luettelee raidat. Anna raidalle eri nimi osassa, jossa sen pitää soida aina, esimerkiksi loppusoinnuissa.
-- **Nousu ja lasku.** Raita soi koko ajan mutta hiljaa, joten se tulee mukaan oikeasta kohdasta. Se nousee seuraavalla iskulla ja laskee tahtiviivalla, kun jännitys on ollut rajan alla kaksi täyttä tahtia. Kappaleen alussa kerrokset ovat heti jännityksen mukaiset.
+- **Nousu ja lasku.** Raita soi koko ajan mutta hiljaa, joten se tulee mukaan oikeasta kohdasta. Se nousee seuraavalla iskulla. Se lähtee säkeen lopussa, kun jännitys on ollut rajan alla vähintään kaksi täyttä tahtia. Säe on neljä tahtia tiedoston alusta laskien, ja tiedoston loppu päättää säkeen aina. Lähtevän soittimen viimeinen nuotti soi loppuun. Kappaleen alussa kerrokset ovat heti jännityksen mukaiset.
 - **Kanava.** Kerroksen yksikkö on MIDI-kanava. Saman kanavan raidat kuuluvat samaan kerrokseen, ja kaksi eri rajaa samalle kanavalle on latausvirhe.
 - Hiljainenkin kerros kuluttaa laskentaa ja ääniä.
 

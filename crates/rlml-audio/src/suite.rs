@@ -8,6 +8,7 @@
 //! ring out under the next one.
 
 use crate::RATE;
+use crate::layers::{Begins, PHRASE};
 use std::sync::Arc;
 
 /// Where a change of music happens.
@@ -114,11 +115,16 @@ pub(crate) fn place(s: &midisidious::Song, now: u64, at: At) -> u64 {
     }
 }
 
-/// Does a beat begin at this sample, and is it a bar's first?
-pub(crate) fn beat_at(s: &midisidious::Song, at: u64) -> Option<bool> {
+/// Does a beat begin at this sample, and with it a bar or a phrase?
+pub(crate) fn beat_at(s: &midisidious::Song, at: u64) -> Option<Begins> {
     let k = s.beats.partition_point(|b| samples(b.ms) < at);
     let b = s.beats.get(k)?;
-    (samples(b.ms) == at).then_some(b.bar)
+    let bars = || s.beats[..k].iter().filter(|b| b.bar).count();
+    (samples(b.ms) == at).then(|| match b.bar {
+        true if bars() % PHRASE == 0 => Begins::Phrase,
+        true => Begins::Bar,
+        false => Begins::Beat,
+    })
 }
 
 /// A change that waits.
