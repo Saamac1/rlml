@@ -1,6 +1,6 @@
 # RLML-reagoiva musiikki: osat, tahti ja jännitys
 
-**Tila 26.12.2026: vaiheet 1 ja 2 on toteutettu, vaiheet 3 ja 4 eivät.** Osien ja tahtivaihdon ajatus on käyttäjän. Käyttäjä hyväksyi luvun [Päätökset](#päätökset) suositukset. Kun vaihe on tehty, sen syntaksi siirtyy lukuun [D 12](dataformaatit/12-aanten-ilmoitukset.md) ja funktiot lukuun [M 9.3](moottori/09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot).
+**Tila 26.12.2026: vaiheet 1–3 on toteutettu, vaihe 4 ei.** Osien ja tahtivaihdon ajatus on käyttäjän. Käyttäjä hyväksyi luvun [Päätökset](#päätökset) suositukset. Kun vaihe on tehty, sen syntaksi siirtyy lukuun [D 12](dataformaatit/12-aanten-ilmoitukset.md) ja funktiot lukuun [M 9.3](moottori/09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot).
 
 ## Tavoite
 
@@ -131,6 +131,7 @@ Komento kertoo jokaisesta vaihdosta, milloin sitä pyydettiin ja missä tahdissa
 2. **Jännitys ja kerrokset.** `set_heard`, `layer`, `phrase`, `tension` ja näyte, jossa jännitys nousee ja laskee.
    - *Tehty:* syntaksi on luvussa [D 12.12](dataformaatit/12-aanten-ilmoitukset.md#jännitys-ja-kerrokset). Täyte (`fill`) vie toiseen osaan seuraavan tahdin alussa (käyttäjän ajatus). Kuollessa soi kerran osa `DEAD`, Griegin *Åsen kuolema*. Rivi `vary` liu'uttaa ilmaisua, kaikua, virettä ja suodinta jännityksen mukana (käyttäjän ajatus ja näytteistä valitsemat). Tempo jäi pois. Kerros lähtee vasta säkeen lopussa, ei keskellä säettä (käyttäjän palaute). Minipelin musiikissa on kerrokset, ja kysely `TENSION_NOW` laskee jännityksen rotista.
 3. **Stingerit iskulle.** `stinger(…, at:)`.
+   - *Tehty:* minipelissä `SONG.KILL` soi taposta kesken taistelun ja `SONG.STAIRS` portaissa.
 4. **Peli.** Luolasto-esimerkki (`esimerkit/luolasto`) saa kokonaisuuden ja kyselyt. Kokeilu selaimessa ja puhelimella.
 
 Jokainen vaihe tehdään omaan haaraansa, ja käyttäjä kuuntelee näytteen ennen seuraavaa.

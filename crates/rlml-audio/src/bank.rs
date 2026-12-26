@@ -491,6 +491,8 @@ pub struct Song {
     pub layers: crate::layers::Layers,
     /// `- phrase N`: bars in a phrase, after which a layer may go.
     pub phrase: u8,
+    /// `- fit SONG`: as a stinger its notes follow that music's harmony.
+    pub fit: Option<std::sync::Arc<crate::fit::Fit>>,
     /// The suite and its part, when the name is a suite's part or the suite
     /// itself, which is its first part.
     pub part: Option<(usize, usize)>,
@@ -506,6 +508,10 @@ impl PartialEq for Song {
             && self.loop_from == o.loop_from
             && self.layers == o.layers
             && self.phrase == o.phrase
+            && match (&self.fit, &o.fit) {
+                (Some(a), Some(b)) => std::sync::Arc::ptr_eq(a, b),
+                (a, b) => a.is_none() && b.is_none(),
+            }
             && self.part == o.part
             && match (&self.singing, &o.singing) {
                 (Some(a), Some(b)) => std::sync::Arc::ptr_eq(a, b),

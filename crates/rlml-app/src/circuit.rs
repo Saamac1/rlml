@@ -412,10 +412,10 @@ impl<C: Circuit> SoundOut for CircuitSound<C> {
                 self.music(name, fade, from, at, false);
             }
             Cue::Tension(t) => self.circuit.set_tension(t as f32),
-            Cue::Stinger(name) => {
+            Cue::Stinger(name, at) => {
                 if let Some(i) = self.bank.find_song(&name) {
                     self.prepare_singing(Some(i));
-                    self.circuit.stinger(i);
+                    self.circuit.stinger(i, at.and_then(|w| At::from_word(&w)));
                 }
             }
             Cue::BusVolume { bus, to, fade } => self.circuit.set_bus_volume(bus, to, fade),

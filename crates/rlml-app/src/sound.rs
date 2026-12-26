@@ -63,8 +63,9 @@ pub enum Cue {
     /// The game's tension 0..100, which the music's layers follow
     /// (`game … tension QUERY`, D 12.12).
     Tension(u8),
-    /// A song once over the music.
-    Stinger(String),
+    /// A song once over the music, and where in it: now, or `beat`, `bar`
+    /// or `end`.
+    Stinger(String, Option<String>),
     /// `bus_volume`: the bus, its level 0..1 and the fade in seconds.
     BusVolume {
         bus: usize,
@@ -434,7 +435,11 @@ impl Sound {
             }
             "stinger" => {
                 if let Some(Value::Name(n)) = arg("song", 0) {
-                    self.send(Cue::Stinger(n));
+                    let at = match arg("at", 1) {
+                        Some(Value::Text(t)) => Some(t),
+                        _ => None,
+                    };
+                    self.send(Cue::Stinger(n, at));
                 }
             }
             "stop" => {

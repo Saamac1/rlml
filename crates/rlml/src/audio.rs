@@ -204,10 +204,12 @@ pub fn main(args: &[String]) -> ExitCode {
 enum Cue {
     Music(rlml_audio::engine::Change),
     Tension(f32),
+    Stinger(usize, Option<rlml_audio::suite::At>),
 }
 
 /// `TIME NAME [now|beat|bar|end], …`: the music from song `first`, changed
 /// at the times as a game would, and a line for every file that starts.
+/// `TIME stinger SONG [now|beat|bar|end]` plays a song over the music, and
 /// `TIME tension N` sets the game's tension, 0 until then, and a line tells
 /// when the music's layers follow it.
 /// `NAME` is a part of its suite or any song. A part that plays once is
@@ -243,12 +245,18 @@ fn play_cues(
             list.push((seconds(t)?, Cue::Tension(n)));
             continue;
         }
+        let place = |a: &str| At::from_word(a).ok_or(format!("`{a}` is not now, beat, bar or end"));
+        if let [t, "stinger", name, ref at @ ..] = w[..]
+            && at.len() < 2
+        {
+            let song = bank.find_song(name).ok_or(format!("no song `{name}`"))?;
+            let at = at.first().map(|a| place(a)).transpose()?;
+            list.push((seconds(t)?, Cue::Stinger(song, at)));
+            continue;
+        }
         let (time, name, at) = match w[..] {
             [t, n] => (t, n, None),
-            [t, n, a] => {
-                let at = At::from_word(a).ok_or(format!("`{a}` is not now, beat, bar or end"))?;
-                (t, n, Some(at))
-            }
+            [t, n, a] => (t, n, Some(place(a)?)),
             _ => return Err(format!("`{}` is not `TIME NAME`", cue.trim())),
         };
         let time = seconds(time)?;
@@ -298,6 +306,10 @@ fn play_cues(
                         println!("{time:7.2} s  asked for {}", short(i));
                     }
                     e.change_music(c);
+                }
+                Cue::Stinger(i, at) => {
+                    println!("{time:7.2} s  asked for the stinger {}", short(i));
+                    e.stinger(i, at);
                 }
                 Cue::Tension(n) => {
                     println!("{time:7.2} s  tension {n}");

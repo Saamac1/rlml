@@ -284,6 +284,36 @@ def kuolema():
     o.kirjoita("kuolema.mid")
 
 
+def tappo():
+    """Isku taistelun päälle (`stinger`): teeman kohotus h:sta fis:iin.
+
+    Fis sopii taisteluteeman molempiin sointuihin (h-molli ja Fis-duuri).
+    """
+    o = Osa(1, [(0, 176)])
+    orkesteri(o)
+    for nimi, s in (("Torvet", "F#3"), ("Torvet", "F#4"), ("Vielle", "F#5"), ("Skalmeija", "F#5")):
+        o.n(nimi, 0, k(s), 0.5, 116)
+        o.n(nimi, 1, k(s), 1.5, 124)
+    o.n("Nakkarat", 0, k("F#2"), 0.5, 116)
+    o.n("Nakkarat", 1, k("F#2"), 1, 124)
+    o.n("Sotarumpu", 1, 41, 1, 118)
+    o.n("Symbaali", 1, 76, 1, 104)
+    o.kirjoita("tappo.mid")
+
+
+def portaat():
+    """Portaat hiipivän teeman päälle: teeman viisi ensimmäistä säveltä harpulla."""
+    o = Osa(2, [(0, 116)])
+    o.soitin("Harppu", 0, 47, 112, 74)
+    o.soitin("Kellot", 1, 15, 84, 50)
+    for i, s in enumerate("B3 C#4 D4 E4 F#4 B4 C#5 D5 E5 F#5".split()):
+        o.n("Harppu", i / 5, k(s), 2, 84 + 4 * i)
+    o.n("Harppu", 2, k("F#6"), 3, 112)
+    o.n("Harppu", 2, k("F#3"), 3, 100)
+    o.n("Kellot", 2, k("F#5"), 3, 96)
+    o.kirjoita("portaat.mid")
+
+
 hiipii(A, A_BASSO, A_SOINNUT, "hiipii-a.mid")
 hiipii(B, B_BASSO, B_SOINNUT, "hiipii-b.mid")
 raivo(A, A_BASSO, A_SOINNUT, "raivo-a.mid")
@@ -292,3 +322,5 @@ nousu()
 taytto()
 loppu()
 kuolema()
+tappo()
+portaat()

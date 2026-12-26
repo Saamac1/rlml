@@ -367,7 +367,7 @@ voice VOICE.HERO.SEAT3 pitch 95hz formant 94% breath 15%
 | `play(sound: name, at: alue = none, gain: percent = 100%, pitch: st = 0, by: tile)` | `handle` | nykyinen `play` palauttaa nyt kahvan |
 | `stop(h: handle, fade: time = 0ms)` | `none` | pysäyttää äänen, musiikin tai puheen |
 | `music(song: name, fade: time = 2s, from: time = 0ms)` | `none` | vaihtaa musiikin ristihäivyttäen. `music(none)` palauttaa kartan musiikin |
-| `stinger(song: name)` | `none` | soittaa kappaleen musiikin päälle. Duck-säännöt hoitavat vaimennuksen |
+| `stinger(song: name, at: text)` | `none` | soittaa kappaleen musiikin päälle. Duck-säännöt hoitavat vaimennuksen |
 | `room(r: name, fade:)`, `ambience(a: name, fade:)` | `none` | luku 4. `room(none)`, `ambience(none)` ja `music(none)` ilman häivytystä palauttavat kartan omat |
 | `bus_volume(b: number, to: percent, fade:)` | `none` | esimerkiksi kohtauksen aikana |
 

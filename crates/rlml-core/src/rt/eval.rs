@@ -3036,8 +3036,12 @@ impl World<'_> {
             // for an `always` row (RS 9.8)
             "fly" | "play" | "pan" | "shake" | "fade" | "reveal" | "palette" | "room"
             | "ambience" | "music" | "stinger" | "bus_volume" => {
-                if f == "music"
-                    && let Some(at) = self.arg(&args, 3, "at")
+                let place = match f {
+                    "music" => self.arg(&args, 3, "at"),
+                    "stinger" => self.arg(&args, 1, "at"),
+                    _ => None,
+                };
+                if let Some(at) = place
                     && !matches!(at, Value::None)
                     && !matches!(at, Value::Text(t) if ["now", "beat", "bar", "end"].contains(&t.as_str()))
                 {

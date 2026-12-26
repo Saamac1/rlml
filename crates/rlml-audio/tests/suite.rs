@@ -469,6 +469,19 @@ fn errors() {
     let b = "suite SONG.A\n- 1 wave none\n- part A \"calm.mid\" \"won.mid\"\n";
     one(b, 2, "wave = none");
     one(&format!("{a}- sing VOICE.X\n"), 3, "does not `sing` yet");
+    one(&format!("{a}- fit SONG.X\n"), 3, "for a stinger");
+    let m = "midi \"calm.mid\" as SONG.M\n";
+    one(
+        &format!("{m}- fit SONG.X\n"),
+        2,
+        "`fit SONG.X`: no such song",
+    );
+    one(&format!("{m}- fit\n"), 2, "it is `fit SONG");
+    one(
+        &format!("{m}- fit SONG.M except \"X\"\n"),
+        2,
+        "no track \"X\"",
+    );
 }
 
 /// The game's state may choose a part that plays once, such as the music of
@@ -490,4 +503,79 @@ fn the_state_chooses_a_part_that_plays_once() {
         t.log(),
         [("CALM", 0, 0.0), ("WON", 0, 2.0), ("CALM", 0, 8.0)]
     );
+}
+
+/// A stinger waits for a beat, a bar or the end of the file, to the sample,
+/// and plays at once with no music.
+#[test]
+fn a_stinger_lands_on_the_beat() {
+    // the music is too quiet to count, the stinger's first note is not
+    let src = "suite SONG.S\n- song reverb 0\n- 1 wave square sustain 1 attack 0 release 0.01\n\
+        - part A \"rest.mid\" loop\n- part B \"rest4.mid\" loop\n\n\
+        midi \"won.mid\" as SONG.HIT\n- song reverb 0\n\
+        - 1 wave square sustain 1 attack 0 release 0.01\n\n\
+        midi \"pickup.mid\" as SONG.UP\n- song reverb 0\n\
+        - 1 wave square sustain 1 attack 0 release 0.01\n";
+    let first = |music: bool, asks: &[(f64, &str, Option<At>)]| {
+        let mut t = Test::new("sting", src);
+        if music {
+            t.state("SONG.S");
+        }
+        let mut x = vec![];
+        for (when, song, at) in asks {
+            x.extend(t.to(*when));
+            let i = t.e.bank().find_song(song).unwrap();
+            t.e.stinger(i, *at);
+        }
+        x.extend(t.to(8.0));
+        let k = x.iter().position(|x| x.abs() > 0.02).unwrap() / 2;
+        k as f64 / RATE as f64
+    };
+    let near = |a: f64, b: f64| assert!((a - b).abs() < 0.002, "{a} {b}");
+    let hit = "SONG.HIT";
+    near(first(true, &[(0.7, hit, None)]), 0.7);
+    near(first(true, &[(0.7, hit, Some(At::Now))]), 0.7);
+    near(first(true, &[(0.7, hit, Some(At::Beat))]), 1.0);
+    near(first(true, &[(0.7, hit, Some(At::Bar))]), 2.0);
+    near(first(true, &[(0.7, hit, Some(At::End))]), 4.0);
+    near(first(false, &[(0.7, hit, Some(At::Bar))]), 0.7);
+    // the later one takes the place of one that waits
+    let two = [(0.7, hit, Some(At::Bar)), (2.2, hit, Some(At::Bar))];
+    near(first(true, &two[..1]), 2.0);
+    let two = [(0.2, hit, Some(At::End)), (0.7, hit, Some(At::Bar))];
+    near(first(true, &two), 2.0);
+    // its pickup (0.5 s) comes before the bar
+    near(first(true, &[(0.7, "SONG.UP", Some(At::Bar))]), 1.5);
+}
+
+/// `- fit SONG`: the stinger's note is the nearest in the music's harmony
+/// where it lands.
+#[test]
+fn a_stinger_takes_its_note_from_the_harmony() {
+    // the music is silent on its bus; it plays C and then E
+    let src = "bus 2 volume 0%\n\nsuite SONG.S bus 2\n- song reverb 0\n\
+        - part A \"calm.mid\" loop\n- part B \"fight.mid\" loop\n\n\
+        midi \"won.mid\" as SONG.HIT\n- song reverb 0\n- fit SONG.S\n\
+        - 1 wave triangle sustain 1 attack 0 release 0.01\n";
+    // the pitch (Hz) of a stinger, whose own note is G4
+    let pitch = |part: Option<&str>, at: Option<At>| {
+        let mut t = Test::new("fit", src);
+        if let Some(p) = part {
+            t.state(p);
+        }
+        t.to(0.2);
+        let i = t.e.bank().find_song("SONG.HIT").unwrap();
+        t.e.stinger(i, at);
+        let x = t.to(1.0);
+        let l: Vec<f32> = x.iter().step_by(2).copied().collect();
+        let on = l.iter().position(|x| x.abs() > 0.02).unwrap() + 400;
+        let part = &l[on..on + RATE as usize / 20];
+        let ups = part.windows(2).filter(|w| w[0] <= 0.0 && w[1] > 0.0);
+        ups.count() as f32 * 20.0
+    };
+    let near = |a: f32, b: f32| assert!((a - b).abs() < 25.0, "{a} {b}");
+    near(pitch(None, None), 392.0);
+    near(pitch(Some("SONG.S.A"), Some(At::Beat)), 523.3);
+    near(pitch(Some("SONG.S.A"), None), 523.3);
+    near(pitch(Some("SONG.S.B"), Some(At::Beat)), 329.6);
 }

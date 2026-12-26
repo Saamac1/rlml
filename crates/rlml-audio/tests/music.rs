@@ -151,9 +151,13 @@ fn a_song_ducks_the_effects() {
     let mut e = Engine::new(r.bank, 1);
     let _ = e.render_for(0.1);
     assert_eq!(e.duck_gains()[1], 1.0);
-    e.stinger(0);
+    e.stinger(0, None);
     let _ = e.render_for(0.1);
     assert!((e.duck_gains()[1] - 0.25).abs() < 1e-3);
+    // the music comes back with the song's last note, not with its tail
+    let length = e.bank().songs[0].song.length_ms as f32 / 1000.0;
+    let _ = e.render_for(length - 0.08);
+    assert_eq!(e.duck_gains()[1], 1.0);
 }
 
 #[test]
