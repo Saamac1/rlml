@@ -1,6 +1,6 @@
 # RLML-reagoiva musiikki: osat, tahti ja jännitys
 
-**Tila 26.12.2026: vaiheet 1–3 on toteutettu, vaihe 4 ei.** Osien ja tahtivaihdon ajatus on käyttäjän. Käyttäjä hyväksyi luvun [Päätökset](#päätökset) suositukset. Kun vaihe on tehty, sen syntaksi siirtyy lukuun [D 12](dataformaatit/12-aanten-ilmoitukset.md) ja funktiot lukuun [M 9.3](moottori/09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot).
+**Tila 27.12.2026: vaiheet 1–3 on toteutettu, ja vaiheesta 4 puuttuu puhelinkokeilu.** Osien ja tahtivaihdon ajatus on käyttäjän. Käyttäjä hyväksyi luvun [Päätökset](#päätökset) suositukset. Kun vaihe on tehty, sen syntaksi siirtyy lukuun [D 12](dataformaatit/12-aanten-ilmoitukset.md) ja funktiot lukuun [M 9.3](moottori/09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot).
 
 ## Tavoite
 
@@ -133,6 +133,8 @@ Komento kertoo jokaisesta vaihdosta, milloin sitä pyydettiin ja missä tahdissa
 3. **Stingerit iskulle.** `stinger(…, at:)`.
    - *Tehty:* minipelissä `SONG.KILL` soi taposta kesken taistelun ja `SONG.STAIRS` portaissa.
 4. **Peli.** Luolasto-esimerkki (`esimerkit/luolasto`) saa kokonaisuuden ja kyselyt. Kokeilu selaimessa ja puhelimella.
+   - *Tehty:* kokonaisuus `SONG.PICTURES` (`esimerkit/luolasto/music`) on sovitus Musorgskin *Näyttelykuvista*, jonka käyttäjä valitsi: *Katakombit* luolassa, *Baba Jaga* taistelussa, *Kiovan suuri portti* voitossa, *Promenadi* pinnalla ja *Con mortuis in lingua mortua* kuollessa. Rauhan tempo on puolet taistelun temposta, joten täyte soittaa Baba Jagan alkutahdit katakombien päällä. Jännitys kasvaa rauhassa syvyyden ja taistelussa rottien ja haavojen mukaan.
+   - *Tekemättä:* kuormituksen kokeilu puhelimella.
 
 Jokainen vaihe tehdään omaan haaraansa, ja käyttäjä kuuntelee näytteen ennen seuraavaa.
 

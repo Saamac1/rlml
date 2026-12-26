@@ -24,6 +24,8 @@ game LUOLASTO
 - walk STD.MOVE
 - walk_avoid STD.EXIT_CELL
 - PLAYER HERO
+- music MUSIC_NOW
+- tension TENSION_NOW
 - DEPTH
 
 include lib/std.rlml
@@ -32,6 +34,7 @@ include maps/*
 include ui/*
 include style/*
 include text/*
+include music/*
 
 settings
 - style ascii
