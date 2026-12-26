@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 26.12.2026 (stingerit iskulle):** funktio `stinger` sai parametrin `at` (moottoridokumentti, luku [9.3](../moottori/09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot)), ja `duck … under SONG` päättyy stingerin viimeiseen nuottiin.
+
 **Muutokset 26.12.2026 (jännitys liu'uttaa ääntä):** rivi `vary` muuttaa kappaleen ilmaisua, kaikua, virettä ja alipäästöä jännityksen mukana (luku [12.12](12-aanten-ilmoitukset.md#jännitys-liuuttaa-ääntä)).
 
 **Muutokset 26.12.2026 (jännitys ja kerrokset):** rivi `layer "RAITA" from P%` tuo kappaleen raidan mukaan, kun pelin jännitys nousee. Siirtymärivin `fill OSA` soittaa täytteen vanhan osan päällä vaihtoon asti. Rivi `phrase N` kertoo säkeen pituuden, jonka lopussa raita lähtee. `game`-lohkon uusi kenttä `tension KYSELY` antaa jännityksen (luku [12.12](12-aanten-ilmoitukset.md#jännitys-ja-kerrokset)).

@@ -5,7 +5,10 @@
 > jotka `tee.py` tekee. Vaihdot voi kuunnella ilman peliä:
 > `rlml audio esimerkit/mini/music/trolls.rlml SONG.TROLLS --cue "10.7s FIGHT, 25s WON"`.
 
-suite SONG.TROLLS bank fantasy gain 150%
+bus 2 role music
+bus 5 role music
+
+suite SONG.TROLLS bus 2 bank fantasy gain 150%
 - song reverb 0.7 room 0.8
 - program 48 volume 1.856 wave modal attack 0 sustain 1 material plank decay 0.45 hardness 0.35 release 0.4 strike 0.4 scatter 0.1
 - program 117 volume 3 wave modal attack 0 sustain 1 material plank decay 1.2 hardness 0.2 release 0.5 strike 0.48 scatter 0.1
@@ -42,6 +45,23 @@ suite SONG.TROLLS bank fantasy gain 150%
 > Täyte `LIFT` vie taisteluun seuraavan tahdin alussa. Pidempi vaihto on
 > kiihtyvä nousu: `CALM to FIGHT via RISE at beat`.
 
+## Iskut musiikin päälle
+
+> `stinger` soittaa nämä kerran musiikin päälle, seuraavalla iskulla.
+> Musiikki painuu hetkeksi niiden alle (`duck`). Tempo ja sävellaji ovat samat kuin osassa, jonka päällä isku soi.
+
+midi "tappo.mid" as SONG.KILL bus 5 bank fantasy gain 100%
+- song reverb 0.4 room 0.8
+- program 48 volume 1.856 wave modal attack 0 sustain 1 material plank decay 0.45 hardness 0.35 release 0.4 strike 0.4 scatter 0.1
+- program 117 volume 3 wave modal attack 0 sustain 1 material plank decay 1.2 hardness 0.2 release 0.5 strike 0.48 scatter 0.1
+- program 61 attack 0.012 vel_attack 0
+
+midi "portaat.mid" as SONG.STAIRS bus 5 bank fantasy gain 140%
+- song reverb 0.6 room 0.8
+
+duck 2 under SONG.KILL to 60% attack 20ms release 500ms
+duck 2 under SONG.STAIRS to 65% attack 60ms release 800ms
+
 ## Milloin mikäkin osa ja soitin soi
 
 > Jännitys (`TENSION_NOW`) tuo soittimia mukaan rivien `layer` mukaan.
@@ -54,6 +74,9 @@ suite SONG.TROLLS bank fantasy gain 150%
 > päästä. Kun viimeinen uhkaava rotta kuolee, `WON` soi kerran, ja sen
 > jälkeen musiikki palaa kyselyn valintaan. Paetessa hiipivä teema palaa
 > ilman loppuiskuja.
+
+> Jos muita uhkaavia rottia jää, taistelu jatkuu ja tapon merkkinä on
+> `SONG.KILL`. Portaissa soi `SONG.STAIRS`.
 
 > Kun sankari kuolee, `DEAD` soi kerran, ja sen jälkeen on hiljaista. Se on
 > Griegin *Åsen kuolema* samasta sarjasta. Jännitys on silloin 60, jotta se
@@ -88,4 +111,9 @@ query TENSION_NOW() -> number:
 after STD.DIED(victim, killer) as VICTORY when killer == player and victim is RAT:
     if (THREATS() where it != victim).count == 0:
         music(SONG.TROLLS.WON)
+    else:
+        stinger(SONG.KILL, at: "beat")
+
+after arrive(who, map, p) as STAIRS_SOUND when who == player and game.turn > 0:
+    stinger(SONG.STAIRS, at: "beat")
 ```

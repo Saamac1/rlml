@@ -272,6 +272,8 @@ pub struct Engine {
     changed: u64,
     /// The game's tension, for the layers.
     tension: Tension,
+    /// A stinger that waits: the samples left, and its song.
+    sting: Option<(u64, usize)>,
     /// The player of the fill that plays up to the change that waits.
     fill: Option<usize>,
     /// The next beat in the music's file, and the sample it was looked for
@@ -344,6 +346,7 @@ impl Engine {
             later: None,
             changed: 0,
             tension: Tension::default(),
+            sting: None,
             fill: None,
             beat: (0, 0),
             music_sound: None,
@@ -694,6 +697,9 @@ impl Engine {
         if let Some((wait, _)) = self.later {
             left = left.min(wait);
         }
+        if let Some((wait, _)) = self.sting {
+            left = left.min(wait);
+        }
         for p in &self.players[..TURNS] {
             left = left.min(p.let_go.unwrap_or(left));
         }
@@ -725,6 +731,10 @@ impl Engine {
 
     /// Makes the changes whose time has come.
     fn music_changes(&mut self) {
+        if let Some((0, song)) = self.sting {
+            self.sting = None;
+            self.sting_now(song);
+        }
         if let Some((0, c)) = self.later {
             self.later = None;
             self.change_music(c);
@@ -802,6 +812,9 @@ impl Engine {
                     *l = l.saturating_sub(step as u64);
                 }
             }
+            if let Some((l, _)) = &mut self.sting {
+                *l = l.saturating_sub(step as u64);
+            }
             if let Some((l, _)) = &mut self.later {
                 *l = l.saturating_sub(step as u64);
             }
@@ -839,9 +852,14 @@ impl Engine {
                 _ => false,
             }
         };
-        self.players
-            .iter()
-            .filter_map(|p| p.on())
+        // a stinger's tail rings on over music that comes back
+        let over = |k: usize, p: &Player| {
+            let length = p.mds.song().map_or(0, |s| s.length_ms as u64);
+            k == STINGER && p.mds.position() >= length * RATE as u64 / 1000
+        };
+        (self.players.iter().enumerate())
+            .filter(|(k, p)| !over(*k, p))
+            .filter_map(|(_, p)| p.on())
             .any(|on| on == i || part_of(on))
     }
 
@@ -874,7 +892,23 @@ impl Engine {
     }
 
     /// A stinger: song `i` once over the music, cutting the one before.
-    pub fn stinger(&mut self, song: usize) {
+    /// With `at` it waits for that place in the music, where its first bar
+    /// begins; a later one takes a waiting one's place. Without music it
+    /// plays at once.
+    pub fn stinger(&mut self, song: usize, at: Option<At>) {
+        self.sting = None;
+        let music = self.players[self.music].on();
+        if let (Some(at), Some(m), Some(s)) = (at, music, self.bank.songs.get(song)) {
+            let left = self.until(m, at).saturating_sub(suite::lead(&s.song));
+            if left > 0 {
+                self.sting = Some((left, song));
+                return;
+            }
+        }
+        self.sting_now(song);
+    }
+
+    fn sting_now(&mut self, song: usize) {
         if song < self.bank.songs.len() {
             self.players[STINGER].start(&self.bank, song, 0, 0, false);
             self.players[STINGER].held = false;

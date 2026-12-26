@@ -227,7 +227,7 @@ present play(sound: name, [at: area], [gain: percent], [pitch: number], [by: tex
 present room(r: name|none, [fade: time]) -> none
 present ambience(a: name|none, [fade: time]) -> none
 present music(song: name|none, [fade: time], [from: time], [at: text]) -> none
-present stinger(song: name) -> none
+present stinger(song: name, [at: text]) -> none
 present bus_volume(bus: number, to: percent, [fade: time]) -> none
 present pan(c: camera, to: area) -> none
 present shake(c: camera, strength: number) -> none

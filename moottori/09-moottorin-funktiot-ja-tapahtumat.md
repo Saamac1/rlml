@@ -255,7 +255,7 @@ Korkeus on tavallista logiikan tietoa: moottori ei käytä sitä näössä, valo
 | `play(sound: name, at: alue = none, gain: percent = 100%, pitch: number = 0, by: tile)` | `handle` | soittaa äänen; `at` antaa paikan, `pitch` sävelsiirron sävelaskelina ja `by: tile` muunnelman paikan tilestä (luku [7.6](07-esitys.md#76-ääni)). Kahva toimii vain pelikerran aikana eikä tallennu |
 | `stop(h: handle, fade: time = 0ms)` | `none` | pysäyttää `play`-kahvan äänen; kohtauskahvalle `fade` on virhe |
 | `music(song: name, fade: time = 2s, from: time = 0ms, at: text)` | `none` | vaihtaa musiikin kartan ja `music`-kyselyn ohi ristihäivyttäen; `from` aloittaa kappaleen kesken. Sama kappale jatkuu katkeamatta, ja `music(none)` palauttaa kartan musiikin. `at` (`"now"`, `"beat"`, `"bar"` tai `"end"`) on saman kokonaisuuden osan vaihtokohta ja voittaa siirtymärivin (D 12.12) |
-| `stinger(song: name)` | `none` | soittaa kappaleen kerran musiikin päälle; vaimennus tulee `duck`-säännöistä (`duck … under SONG`) |
+| `stinger(song: name, at: text)` | `none` | soittaa kappaleen kerran musiikin päälle; `at` on `"now"` (oletus), `"beat"`, `"bar"` tai `"end"`, ja odottavan stingerin tilalle tulee uudempi. Ilman musiikkia se soi heti; vaimennus tulee `duck`-säännöistä (`duck … under SONG`) |
 | `room(r: name, fade: time = 1200ms)`, `ambience(a: name, fade: time = 1200ms)` | `none` | ohittavat kartan ja alueen kaiun tai taustaäänen; `none` palauttaa ne |
 | `bus_volume(bus: number, to: percent, fade: time = 0ms)` | `none` | väylän voimakkuus esityksessä; uusi peli ja lataus palauttavat datan arvot |
 | `pan(c: camera, to: alue)` | `none` |  |

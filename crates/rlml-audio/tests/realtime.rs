@@ -98,7 +98,7 @@ fn play_and_render_do_not_allocate() {
                 4410,
                 (k as u32 * 7) % 1500,
             );
-            e.stinger(1);
+            e.stinger(1, None);
             e.play(notes, Play::default(), 0);
         }
         if k % 40 == 0 {
@@ -112,6 +112,7 @@ fn play_and_render_do_not_allocate() {
     for k in 0..1600 {
         if k % 70 == 0 {
             e.set_tension((k * 13 % 101) as f32);
+            e.stinger(1, Some(rlml_audio::suite::At::Beat));
         }
         if k % 100 == 0 {
             e.change_music(rlml_audio::engine::Change {

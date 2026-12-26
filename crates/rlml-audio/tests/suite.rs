@@ -491,3 +491,46 @@ fn the_state_chooses_a_part_that_plays_once() {
         [("CALM", 0, 0.0), ("WON", 0, 2.0), ("CALM", 0, 8.0)]
     );
 }
+
+/// A stinger waits for a beat, a bar or the end of the file, to the sample,
+/// and plays at once with no music.
+#[test]
+fn a_stinger_lands_on_the_beat() {
+    // the music is too quiet to count, the stinger's first note is not
+    let src = "suite SONG.S\n- song reverb 0\n- 1 wave square sustain 1 attack 0 release 0.01\n\
+        - part A \"rest.mid\" loop\n- part B \"rest4.mid\" loop\n\n\
+        midi \"won.mid\" as SONG.HIT\n- song reverb 0\n\
+        - 1 wave square sustain 1 attack 0 release 0.01\n\n\
+        midi \"pickup.mid\" as SONG.UP\n- song reverb 0\n\
+        - 1 wave square sustain 1 attack 0 release 0.01\n";
+    let first = |music: bool, asks: &[(f64, &str, Option<At>)]| {
+        let mut t = Test::new("sting", src);
+        if music {
+            t.state("SONG.S");
+        }
+        let mut x = vec![];
+        for (when, song, at) in asks {
+            x.extend(t.to(*when));
+            let i = t.e.bank().find_song(song).unwrap();
+            t.e.stinger(i, *at);
+        }
+        x.extend(t.to(8.0));
+        let k = x.iter().position(|x| x.abs() > 0.02).unwrap() / 2;
+        k as f64 / RATE as f64
+    };
+    let near = |a: f64, b: f64| assert!((a - b).abs() < 0.002, "{a} {b}");
+    let hit = "SONG.HIT";
+    near(first(true, &[(0.7, hit, None)]), 0.7);
+    near(first(true, &[(0.7, hit, Some(At::Now))]), 0.7);
+    near(first(true, &[(0.7, hit, Some(At::Beat))]), 1.0);
+    near(first(true, &[(0.7, hit, Some(At::Bar))]), 2.0);
+    near(first(true, &[(0.7, hit, Some(At::End))]), 4.0);
+    near(first(false, &[(0.7, hit, Some(At::Bar))]), 0.7);
+    // the later one takes the place of one that waits
+    let two = [(0.7, hit, Some(At::Bar)), (2.2, hit, Some(At::Bar))];
+    near(first(true, &two[..1]), 2.0);
+    let two = [(0.2, hit, Some(At::End)), (0.7, hit, Some(At::Bar))];
+    near(first(true, &two), 2.0);
+    // its pickup (0.5 s) comes before the bar
+    near(first(true, &[(0.7, "SONG.UP", Some(At::Bar))]), 1.5);
+}

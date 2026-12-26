@@ -10,6 +10,7 @@
 
 use crate::bank::{Bank, Role};
 use crate::engine::{Change, Engine, Handle, OWN_HANDLES, Swapped};
+use crate::suite::At;
 use crate::voice::Play;
 use crate::{CONTROL, RATE};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
@@ -36,7 +37,7 @@ pub enum Command {
     /// The music: the song, its fade in samples and where it starts (ms).
     Music(Change),
     Tension(f32),
-    Stinger(usize),
+    Stinger(usize, Option<At>),
     /// Music that is a sound, and its fade.
     MusicSound(Option<usize>, u32),
     Volume(Option<Role>, f32),
@@ -209,8 +210,8 @@ impl Device {
         self.send(Command::MusicSound(sfx, fade));
     }
 
-    pub fn stinger(&mut self, song: usize) {
-        self.send(Command::Stinger(song));
+    pub fn stinger(&mut self, song: usize, at: Option<At>) {
+        self.send(Command::Stinger(song, at));
     }
 
     pub fn set_volume(&mut self, role: Option<Role>, volume: f32) {
@@ -281,8 +282,8 @@ impl crate::circuit::Circuit for Device {
     fn set_music_sound(&mut self, sfx: Option<usize>, fade: u32) {
         Device::set_music_sound(self, sfx, fade)
     }
-    fn stinger(&mut self, song: usize) {
-        Device::stinger(self, song)
+    fn stinger(&mut self, song: usize, at: Option<At>) {
+        Device::stinger(self, song, at)
     }
     fn set_volume(&mut self, role: Option<Role>, volume: f32) {
         Device::set_volume(self, role, volume)
@@ -323,7 +324,7 @@ fn apply(e: &mut Engine, c: Command) -> Option<Swapped> {
         Command::Ambience(a, fade) => e.set_ambience(a, fade),
         Command::Music(c) => e.change_music(c),
         Command::Tension(t) => e.set_tension(t),
-        Command::Stinger(s) => e.stinger(s),
+        Command::Stinger(s, at) => e.stinger(s, at),
         Command::MusicSound(s, fade) => e.set_music_sound(s, fade),
         Command::Volume(r, v) => e.set_volume(r, v),
         Command::Tempo(b) => e.set_tempo(b),

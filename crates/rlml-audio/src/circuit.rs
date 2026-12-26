@@ -5,6 +5,7 @@
 use crate::bank::{Bank, Role};
 use crate::engine::{Change, Engine, Handle, OWN_HANDLES};
 use crate::sample::Pcm;
+use crate::suite::At;
 use crate::voice::Play;
 use std::sync::Arc;
 
@@ -18,7 +19,7 @@ pub trait Circuit {
     /// The game's tension, 0..100, for the music's layers (D 12.12).
     fn set_tension(&mut self, percent: f32);
     fn set_music_sound(&mut self, sfx: Option<usize>, fade: u32);
-    fn stinger(&mut self, song: usize);
+    fn stinger(&mut self, song: usize, at: Option<At>);
     fn set_volume(&mut self, role: Option<Role>, volume: f32);
     /// Plays `bank` from the next sound on (M 5.7).
     fn swap_bank(&mut self, bank: Bank);
@@ -99,9 +100,9 @@ impl Circuit for Local {
         self.engine.set_music_sound(sfx, fade);
     }
 
-    fn stinger(&mut self, song: usize) {
+    fn stinger(&mut self, song: usize, at: Option<At>) {
         if self.live {
-            self.engine.stinger(song);
+            self.engine.stinger(song, at);
         }
     }
 
@@ -162,8 +163,8 @@ impl<C: Circuit> Circuit for std::rc::Rc<std::cell::RefCell<C>> {
     fn set_music_sound(&mut self, sfx: Option<usize>, fade: u32) {
         self.borrow_mut().set_music_sound(sfx, fade)
     }
-    fn stinger(&mut self, song: usize) {
-        self.borrow_mut().stinger(song)
+    fn stinger(&mut self, song: usize, at: Option<At>) {
+        self.borrow_mut().stinger(song, at)
     }
     fn set_volume(&mut self, role: Option<Role>, volume: f32) {
         self.borrow_mut().set_volume(role, volume)

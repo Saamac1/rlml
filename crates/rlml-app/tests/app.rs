@@ -4077,7 +4077,7 @@ fn the_music_follows_the_place_and_the_logic() {
         "music.rlml".into(),
         "midi \"cave.mid\" as SONG.CAVE loop\n- 1 wave saw volume 0.8\n- song reverb 0.2\n\n\
          midi \"win.mid\" as SONG.WIN\n\n\
-         ```roguescript\non begin() as FANFARE:\n    stinger(SONG.WIN)\n```\n"
+         ```roguescript\non begin() as FANFARE:\n    stinger(SONG.WIN, at: \"beat\")\n```\n"
             .into(),
     );
     let g = f.game.get_mut("game.rlml").unwrap();
@@ -4094,7 +4094,10 @@ fn the_music_follows_the_place_and_the_logic() {
             c.contains(&Cue::Music(Some("SONG.CAVE".into()), 2.0, 0.0)),
             "{c:?}"
         );
-        assert!(c.contains(&Cue::Stinger("SONG.WIN".into())), "{c:?}");
+        assert!(
+            c.contains(&Cue::Stinger("SONG.WIN".into(), Some("beat".into()))),
+            "{c:?}"
+        );
     }
     cues.borrow_mut().clear();
     // the place did not change: the music goes on, no new cue
@@ -4515,6 +4518,35 @@ fn the_tension_is_a_number_the_music_follows() {
         let e: Vec<String> = r.errors().map(|d| d.to_string()).collect();
         assert!(e.iter().any(|e| e.contains(error)), "{e:?}");
     }
+}
+
+/// The stairs play over the music, on its beat; the game's start does not.
+#[test]
+fn the_minigames_stairs_play_over_the_music() {
+    use rlml_app::sound::{Cue, Recorder};
+    let mut f = mini_as_is();
+    let caves = f.game.get_mut("maps/caves.rlml").unwrap();
+    *caves = caves.replace("#.@..#..######", "#.@>.#..######");
+    let m = model(&f);
+    let mut app = App::new(&m, 7, (40, 12)).unwrap();
+    let cues = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
+    app.set_sound(Some(Box::new(Recorder(cues.clone()))));
+    app.draw();
+    app.tick(ms(5)).unwrap();
+    let stingers = || {
+        let c = cues.borrow();
+        let all = c.iter().filter(|c| matches!(c, Cue::Stinger(..))).cloned();
+        all.collect::<Vec<_>>()
+    };
+    assert_eq!(stingers(), []);
+    for (k, dir) in ["h", "l", "l"].into_iter().enumerate() {
+        app.key(key(dir), ms(1000 * (k as u64 + 1))).unwrap();
+        app.tick(ms(1000 * (k as u64 + 1) + 500)).unwrap();
+    }
+    assert_eq!(
+        stingers(),
+        [Cue::Stinger("SONG.STAIRS".into(), Some("beat".into()))]
+    );
 }
 
 /// The player's death has music of its own, chosen by the query, once.
