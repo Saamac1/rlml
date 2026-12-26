@@ -292,7 +292,7 @@ midi "teema.mid" as SONG.THEME loop from 4s bus BUS_MUSIC bank scifi
 
 - Kohta alkaa osiolla, kuten tiedostossa: `song` (koko kappale), `default` (kaikki kanavat), kanava `1`–`16`, `program P` (soitin 1–128 millä tahansa kanavalla) tai `KANAVA program P`. Sen jälkeen tulevat arvoparit `avain arvo`. Avaimet, arvot ja rajat ovat samat kuin asetustiedostossa, ja virhe kertoo rivin.
 - **Etusija** kasvaa tässä järjestyksessä: GM-oletus, äänipankin `[DEFAULT]`, äänipankin `[program P]`, `default`, `program P`, kanava ja lopuksi `KANAVA program P`.
-- **`bank NIMI`** otsikossa valitsee äänipankin, kuten `[song] bank`. Midisidiouksen pankit ovat `scifi` (dronet ja avaruus), `fantasy` (keskiajan ja renessanssin soittimia), `chiptune` (C64, NES ja Game Boy, kaikki 128 soitinta) ja `popjazz` (67 jazz- ja popsoitinta). `popjazz` vaihtaa myös rumpusetiksi `pop`, ellei kappale valitse settiä itse.
+- **`bank NIMI`** otsikossa valitsee äänipankin, kuten `[song] bank`. Midisidiouksen pankit ovat `scifi` (dronet ja avaruus), `fantasy` (keskiajan ja renessanssin soittimia), `chiptune` (C64, NES ja Game Boy, kaikki 128 soitinta), `popjazz` (67 jazz- ja popsoitinta) ja `gm` (tavalliset GM-soittimet, kun kappaleen asetuksissa on muu pankki). `popjazz` vaihtaa myös rumpusetiksi `pop`, ellei kappale valitse settiä itse.
 - **`loop`** soittaa kappaleen silmukkana. Silmukka palaa kohtaan `loop from AIKA`, kappaleen merkkitapahtumaan (meta-tapahtuma marker) `loop` tai kappaleen alkuun, tässä järjestyksessä.
 - **Kaiku.** Kappaleen oma kaiku (`song reverb`) soi midisidiouksen kaiulla. Väylän `reverb` lähettää kappaleen lisäksi tilan kaikuun (luku [12.8](#128-taustaäänet-ja-tilat)).
 
