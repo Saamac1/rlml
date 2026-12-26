@@ -15,6 +15,8 @@ pub trait Circuit {
     fn set_room(&mut self, room: Option<usize>, fade: u32);
     fn set_ambience(&mut self, sfx: Option<usize>, fade: u32);
     fn change_music(&mut self, change: Change);
+    /// The game's tension, 0..100, for the music's layers (D 12.12).
+    fn set_tension(&mut self, percent: f32);
     fn set_music_sound(&mut self, sfx: Option<usize>, fade: u32);
     fn stinger(&mut self, song: usize);
     fn set_volume(&mut self, role: Option<Role>, volume: f32);
@@ -89,6 +91,10 @@ impl Circuit for Local {
         self.engine.change_music(change);
     }
 
+    fn set_tension(&mut self, percent: f32) {
+        self.engine.set_tension(percent);
+    }
+
     fn set_music_sound(&mut self, sfx: Option<usize>, fade: u32) {
         self.engine.set_music_sound(sfx, fade);
     }
@@ -149,6 +155,9 @@ impl<C: Circuit> Circuit for std::rc::Rc<std::cell::RefCell<C>> {
     }
     fn change_music(&mut self, change: Change) {
         self.borrow_mut().change_music(change)
+    }
+    fn set_tension(&mut self, percent: f32) {
+        self.borrow_mut().set_tension(percent)
     }
     fn set_music_sound(&mut self, sfx: Option<usize>, fade: u32) {
         self.borrow_mut().set_music_sound(sfx, fade)

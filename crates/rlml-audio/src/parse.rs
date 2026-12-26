@@ -67,8 +67,18 @@ struct MidiDef {
     /// Told by `preload`: the singing is rendered at once.
     preload: bool,
     sing: Vec<Sing>,
+    layers: Vec<LayerDef>,
     /// `sing from "FILE"`: the words and melodies are another file's.
     sing_from: Option<std::path::PathBuf>,
+}
+
+/// `- layer "TRACK" from P%` (D 12.12).
+#[derive(Debug)]
+struct LayerDef {
+    track: String,
+    from: u8,
+    file: String,
+    line: usize,
 }
 
 /// A `suite` as read, until its items end (D 12.12).
@@ -94,6 +104,7 @@ struct MoveDef {
     from: String,
     to: String,
     via: Option<String>,
+    fill: Option<String>,
     at: Option<crate::suite::At>,
     line: usize,
 }
@@ -816,6 +827,8 @@ impl Reader {
                 looped: false,
                 loop_from: 0,
                 singing: None,
+                layers: [0; 16],
+                phrase: crate::layers::PHRASE,
                 part: None,
             },
             path,
@@ -826,6 +839,7 @@ impl Reader {
             sections: vec![],
             preload: false,
             sing: vec![],
+            layers: vec![],
             sing_from: None,
         }
     }
@@ -890,13 +904,29 @@ impl Reader {
                 self.sing_item(m, item.trim_start().trim_start_matches("sing"));
                 return;
             }
+            Some(&"layer") => {
+                self.layer_item(m, item);
+                return;
+            }
+            // `- phrase N` (D 12.12)
+            Some(&"phrase") => {
+                let n = toks.get(1).and_then(|n| n.parse::<u8>().ok());
+                match n.filter(|n| toks.len() == 2 && (1..=64).contains(n)) {
+                    Some(n) => m.song.phrase = n,
+                    None => self.err(format!(
+                        "`{}`: a phrase is `phrase N`, 1 to 64 bars",
+                        m.song.name
+                    )),
+                }
+                return;
+            }
             Some(&"song") | Some(&"default") => 1,
             Some(&"program") if num(toks.get(1)) => 2,
             Some(_) if num(toks.first()) && toks.get(1) == Some(&"program") => 3,
             Some(_) if num(toks.first()) => 1,
             _ => {
                 self.err(format!(
-                    "`{}`: an item starts with `sing`, `song`, `default`, a channel or `program P`",
+                    "`{}`: an item starts with `sing`, `layer`, `phrase`, `song`, `default`, a channel or `program P`",
                     m.song.name
                 ));
                 return;
@@ -919,6 +949,89 @@ impl Reader {
             .map(|p| (p[0].to_string(), p[1].to_string()))
             .collect();
         m.sections.push((sec, self.line, kv));
+    }
+
+    /// `- layer "TRACK" from P%` (D 12.12): the track is heard from that
+    /// tension on.
+    fn layer_item(&mut self, m: &mut MidiDef, item: &str) {
+        let name = &m.song.name;
+        let words = words(item.trim_start().trim_start_matches("layer"));
+        let (track, from) = match words.as_deref() {
+            Some([Word::Quoted(t), Word::Plain("from"), Word::Plain(p)]) => (t.trim(), *p),
+            _ => {
+                self.err(format!("`{name}`: a layer is `layer \"TRACK\" from P%`"));
+                return;
+            }
+        };
+        let limit = from.strip_suffix('%').and_then(|p| p.parse::<u8>().ok());
+        let Some(limit) = limit.filter(|p| (1..=100).contains(p)) else {
+            self.err(format!(
+                "`{name}`: `layer \"{track}\" from {from}`: it is 1% to 100%"
+            ));
+            return;
+        };
+        if m.layers.iter().any(|l| l.track == track) {
+            self.err(format!("`{name}`: `layer \"{track}\"` is there already"));
+            return;
+        }
+        m.layers.push(LayerDef {
+            track: track.to_string(),
+            from: limit,
+            file: self.file.clone(),
+            line: self.line,
+        });
+    }
+
+    /// The layers of each file. A track is in some of them, and a channel
+    /// is in one layer.
+    fn file_layers(
+        &mut self,
+        name: &str,
+        defs: &[LayerDef],
+        files: &[&midisidious::Song],
+    ) -> Vec<crate::layers::Layers> {
+        let mut fail = |l: &LayerDef, text: String| {
+            self.errors.push(Note {
+                file: l.file.clone(),
+                line: l.line,
+                text: format!("`{name}`: {text}"),
+            })
+        };
+        let mut all: Vec<&str> = vec![];
+        for t in files.iter().flat_map(|f| &f.tracks) {
+            if !t.name.is_empty() && !all.contains(&&t.name[..]) {
+                all.push(&t.name);
+            }
+        }
+        for l in defs.iter().filter(|l| !all.contains(&&l.track[..])) {
+            let there = if all.is_empty() {
+                "its tracks have no names".to_string()
+            } else {
+                let names: Vec<String> = all.iter().map(|n| format!("\"{n}\"")).collect();
+                format!("the tracks are {}", names.join(", "))
+            };
+            fail(l, format!("no track \"{}\"; {there}", l.track));
+        }
+        let limits: Vec<(String, u8)> = defs.iter().map(|l| (l.track.clone(), l.from)).collect();
+        let mut out = vec![];
+        for f in files {
+            out.push(match crate::layers::of_file(f, &limits) {
+                Ok(l) => l,
+                Err((a, b, ch)) => {
+                    if let Some(l) = defs.iter().find(|l| l.track == b) {
+                        fail(
+                            l,
+                            format!(
+                                "\"{a}\" and \"{b}\" share channel {ch} in {}: a channel has one limit",
+                                f.name
+                            ),
+                        );
+                    }
+                    [0; 16]
+                }
+            });
+        }
+        out
     }
 
     /// `- sing ["TRACK"] [VOICE] [from "FILE"] [gain P%] [pan P%]
@@ -1301,6 +1414,7 @@ impl Reader {
                 from: toks[0].to_string(),
                 to: toks.get(2).copied().unwrap_or("").to_string(),
                 via: None,
+                fill: None,
                 at: None,
                 line,
             };
@@ -1308,6 +1422,7 @@ impl Reader {
             while i < toks.len() {
                 match (toks[i], toks.get(i + 1)) {
                     ("via", Some(v)) => m.via = Some(v.to_string()),
+                    ("fill", Some(v)) => m.fill = Some(v.to_string()),
                     ("at", Some(w)) => {
                         m.at = crate::suite::At::from_word(w);
                         if m.at.is_none() {
@@ -1320,12 +1435,26 @@ impl Reader {
                     (f, _) => {
                         self.err(format!(
                             "`{name}`: unknown field `{f}`: \
-                             `PART to PART [via PART] [at now|beat|bar|end]`"
+                             `PART to PART [via PART | fill PART] [at now|beat|bar|end]`"
                         ));
                         return;
                     }
                 }
                 i += 2;
+            }
+            use crate::suite::At;
+            let wrong = if m.fill.is_none() {
+                None
+            } else if m.via.is_some() {
+                Some("a change goes `via` a part or has a `fill`, not both")
+            } else if matches!(m.at, Some(At::Now | At::Beat)) {
+                Some("a `fill` plays up to a bar line: `at bar` or `at end`")
+            } else {
+                None
+            };
+            if let Some(w) = wrong {
+                self.err(format!("`{name}`: {w}"));
+                return;
             }
             if d.moves.iter().any(|x| x.from == m.from && x.to == m.to) {
                 self.err(format!(
@@ -1425,19 +1554,43 @@ impl Reader {
                 index(n)
             };
             let via = m.via.as_deref().map(&mut find);
-            if let (Some(from), Some(to), None | Some(Some(_))) = (find(&m.from), find(&m.to), via)
-            {
-                rules.push(crate::suite::Move {
-                    from,
-                    to,
-                    via: via.flatten(),
-                    at: m.at,
-                });
+            let fill = m.fill.as_deref().map(&mut find);
+            let (Some(from), Some(to)) = (find(&m.from), find(&m.to)) else {
+                continue;
+            };
+            if via == Some(None) || fill == Some(None) {
+                continue;
             }
+            let (via, fill) = (via.flatten(), fill.flatten());
+            // a fill keeps the beat of what it plays over
+            if let Some(f) = fill.and_then(|f| made[f].0.first())
+                && let Some(s) =
+                    (made[from].0.iter()).find(|s| (s.tempo / f.tempo - 1.0).abs() > 0.005)
+            {
+                let text = format!(
+                    "the fill {} is at {:.0} bpm and {} at {:.0}: they play together",
+                    f.name, f.tempo, s.name, s.tempo
+                );
+                fail(self, m.line, text);
+            }
+            rules.push(crate::suite::Move {
+                from,
+                to,
+                via,
+                fill,
+                at: m.at,
+            });
+        }
+        let mut layers = vec![];
+        if self.errors.len() == before {
+            let all: Vec<&midisidious::Song> =
+                made.iter().flat_map(|m| &m.0).map(|f| &**f).collect();
+            layers = self.file_layers(&name, &midi.layers, &all);
         }
         if self.errors.len() > before {
             return;
         }
+        let mut layers = layers.into_iter();
         let k = self
             .bank
             .suites
@@ -1472,6 +1625,7 @@ impl Reader {
             let song = self.bank.add_song(song);
             suite.parts.push(crate::suite::Part {
                 song,
+                layers: layers.by_ref().take(files.len()).collect(),
                 files,
                 looped: p.looped,
                 then,
@@ -1526,6 +1680,7 @@ impl Reader {
             sections,
             preload,
             mut sing,
+            layers,
             sing_from,
         } = m;
         let fail = |r: &mut Reader, text: String| {
@@ -1655,6 +1810,23 @@ impl Reader {
                         ),
                     );
                     return;
+                }
+                if !layers.is_empty() {
+                    if s.beats.is_empty() {
+                        fail(
+                            self,
+                            format!(
+                                "`{}`: layers need bars, and it has none (SMPTE time)",
+                                song.name
+                            ),
+                        );
+                        return;
+                    }
+                    let before = self.errors.len();
+                    song.layers = self.file_layers(&song.name, &layers, &[&s])[0];
+                    if self.errors.len() > before {
+                        return;
+                    }
                 }
                 song.song = std::sync::Arc::new(s);
                 let song = self.bank.add_song(song);

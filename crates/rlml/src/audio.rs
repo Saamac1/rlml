@@ -149,6 +149,8 @@ pub fn main(args: &[String]) -> ExitCode {
         let out = out.unwrap_or_else(|| PathBuf::from(format!("{name}.wav")));
         return save(&out, &samples, 2);
     }
+    // a song by itself has all its layers
+    engine.set_tension(100.0);
     let samples = if song.is_some() {
         engine.render_song(index, seconds.unwrap_or(600.0))
     } else if looped {
@@ -170,6 +172,7 @@ pub fn main(args: &[String]) -> ExitCode {
         };
         dev.set_room(room, 0);
         if song.is_some() {
+            dev.set_tension(100.0);
             dev.change_music(rlml_audio::engine::Change {
                 song: Some(index),
                 ..Default::default()
@@ -197,8 +200,16 @@ pub fn main(args: &[String]) -> ExitCode {
     save(&out, &samples, 2)
 }
 
+/// What a cue does.
+enum Cue {
+    Music(rlml_audio::engine::Change),
+    Tension(f32),
+}
+
 /// `TIME NAME [now|beat|bar|end], …`: the music from song `first`, changed
 /// at the times as a game would, and a line for every file that starts.
+/// `TIME tension N` sets the game's tension, 0 until then, and a line tells
+/// when the music's layers follow it.
 /// `NAME` is a part of its suite or any song. A part that plays once is
 /// asked for as by the logic, others as by the game's state.
 fn play_cues(
@@ -212,9 +223,26 @@ fn play_cues(
     use rlml_audio::suite::At;
     let rate = rlml_audio::RATE as f32;
     let suite = bank.songs[first].part.map(|(s, _)| &bank.suites[s]);
-    let mut list: Vec<(u64, Change)> = vec![];
+    let mut list: Vec<(u64, Cue)> = vec![];
     for cue in cues.split(',') {
         let w: Vec<&str> = cue.split_whitespace().collect();
+        let seconds = |time: &str| -> Result<u64, String> {
+            let sec: f32 = time
+                .strip_suffix('s')
+                .and_then(|t| t.parse().ok())
+                .filter(|t| (0.0..=600.0).contains(t))
+                .ok_or(format!("`{time}` is not a time such as `9.5s`"))?;
+            Ok((sec * rate) as u64)
+        };
+        if let [t, "tension", n] = w[..] {
+            let n: f32 = n
+                .parse()
+                .ok()
+                .filter(|n| (0.0..=100.0).contains(n))
+                .ok_or(format!("`tension {n}`: it is 0 to 100"))?;
+            list.push((seconds(t)?, Cue::Tension(n)));
+            continue;
+        }
         let (time, name, at) = match w[..] {
             [t, n] => (t, n, None),
             [t, n, a] => {
@@ -223,11 +251,7 @@ fn play_cues(
             }
             _ => return Err(format!("`{}` is not `TIME NAME`", cue.trim())),
         };
-        let sec: f32 = time
-            .strip_suffix('s')
-            .and_then(|t| t.parse().ok())
-            .filter(|t| (0.0..=600.0).contains(t))
-            .ok_or(format!("`{time}` is not a time such as `9.5s`"))?;
+        let time = seconds(time)?;
         let own = suite.and_then(|s| bank.find_song(&format!("{}.{name}", s.name)));
         let song = own
             .or_else(|| bank.find_song(name))
@@ -242,12 +266,16 @@ fn play_cues(
             state: !once && at.is_none(),
             ..Change::default()
         };
-        list.push(((sec * rate) as u64, change));
+        list.push((time, Cue::Music(change)));
     }
     list.sort_by_key(|c| c.0);
     let last = list.last().map_or(0.0, |c| c.0 as f32 / rate);
     let end = (seconds.unwrap_or(last + 15.0) * rate) as u64;
-    if list.first().is_none_or(|c| c.0 > 0) {
+    // the tension at the start is there before the music
+    if let Some((0, Cue::Tension(n))) = list.iter().find(|c| matches!(c, (0, Cue::Tension(_)))) {
+        e.set_tension(*n);
+    }
+    if !list.iter().any(|c| matches!(c, (0, Cue::Music(_)))) {
         e.set_music(Some(first), 0, 0);
     }
     let short = |i: usize| {
@@ -259,17 +287,36 @@ fn play_cues(
     let mut was: Option<(usize, usize, u64)> = None;
     let mut list = list.into_iter().peekable();
     let mut block = [0.0f32; 2 * 32];
+    let mut felt = e.felt_tension();
+    let mut fill = None;
     while e.clock() < end {
         while let Some((t, c)) = list.next_if(|c| c.0 <= e.clock()) {
-            if t > 0
-                && let Some(i) = c.song
-            {
-                println!("{:7.2} s  asked for {}", t as f32 / rate, short(i));
+            let time = t as f32 / rate;
+            match c {
+                Cue::Music(c) => {
+                    if let Some(i) = c.song.filter(|_| t > 0) {
+                        println!("{time:7.2} s  asked for {}", short(i));
+                    }
+                    e.change_music(c);
+                }
+                Cue::Tension(n) => {
+                    println!("{time:7.2} s  tension {n}");
+                    e.set_tension(n);
+                }
             }
-            e.change_music(c);
         }
         e.render(&mut block);
         out.extend_from_slice(&block);
+        if felt != e.felt_tension() {
+            felt = e.felt_tension();
+            println!("{:7.2} s  the layers up to {felt}", e.clock() as f32 / rate);
+        }
+        if fill != e.playing_fill() {
+            fill = e.playing_fill();
+            if let Some(i) = fill {
+                println!("{:7.2} s  {} fills", e.clock() as f32 / rate, short(i));
+            }
+        }
         let now = e.playing_file();
         if now != was {
             if let Some((song, file, clock)) = now {

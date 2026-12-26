@@ -3,6 +3,9 @@
 
 Edvard Grieg: Vuorenpeikkojen luolassa (Peer Gynt, 1875), sovitettu sävellyksestä
 fantasy-pankin soittimille. Aika on neljännesosina, ja osa on aina täysiä tahteja.
+
+Raidan nimi on kerros (`layer`, trolls.rlml): sama soitin on samanniminen joka osassa.
+Lopussa nimet ovat omansa, jotta sen soinnut soivat kokonaan jännityksen laskiessakin.
 """
 import mido
 
@@ -93,7 +96,18 @@ def hiipii(teema, basso, soinnut, tiedosto):
     o.soitin("Fagotti", 0, 71, 100, 54)
     o.soitin("Luuttu", 1, 29, 96, 74)
     o.soitin("Basso", 2, 46, 100, 60)
+    o.soitin("Nakkarat", 3, 48, 104, 58)
+    o.soitin("Vielle", 4, 41, 92, 84)
+    o.soitin("Skalmeija", 5, 69, 84, 44)
     o.teema("Fagotti", teema, 104)
+    # kerrokset kaksintavat teemaa oktaavia ylempänä ja rummut bassoa
+    o.teema("Vielle", teema, 112, 2, 0.7)
+    o.teema("Skalmeija", teema, 80, 1, 0.5)
+    for i in range(16):
+        b = k(basso[i % 2]) + 12
+        o.n("Nakkarat", i, b, 0.5, 124 if i % 4 == 0 else 100)
+        if i % 4 == 3:
+            o.n("Nakkarat", i + 0.5, b, 0.25, 88)
     for i in range(16):
         o.n("Basso", i, k(basso[i % 2]), 0.5, 108 if i % 2 == 0 else 92)
         for s in soinnut[i // 2]:
@@ -101,16 +115,22 @@ def hiipii(teema, basso, soinnut, tiedosto):
     o.kirjoita(tiedosto)
 
 
-def orkesteri(o):
-    o.soitin("Skalmeija", 0, 69, 88, 44)
-    o.soitin("Vielle", 1, 41, 96, 84)
-    o.soitin("Vielle 2", 2, 41, 84, 100)
-    o.soitin("Torvet", 3, 61, 92, 30)
-    o.soitin("Basso", 4, 46, 104, 60)
-    o.soitin("Kampiliira", 5, 22, 60, 70)
-    o.soitin("Nakkarat", 6, 48, 104, 58)
-    o.soitin("Sotarumpu", 7, 117, 110, 64)
-    o.soitin("Symbaali", 10, 113, 90, 76)
+ORKESTERI = [
+    ("Skalmeija", 0, 69, 88, 44),
+    ("Vielle", 1, 41, 96, 84),
+    ("Vielle 2", 2, 41, 84, 100),
+    ("Torvet", 3, 61, 62, 52),
+    ("Basso", 4, 46, 104, 60),
+    ("Kampiliira", 5, 22, 60, 70),
+    ("Nakkarat", 6, 48, 104, 58),
+    ("Sotarumpu", 7, 117, 110, 64),
+    ("Symbaali", 10, 113, 90, 76),
+]
+
+
+def orkesteri(o, nimi="{}"):
+    for rivi in ORKESTERI:
+        o.soitin(nimi.format(rivi[0]), *rivi[1:])
 
 
 def raivo(teema, basso, soinnut, tiedosto):
@@ -126,7 +146,10 @@ def raivo(teema, basso, soinnut, tiedosto):
         o.n("Nakkarat", i, b if i % 2 == 0 else b - 5, 0.5, 92)
         o.n("Symbaali", i + 0.5, 76, 0.4, 84)
         for s in soinnut[i // 2]:
-            o.n("Torvet", i + 0.5, k(s) - 12, 0.4, 96)
+            o.n("Torvet", i + 0.5, k(s) - 12, 0.4, 88)
+            o.n("Torvet", i + 0.5, k(s), 0.4, 80)
+        # pääiskulla basson sävel sitoo takapotkut muuhun soittoon
+        o.n("Torvet", i, b + 12, 0.45, 100)
         if i % 4 == 0:
             o.n("Sotarumpu", i, 41, 1, 112)
         if i % 4 == 2:
@@ -154,19 +177,38 @@ def nousu():
     o.kirjoita("nousu.mid")
 
 
+def taytto():
+    """Täyte hiipivän teeman päälle: patarummun ja viellen fis kasvaa tahtiviivaan.
+
+    Fis on yhteinen h-mollille ja fis-duurille, joten se sopii teeman joka tahtiin.
+    """
+    o = Osa(1, [(0, 116)])
+    o.soitin("Täyte: Nakkarat", 6, 48, 90, 58)
+    o.soitin("Täyte: Vielle", 1, 41, 82, 84)
+    o.soitin("Täyte: Sotarumpu", 7, 117, 82, 64)
+    for i in range(16):
+        o.n("Täyte: Nakkarat", i / 4, k("F#2"), 0.25, 58 + 4.5 * i)
+        o.n("Täyte: Vielle", i / 4, k("F#4"), 0.25, 40 + 5 * i, 0.8)
+        o.n("Täyte: Vielle", i / 4, k("F#5"), 0.25, 30 + 5 * i, 0.8)
+    for t, v in ((2, 70), (3, 90), (3.5, 105)):
+        o.n("Täyte: Sotarumpu", t, 41, 0.5, v)
+    o.kirjoita("taytto.mid")
+
+
 def loppu():
     """Sävellyksen lopun iskut: h-mollisoinnut, joiden väliin jää hiljaisuus."""
     o = Osa(5, [(0, 176), (12, 160)])
-    orkesteri(o)
+    orkesteri(o, "Loppu: {}")
+    o.soitin("Loppu: Torvet", 3, 61, 92, 52)
 
     def isku(t, kesto, voima):
         for nimi, savelet in (("Torvet", "B2 F#3 B3 D4"), ("Vielle", "D5 F#5 B5"), ("Vielle 2", "B4 D5"),
                               ("Skalmeija", "F#5 B5"), ("Basso", "B1 B2")):
             for s in savelet.split():
-                o.n(nimi, t, k(s), kesto, voima)
-        o.n("Nakkarat", t, k("B2"), 0.5, voima)
-        o.n("Sotarumpu", t, 41, 1, voima)
-        o.n("Symbaali", t, 76, 0.5, voima)
+                o.n("Loppu: " + nimi, t, k(s), kesto, voima)
+        o.n("Loppu: Nakkarat", t, k("B2"), 0.5, voima)
+        o.n("Loppu: Sotarumpu", t, 41, 1, voima)
+        o.n("Loppu: Symbaali", t, 76, 0.5, voima)
 
     juoksu = rivi("B3 C#4 D4 E4 F#4 D4 F#4 B4")
     for tahti in (0, 1):
@@ -174,10 +216,10 @@ def loppu():
         isku(tahti * 4 + 1, 0.5, 104)
         # juoksu iskujen perässä, toisella kerralla oktaavia ylempänä
         for t, s, d in juoksu[:4]:
-            o.n("Vielle", tahti * 4 + 2 + t, s + 12 * tahti + 12, d, 96, 0.8)
-            o.n("Skalmeija", tahti * 4 + 2 + t, s + 12 * tahti, d, 90, 0.7)
+            o.n("Loppu: Vielle", tahti * 4 + 2 + t, s + 12 * tahti + 12, d, 96, 0.8)
+            o.n("Loppu: Skalmeija", tahti * 4 + 2 + t, s + 12 * tahti, d, 90, 0.7)
     for i in range(16):
-        o.n("Nakkarat", 8 + i / 4, k("F#2") if i < 12 else k("B2"), 0.25, 60 + 3 * i)
+        o.n("Loppu: Nakkarat", 8 + i / 4, k("F#2") if i < 12 else k("B2"), 0.25, 60 + 3 * i)
     isku(8, 0.5, 112)
     isku(12, 0.5, 118)
     isku(14, 3, 124)
@@ -189,4 +231,5 @@ hiipii(B, B_BASSO, B_SOINNUT, "hiipii-b.mid")
 raivo(A, A_BASSO, A_SOINNUT, "raivo-a.mid")
 raivo(B, B_BASSO, B_SOINNUT, "raivo-b.mid")
 nousu()
+taytto()
 loppu()

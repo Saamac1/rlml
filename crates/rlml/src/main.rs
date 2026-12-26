@@ -182,7 +182,7 @@ const USAGE: &str = "usage: rlml check GAME [--lib DIR]
        rlml mapeditor GAME [MAP | --new NAME [--size WxH] [--file PATH]] [--editor EDITOR]
                 [--port N] [--app DIR] [--no-open] [--lib DIR]
        rlml audio FILE [SOUND [-o OUT.wav|OUT.ogg] [--play] [--singing] [--room ROOM] [--seconds N] [--seed N]
-                [--cue \"TIME PART [now|beat|bar|end], …\"] | --list]
+                [--cue \"TIME PART [now|beat|bar|end] | TIME tension N, …\"] | --list]
 
 check loads the game and reports load errors and warnings (M 2).
 audio renders the sound effect SOUND of FILE at 44.1 kHz into a 16-bit
@@ -192,7 +192,8 @@ for --seconds (10 by default), an effect until it ends; --room puts the
 reverb of ROOM around it. --play plays it through the audio device at
 44.1 kHz instead of writing a file (and writes one too with -o). --cue
 changes the parts of the suite SOUND at the times, as a game would, and
-tells where each file started (`--cue \"6.3s FIGHT, 20s WON\"`). It reads the sound blocks of
+tells where each file started (`--cue \"6.3s FIGHT, 20s WON\"`);
+`TIME tension N` sets the tension that its layers follow, 0 until then. It reads the sound blocks of
 D 12 that the circuit plays so far (RLML-aanipiiri).
 gen makes the generated map MAP alone and prints it in the game's ASCII
 style, with its attempts and rejections (RS 8.5). --set gives a

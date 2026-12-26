@@ -9,13 +9,29 @@ suite SONG.TROLLS bank fantasy gain 150%
 - song reverb 0.3 room 0.8
 - program 48 volume 1.856 wave modal attack 0 sustain 1 material plank decay 0.45 hardness 0.35 release 0.4 strike 0.4 scatter 0.1
 - program 117 volume 3 wave modal attack 0 sustain 1 material plank decay 1.2 hardness 0.2 release 0.5 strike 0.48 scatter 0.1
+- program 61 attack 0.012 vel_attack 0
 - part CALM "hiipii-a.mid" "hiipii-a.mid" "hiipii-b.mid" "hiipii-a.mid" loop
+- part LIFT "taytto.mid"
 - part RISE "nousu.mid" then FIGHT
 - part FIGHT "raivo-a.mid" "raivo-a.mid" "raivo-b.mid" "raivo-a.mid" loop
 - part WON "loppu.mid"
-- CALM to FIGHT via RISE at beat
+- CALM to FIGHT fill LIFT
+- layer "Nakkarat" from 20%
+- layer "Vielle" from 40%
+- layer "Vielle 2" from 40%
+- layer "Skalmeija" from 60%
+- layer "Symbaali" from 70%
+- layer "Sotarumpu" from 70%
+- layer "Torvet" from 90%
 
-## Milloin mikäkin osa soi
+> Täyte `LIFT` vie taisteluun seuraavan tahdin alussa. Pidempi vaihto on
+> kiihtyvä nousu: `CALM to FIGHT via RISE at beat`.
+
+## Milloin mikäkin osa ja soitin soi
+
+> Jännitys (`TENSION_NOW`) tuo soittimia mukaan rivien `layer` mukaan.
+> Kaukaa näkevä rotta tuo rummut ja viellen, yksi uhkaava rotta myös
+> skalmeijan ja sotarummun, ja useampi uhkaaja torvet.
 
 > Taistelu alkaa, kun rotta näkee sankarin enintään `DANGER` askeleen
 > päästä. Kun viimeinen uhkaava rotta kuolee, `WON` soi kerran, ja sen
@@ -33,6 +49,18 @@ query MUSIC_NOW() -> name:
     if player != none and THREATS().count > 0:
         return SONG.TROLLS.FIGHT
     return SONG.TROLLS.CALM
+
+query TENSION_NOW() -> number:
+    if player == none:
+        return 0
+    threats = THREATS().count
+    if threats > 1:
+        return 100
+    if threats == 1:
+        return 70
+    if (entities() where it is RAT and sees(it, player)).count > 0:
+        return 50
+    return 0
 
 after STD.DIED(victim, killer) as VICTORY when killer == player and victim is RAT:
     if (THREATS() where it != victim).count == 0:

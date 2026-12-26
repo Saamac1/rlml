@@ -3139,6 +3139,17 @@ impl<'m> App<'m> {
         Ok(true)
     }
 
+    /// What a query of the game's state gave; an error is the note.
+    fn state_answer<T>(&mut self, what: &str, r: RtResult<Option<T>>) -> Option<T> {
+        r.unwrap_or_else(|e| {
+            let note = format!("{what}: {e}");
+            if self.note.as_ref() != Some(&note) {
+                self.note = Some(note);
+            }
+            None
+        })
+    }
+
     /// The scene's presentation calls the terminal can show (RS 9.1):
     /// `shake` jolts the map a cell at a time and `pan` moves the camera
     /// a cell at a time to its target, where it stays until the scene
@@ -3198,16 +3209,12 @@ impl<'m> App<'m> {
         self.r.w.palette_tick(ms);
         if self.playing {
             // `game … music QUERY` wins over the place (M 7.6)
-            let music = match self.r.w.music_query() {
-                Ok(m) => m,
-                Err(e) => {
-                    let note = format!("music: {e}");
-                    if self.note.as_ref() != Some(&note) {
-                        self.note = Some(note);
-                    }
-                    None
-                }
-            };
+            let music = self.r.w.music_query();
+            let music = self.state_answer("music", music);
+            let tension = self.r.w.tension_query();
+            let tension = self.state_answer("tension", tension);
+            // before the music, which starts with its layers right
+            self.sound.tension(tension.unwrap_or(0) as u8);
             self.sound
                 .place(self.m, &self.r.w, ear.map(|e| e.at), music);
             self.sound.follow(self.m, &self.r.w, ear);

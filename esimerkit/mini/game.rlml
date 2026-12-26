@@ -16,6 +16,7 @@ game MINI
 - walk_avoid STD.EXIT_CELL
 - PLAYER HERO
 - music MUSIC_NOW
+- tension TENSION_NOW
 
 include lib/std.rlml
 include maps/*

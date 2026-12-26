@@ -1908,23 +1908,36 @@ impl World<'_> {
     /// player, on its map, on a copy of the game stream; it changes no
     /// state. An error is the caller's to show.
     pub fn music_query(&mut self) -> RtResult<Option<String>> {
-        let Some(q) = self.music_field() else {
-            return Ok(None);
-        };
-        let mut env = Env::new(BodyKind::Handler, "music", None, "<engine>");
-        env.self_ = self.s.player;
-        env.actor = self.s.player;
-        env.map = self.s.player.and_then(|p| self.s.at(p)).map(|p| p.map);
-        Ok(match self.call_function(&q, vec![], &mut env)? {
-            Value::Name(n) => Some(n),
+        Ok(match self.state_query("music")? {
+            Some(Value::Name(n)) => Some(n),
             _ => None,
         })
     }
 
-    /// The query `game … music` names, as a full name.
-    pub fn music_field(&self) -> Option<String> {
+    /// The `game` block's `tension QUERY` (D 12.12): 0..100 for the music's
+    /// layers, `None` with no such field. It runs as [`World::music_query`].
+    pub fn tension_query(&mut self) -> RtResult<Option<i64>> {
+        Ok(self
+            .state_query("tension")?
+            .and_then(|v| v.as_number())
+            .map(|n| n.clamp(0, 100)))
+    }
+
+    fn state_query(&mut self, field: &str) -> RtResult<Option<Value>> {
+        let Some(q) = self.query_field(field) else {
+            return Ok(None);
+        };
+        let mut env = Env::new(BodyKind::Handler, field, None, "<engine>");
+        env.self_ = self.s.player;
+        env.actor = self.s.player;
+        env.map = self.s.player.and_then(|p| self.s.at(p)).map(|p| p.map);
+        self.call_function(&q, vec![], &mut env).map(Some)
+    }
+
+    /// The query that the `game` block's field names, as a full name.
+    fn query_field(&self, field: &str) -> Option<String> {
         let game = self.m.named_game()?;
-        let name = game.items.iter().find(|i| i.key() == "music")?.word(1)?;
+        let name = game.items.iter().find(|i| i.key() == field)?.word(1)?;
         self.m
             .resolve_kind(game.namespace.as_deref(), name, &[Kind::Query])
             .ok()

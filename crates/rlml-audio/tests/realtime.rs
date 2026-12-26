@@ -48,7 +48,7 @@ fn play_and_render_do_not_allocate() {
          duck BUS_SFX under SONG.B to 60%\n\n\
          voice VOICE.V base nainen\n\n\
          midi \"tests/fixtures/sung.mid\" as SONG.SUNG loop from 500ms\n- sing VOICE.V\n\n\
-         suite SONG.S\n- part A \"tests/fixtures/sung.mid\" loop\n- part B \"tests/fixtures/tune.mid\" then A\n- part C \"tests/fixtures/sung.mid\"\n- A to C via B at beat\n"
+         suite SONG.S\n- part A \"tests/fixtures/sung.mid\" loop\n- part B \"tests/fixtures/tune.mid\" then A\n- part C \"tests/fixtures/sung.mid\"\n- A to C via B at beat\n- C to A fill C\n- layer \"Laulu\" from 40%\n"
     );
     let mut r = parse::read(&src, false);
     assert!(r.errors.is_empty(), "{:?}", r.errors);
@@ -110,6 +110,9 @@ fn play_and_render_do_not_allocate() {
     // a suite's files follow one another, and its parts change
     e.set_tempo(None);
     for k in 0..1600 {
+        if k % 70 == 0 {
+            e.set_tension((k * 13 % 101) as f32);
+        }
         if k % 100 == 0 {
             e.change_music(rlml_audio::engine::Change {
                 song: parts[k / 100 % 4],

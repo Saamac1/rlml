@@ -8,6 +8,7 @@
 
 use crate::bank::{BUSES, Bank, DuckSource, MAX_DUCKS, MAX_EVENTS, Role};
 use crate::dsp::{Echo, Fdn, Limiter, Rng};
+use crate::layers::{Layers, PHRASE, Tension};
 use crate::suite::{self, At, Next, Seq};
 use crate::voice::{Play, STEAL_FADE, Voice};
 use crate::{CONTROL, RATE};
@@ -38,7 +39,7 @@ const MUSIC_VOICES: usize = 32;
 
 /// The players that take turns as the music. The third lets a short file's
 /// last notes ring out while the two after it play.
-const TURNS: usize = 3;
+const TURNS: usize = 4;
 /// The player of stingers.
 const STINGER: usize = TURNS;
 
@@ -60,6 +61,7 @@ struct Player {
     /// and lets go of its notes this many samples from now.
     held: bool,
     let_go: Option<u64>,
+    layers: Layers,
 }
 
 impl Player {
@@ -79,19 +81,22 @@ impl Player {
             singing: Default::default(),
             held: false,
             let_go: None,
+            layers: [0; 16],
         }
     }
 
     fn start(&mut self, bank: &Bank, i: usize, fade: u32, from_ms: u32, looped: bool) {
-        self.start_file(bank, i, &bank.songs[i].song, fade, from_ms, looped);
+        let file = (&bank.songs[i].song, bank.songs[i].layers);
+        self.start_file(bank, i, file, fade, from_ms, looped);
     }
 
-    /// Starts a file in song `i`'s name: a suite's part has many.
+    /// Starts a file in song `i`'s name: a suite's part has many. All its
+    /// layers are heard until [`Player::layer`].
     fn start_file(
         &mut self,
         bank: &Bank,
         i: usize,
-        file: &Arc<midisidious::Song>,
+        (file, layers): (&Arc<midisidious::Song>, Layers),
         fade: u32,
         from_ms: u32,
         looped: bool,
@@ -109,6 +114,17 @@ impl Player {
         self.rise = 1.0 / fade.max(1) as f32;
         self.held = s.part.is_some();
         self.let_go = None;
+        self.layers = layers;
+    }
+
+    /// The layers are heard as the tension has them: up at once, down as
+    /// their last notes end.
+    fn layer(&mut self, t: &Tension) {
+        for (ch, &from) in self.layers.iter().enumerate() {
+            if from > 0 {
+                self.mds.set_heard(ch as u8, t.hears(from));
+            }
+        }
     }
 
     /// The notes end and ring out.
@@ -245,6 +261,13 @@ pub struct Engine {
     later: Option<(u64, Change)>,
     /// The clock at the last change of file.
     changed: u64,
+    /// The game's tension, for the layers.
+    tension: Tension,
+    /// The player of the fill that plays up to the change that waits.
+    fill: Option<usize>,
+    /// The next beat in the music's file, and the sample it was looked for
+    /// at: a loop goes back before it.
+    beat: (u64, u64),
     /// Music that is an `audio` sound (or a looping `sfx`), as a voice.
     music_sound: Option<Handle>,
     /// The line speaking and the one fading out under it.
@@ -302,6 +325,7 @@ impl Engine {
                 Player::new(seed ^ 0x6d75),
                 Player::new(seed ^ 0x7369),
                 Player::new(seed ^ 0x7374),
+                Player::new(seed ^ 0x6669),
                 Player::new(seed ^ 0x7375),
             ],
             music: 0,
@@ -310,6 +334,9 @@ impl Engine {
             once: false,
             later: None,
             changed: 0,
+            tension: Tension::default(),
+            fill: None,
+            beat: (0, 0),
             music_sound: None,
             speech: Default::default(),
         };
@@ -468,6 +495,13 @@ impl Engine {
                 let at = self.players[self.music].mds.position();
                 if let Some(q) = &mut self.seq {
                     q.ask(&self.bank.suites[s], p, at, c.at);
+                    if self.fill.is_some() && q.waits() {
+                        // the one that plays leads there too
+                        q.no_fill();
+                    } else if let Some(k) = self.fill.take() {
+                        // the change was called off
+                        self.players[k].release();
+                    }
                 }
             }
             _ if now.is_some() && now == song => {}
@@ -495,6 +529,20 @@ impl Engine {
         }
     }
 
+    /// The game's tension (`game … tension QUERY`, D 12.12), 0..100: the
+    /// music's layers follow it, up on a beat and down between phrases.
+    pub fn set_tension(&mut self, percent: f32) {
+        self.tension.set(percent);
+        if self.music().is_none() {
+            self.tension.settle();
+        }
+    }
+
+    /// The tension that the music's layers follow now.
+    pub fn felt_tension(&self) -> f32 {
+        self.tension.felt()
+    }
+
     /// Does a part that the logic asked for once play, or wait to?
     fn interrupted(&self) -> bool {
         self.once && self.players[self.music].on().is_some()
@@ -511,13 +559,52 @@ impl Engine {
         suite::place(s, now, at) - now
     }
 
-    /// The next of the music's players: a silent one, or the oldest.
-    fn turn(&mut self) {
-        let from = self.music;
-        self.music = (1..TURNS)
-            .map(|k| (from + k) % TURNS)
+    /// The next of the music's players: a silent one, or the oldest that
+    /// only rings out.
+    fn free(&self) -> usize {
+        let others = || (1..TURNS).map(|k| (self.music + k) % TURNS);
+        others()
             .find(|&k| self.players[k].song.is_none())
-            .unwrap_or((from + 1) % TURNS);
+            .or_else(|| others().find(|&k| Some(k) != self.fill))
+            .unwrap_or((self.music + 1) % TURNS)
+    }
+
+    fn turn(&mut self) {
+        self.music = self.free();
+    }
+
+    /// Begins the fill whose beat has come (D 12.12): it plays over the part
+    /// up to the change.
+    fn begin_fill(&mut self) {
+        let now = self.players[self.music].mds.position();
+        let Some(q) = self.seq else { return };
+        let Some(f) = q.fill().filter(|f| f.at <= now) else {
+            return;
+        };
+        let k = self.free();
+        let s = &self.bank.suites[q.suite];
+        let part = &s.parts[f.part];
+        let (level, rise) = (
+            self.players[self.music].level,
+            self.players[self.music].rise,
+        );
+        let p = &mut self.players[k];
+        // down to the millisecond, so that its beat is not left out
+        let ms = ((f.from + now - f.at) * 1000 / RATE as u64) as u32;
+        let file = (&part.files[0], part.layers[0]);
+        p.start_file(&self.bank, part.song, file, 0, ms, false);
+        (p.level, p.rise) = (level, rise);
+        p.layer(&self.tension);
+        p.let_go = Some(f.until.saturating_sub(now));
+        self.fill = Some(k);
+        if let Some(q) = &mut self.seq {
+            q.no_fill();
+        }
+    }
+
+    /// The song of the fill that plays, for `rlml audio --cue`.
+    pub fn playing_fill(&self) -> Option<usize> {
+        self.players[self.fill?].song
     }
 
     /// Cross-fades to another song or suite.
@@ -531,7 +618,14 @@ impl Engine {
         let s = &self.bank.songs[i];
         let looped = s.looped && s.part.is_none();
         self.seq = s.part.map(|(s, p)| Seq::new(s, p));
-        self.players[self.music].start(&self.bank, i, fade, from_ms, looped);
+        let p = &mut self.players[self.music];
+        p.start(&self.bank, i, fade, from_ms, looped);
+        if let Some(q) = &self.seq {
+            p.layers = q.layers(&self.bank.suites[q.suite]);
+        }
+        self.tension.settle();
+        p.layer(&self.tension);
+        self.find_beat(0);
         self.changed = self.clock;
     }
 
@@ -539,6 +633,7 @@ impl Engine {
     /// has not let go yet.
     fn end_music(&mut self, fade: u32) {
         self.seq = None;
+        self.fill = None;
         for (k, p) in self.players[..TURNS].iter_mut().enumerate() {
             if p.let_go.is_some() || (k == self.music && p.on().is_some()) {
                 p.held = false;
@@ -546,6 +641,42 @@ impl Engine {
                 p.stop(fade);
             }
         }
+    }
+
+    /// Looks for the music's next beat, `after` samples from now or later.
+    fn find_beat(&mut self, after: u64) {
+        let p = &self.players[self.music];
+        let now = p.mds.position();
+        let song = p.on().and_then(|_| p.mds.song());
+        self.beat = match song {
+            Some(s) if !s.beats.is_empty() => (suite::place(s, now + after, At::Beat), now),
+            _ => (u64::MAX, now),
+        };
+    }
+
+    /// The layers follow the tension when a beat of the music begins.
+    fn beats(&mut self) {
+        let p = &self.players[self.music];
+        let now = p.mds.position();
+        if now < self.beat.1 {
+            self.find_beat(0);
+        }
+        self.beat.1 = now;
+        if now < self.beat.0 {
+            return;
+        }
+        let p = &mut self.players[self.music];
+        let phrase = p.song.and_then(|i| self.bank.songs.get(i));
+        let phrase = phrase.map_or(PHRASE, |s| s.phrase);
+        let what = (p.mds.song()).and_then(|s| suite::beat_at(s, self.beat.0, phrase));
+        if let Some(what) = what {
+            let was = self.tension.felt();
+            self.tension.beat(what);
+            if was != self.tension.felt() {
+                p.layer(&self.tension);
+            }
+        }
+        self.find_beat(1);
     }
 
     /// Samples until something changes in the music, at most `n`.
@@ -557,9 +688,15 @@ impl Engine {
         for p in &self.players[..TURNS] {
             left = left.min(p.let_go.unwrap_or(left));
         }
+        let now = self.players[self.music].mds.position();
         if let Some(at) = self.next_file() {
-            let now = self.players[self.music].mds.position();
             left = left.min(at.0.saturating_sub(now));
+        }
+        if let Some(f) = self.seq.and_then(|q| q.fill()) {
+            left = left.min(f.at.saturating_sub(now));
+        }
+        if self.beat.0 > now {
+            left = left.min(self.beat.0 - now);
         }
         left as usize
     }
@@ -588,6 +725,7 @@ impl Engine {
                 p.release();
             }
         }
+        self.begin_fill();
         // a file may be over at once when the change was late
         for _ in 0..4 {
             let now = self.players[self.music].mds.position();
@@ -600,16 +738,20 @@ impl Engine {
                     let s = &self.bank.suites[n.suite];
                     let file = n.song(s).clone();
                     let i = s.parts[n.part].song;
+                    let layers = n.layers(s);
                     // the pickup that would have begun before now
                     let late = (now + suite::lead(&file)).saturating_sub(at);
                     self.turn();
                     let (level, rise) = (self.players[old].level, self.players[old].rise);
                     let p = &mut self.players[self.music];
                     let ms = (late * 1000 / RATE as u64) as u32;
-                    p.start_file(&self.bank, i, &file, 0, ms, false);
+                    p.start_file(&self.bank, i, (&file, layers), 0, ms, false);
                     (p.level, p.rise) = (level, rise);
+                    p.layer(&self.tension);
                     self.seq = Some(n);
+                    self.fill = None;
                     self.players[old].let_go = Some(at.saturating_sub(now));
+                    self.find_beat(0);
                     self.changed = self.clock;
                 }
                 Next::Over => {
@@ -633,6 +775,7 @@ impl Engine {
         let mut done = 0;
         while done < n {
             self.music_changes();
+            self.beats();
             let step = self.music_step(n - done).max(1);
             for p in &mut self.players {
                 let b = p.bus;

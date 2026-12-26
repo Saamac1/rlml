@@ -53,7 +53,7 @@ fn mini_with(edit: impl FnOnce(&mut String)) -> MemFiles {
     f.game.remove("music/trolls.rlml");
     let g = f.game.get_mut("game.rlml").unwrap();
     *g = g
-        .replace("- music MUSIC_NOW\n", "")
+        .replace("- music MUSIC_NOW\n- tension TENSION_NOW\n", "")
         .replace("include music/*\n", "");
     *g = g.replace(
         "- layout WIDE when width >= 80\n- layout MAIN\n- layout PHONE when portrait and width < 70\n- walk STD.MOVE\n",
@@ -4450,16 +4450,69 @@ fn the_minigames_music_follows_the_rats() {
         .filter_map(|c| match c {
             Cue::Music(n, ..) => n.clone(),
             Cue::MusicCall { name, .. } => name.clone().map(|n| format!("{n}!")),
+            Cue::Tension(t) => Some(t.to_string()),
             _ => None,
         })
         .collect();
+    // the tension goes ahead of the music that starts with it
     assert_eq!(
         sent,
         [
+            "50",
             "SONG.TROLLS.CALM",
+            "70",
             "SONG.TROLLS.FIGHT",
             "SONG.TROLLS.WON!",
+            "0",
             "SONG.TROLLS.CALM"
         ]
     );
+}
+
+#[test]
+fn the_tension_is_a_number_the_music_follows() {
+    use rlml_app::sound::{Cue, Recorder};
+    let with = |query: &str| {
+        let mut f = mini_with_music(&format!(
+            "query MUSIC_NOW() -> name:\n    return none\n\n{query}"
+        ));
+        let g = f.game.get_mut("game.rlml").unwrap();
+        *g = g.replace("- music MUSIC_NOW\n", "- music MUSIC_NOW\n- tension HEAT\n");
+        f
+    };
+    // it is told when it changes, within 0..100
+    let f = with("query HEAT() -> number:\n    return game.turn * 60");
+    let m = model(&f);
+    let mut app = App::new(&m, 7, (40, 12)).unwrap();
+    let cues = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
+    app.set_sound(Some(Box::new(Recorder(cues.clone()))));
+    app.draw();
+    app.tick(ms(5)).unwrap();
+    for k in 1..5 {
+        app.key(key("l"), ms(1000 * k)).unwrap();
+        app.tick(ms(1000 * k + 500)).unwrap();
+    }
+    let told: Vec<u8> = cues
+        .borrow()
+        .iter()
+        .filter_map(|c| match c {
+            Cue::Tension(t) => Some(*t),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(told, [60, 100]);
+    for (query, error) in [
+        (
+            "query HEAT(x: number) -> number:\n    return x",
+            "takes no parameters",
+        ),
+        (
+            "query HEAT() -> name:\n    return none",
+            "gives a number from 0 to 100",
+        ),
+    ] {
+        let r = rlml_core::check_game(&with(query), "game.rlml").1;
+        let e: Vec<String> = r.errors().map(|d| d.to_string()).collect();
+        assert!(e.iter().any(|e| e.contains(error)), "{e:?}");
+    }
 }

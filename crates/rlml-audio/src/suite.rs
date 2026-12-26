@@ -8,6 +8,7 @@
 //! ring out under the next one.
 
 use crate::RATE;
+use crate::layers::Begins;
 use std::sync::Arc;
 
 /// Where a change of music happens.
@@ -46,6 +47,8 @@ pub struct Part {
     /// The part's song in the bank (`SONG.CAVE.FIGHT`).
     pub song: usize,
     pub files: Vec<Arc<midisidious::Song>>,
+    /// Each file's layers.
+    pub layers: Vec<crate::layers::Layers>,
     pub looped: bool,
     pub then: Option<usize>,
 }
@@ -55,6 +58,7 @@ impl PartialEq for Part {
         self.song == o.song
             && self.looped == o.looped
             && self.then == o.then
+            && self.layers == o.layers
             && self.files.len() == o.files.len()
             && self
                 .files
@@ -71,12 +75,14 @@ impl Part {
     }
 }
 
-/// `- PART to PART [via PART] [at WHERE]`.
+/// `- PART to PART [via PART | fill PART] [at WHERE]`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Move {
     pub from: usize,
     pub to: usize,
     pub via: Option<usize>,
+    /// A part that plays over the old one up to the change.
+    pub fill: Option<usize>,
     pub at: Option<At>,
 }
 
@@ -111,11 +117,57 @@ pub(crate) fn place(s: &midisidious::Song, now: u64, at: At) -> u64 {
     }
 }
 
+/// Does a beat begin at this sample, and with it a bar or a phrase of
+/// `phrase` bars?
+pub(crate) fn beat_at(s: &midisidious::Song, at: u64, phrase: u8) -> Option<Begins> {
+    let k = s.beats.partition_point(|b| samples(b.ms) < at);
+    let b = s.beats.get(k)?;
+    let bars = || s.beats[..k].iter().filter(|b| b.bar).count();
+    (samples(b.ms) == at).then(|| match b.bar {
+        true if bars() % phrase.max(1) as usize == 0 => Begins::Phrase,
+        true => Begins::Bar,
+        false => Begins::Beat,
+    })
+}
+
+/// Where a fill begins over a file for a change at `at`, and the sample of
+/// the fill there: on the first beat from `now` on from which the rest of
+/// the fill ends at the change. `None` when no beat is left.
+pub(crate) fn fill_from(
+    s: &midisidious::Song,
+    fill: &midisidious::Song,
+    now: u64,
+    at: u64,
+) -> Option<(u64, u64)> {
+    let all = end(fill);
+    let k = s.beats.partition_point(|b| samples(b.ms) < now);
+    s.beats[k..]
+        .iter()
+        .map(|b| samples(b.ms))
+        .take_while(|b| *b < at)
+        // the tempo's rounding may leave the last bar a hair longer
+        .find(|b| at - b <= all + 64)
+        .map(|b| (b, all.saturating_sub(at - b)))
+}
+
+/// A fill that waits for its beat.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Fill {
+    pub part: usize,
+    /// The sample of the file that plays where it begins, and its own.
+    pub at: u64,
+    pub from: u64,
+    /// The sample of the file that plays where it ends.
+    pub until: u64,
+}
+
 /// A change that waits.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Want {
     part: usize,
     via: Option<usize>,
+    /// Until it begins.
+    fill: Option<Fill>,
     /// The sample of the file that plays.
     at: u64,
 }
@@ -155,6 +207,11 @@ impl Seq {
         &files[self.file.min(files.len() - 1)]
     }
 
+    pub fn layers(&self, s: &Suite) -> crate::layers::Layers {
+        let p = &s.parts[self.part];
+        p.layers[self.file.min(p.layers.len() - 1)]
+    }
+
     /// Asks for a part while sample `now` of the file plays. The part it
     /// already goes to changes nothing, and the one that plays calls off a
     /// change that waits.
@@ -169,11 +226,42 @@ impl Seq {
         }
         let rule = s.moves.iter().find(|m| m.from == self.part && m.to == part);
         let at = at.or(rule.and_then(|m| m.at)).unwrap_or(At::Bar);
+        let to = place(self.song(s), now, at);
+        // a change that comes at once has no time for a fill
+        let fill = rule.and_then(|m| m.fill);
+        let fill = fill.filter(|_| matches!(at, At::Bar | At::End));
+        let fill = fill.and_then(|part| {
+            let (at, from) = fill_from(self.song(s), &s.parts[part].files[0], now, to)?;
+            Some(Fill {
+                part,
+                at,
+                from,
+                until: to,
+            })
+        });
         self.want = Some(Want {
             part,
             via: rule.and_then(|m| m.via),
-            at: place(self.song(s), now, at),
+            fill,
+            at: to,
         });
+    }
+
+    /// Does a change wait?
+    pub fn waits(&self) -> bool {
+        self.want.is_some()
+    }
+
+    /// The fill that waits for its beat.
+    pub fn fill(&self) -> Option<Fill> {
+        self.want?.fill
+    }
+
+    /// The fill has begun, or is not to.
+    pub fn no_fill(&mut self) {
+        if let Some(w) = &mut self.want {
+            w.fill = None;
+        }
     }
 
     /// What plays next, and the sample of this file where it takes over.
@@ -221,6 +309,9 @@ impl Seq {
                 Some(Want {
                     part: find(w.part)?,
                     via: w.via.and_then(&find),
+                    fill: w
+                        .fill
+                        .and_then(|f| find(f.part).map(|part| Fill { part, ..f })),
                     at: w.at,
                 })
             }),

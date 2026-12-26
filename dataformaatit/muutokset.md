@@ -4,6 +4,8 @@
 
 Uusin ensin. Lisää uusi merkintä listan alkuun.
 
+**Muutokset 26.12.2026 (jännitys ja kerrokset):** rivi `layer "RAITA" from P%` tuo kappaleen raidan mukaan, kun pelin jännitys nousee. Siirtymärivin `fill OSA` soittaa täytteen vanhan osan päällä vaihtoon asti. Rivi `phrase N` kertoo säkeen pituuden, jonka lopussa raita lähtee. `game`-lohkon uusi kenttä `tension KYSELY` antaa jännityksen (luku [12.12](12-aanten-ilmoitukset.md#jännitys-ja-kerrokset)).
+
 **Muutokset 26.12.2026 (GM-pankki ja scifi-jouset):** uusi midisidious tuo äänipankin nimen `gm` (luku [12.9](12-aanten-ilmoitukset.md#129-midi-kappaleet-ja-soittimet)). Pankin `scifi` jouset (41–45 ja 49–50) soivat täyteläisemmin ja alkavat nopeammin, joten vanhat `attack`- ja `release`-korjaukset niille kannattaa poistaa.
 
 **Muutokset 26.12.2026 (kappaleen osat):** uusi lohko `suite` kokoaa MIDI-tiedostot osiksi, jotka vaihtuvat seuraavan tahdin alussa (luku [12.12](12-aanten-ilmoitukset.md#1212-kappaleen-osat-ja-tahti)). Funktio `music` sai parametrin `at`. Kaiutin seuraa nyt soivan kappaleen tempoa, kuten luku 12.11 lupaa. Aiemmin se soi aina tempossa 120.

@@ -1,6 +1,6 @@
 # RLML-reagoiva musiikki: osat, tahti ja jännitys
 
-**Tila 26.12.2026: vaihe 1 on toteutettu, vaiheet 2–4 eivät.** Osien ja tahtivaihdon ajatus on käyttäjän. Käyttäjä hyväksyi luvun [Päätökset](#päätökset) suositukset. Kun vaihe on tehty, sen syntaksi siirtyy lukuun [D 12](dataformaatit/12-aanten-ilmoitukset.md) ja funktiot lukuun [M 9.3](moottori/09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot).
+**Tila 26.12.2026: vaiheet 1 ja 2 on toteutettu, vaiheet 3 ja 4 eivät.** Osien ja tahtivaihdon ajatus on käyttäjän. Käyttäjä hyväksyi luvun [Päätökset](#päätökset) suositukset. Kun vaihe on tehty, sen syntaksi siirtyy lukuun [D 12](dataformaatit/12-aanten-ilmoitukset.md) ja funktiot lukuun [M 9.3](moottori/09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot).
 
 ## Tavoite
 
@@ -83,7 +83,7 @@ midisidious lukee tahtilajin ja säilyttää tempon:
 - **Osan pituus on täysiä tahteja.** Vajaa viimeinen tahti täydentyy tauolla, ja silmukka palaa täsmälleen tahtiviivalle. Nykyinen silmukka on yhden näytteen pidempi, kun viimeinen nuotti päättyy kappaleen loppuun. Osien silmukassa ero poistuu.
 - **Kohotahti** ilmoitetaan merkillä `start` siihen, mistä ensimmäinen täysi tahti alkaa. Vaihdossa kohotahti soi vanhan osan viimeisen tahdin päällä, jos se ehtii.
 
-**Vaihto** käyttää kolmea vuorottelevaa musiikkisoitinta, jotta edellisen osan loppusointi ei katkea nopeassa vaihdossa. Moottori laskee seuraavan vaihtokohdan näytteen tarkkuudella, ja uusi osa alkaa toisella soittimella juuri siitä. Vanhasta osasta ei enää lueta nuotteja, mutta soivat äänet sammuvat omalla vaimenemisellaan ja kaiku soi loppuun. midisidious tarvitsee tätä varten pysäytyksen, joka vapauttaa nuotit häivyttämättä niitä (`release`).
+**Vaihto** käyttää neljää vuorottelevaa musiikkisoitinta, jotta edellisen osan loppusointi ei katkea nopeassa vaihdossa. Moottori laskee seuraavan vaihtokohdan näytteen tarkkuudella, ja uusi osa alkaa toisella soittimella juuri siitä. Vanhasta osasta ei enää lueta nuotteja, mutta soivat äänet sammuvat omalla vaimenemisellaan ja kaiku soi loppuun. midisidious tarvitsee tätä varten pysäytyksen, joka vapauttaa nuotit häivyttämättä niitä (`release`).
 
 Moottori ei varaa eikä vapauta muistia äänisäikeessä. Kaikki osat ladataan valmiiksi, ja vaihto on vain indeksin vaihto.
 
@@ -103,12 +103,12 @@ game …
 
 - Raita soi koko ajan mutta on hiljaa rajan alla, joten se tulee mukaan tahdissa ja oikeasta kohdasta. Myös tavallinen `midi` ottaa rivin `layer`.
 - Rivi koskee kaikkia osia, joissa on sen niminen raita. Jos nimi ei löydy mistään osasta, lataus antaa virheen, joka luettelee raidat.
-- **Nousu ja lasku.** Kerros nousee seuraavalla iskulla ja laskee vasta, kun jännitys on ollut rajan alla kaksi täyttä tahtia. Näin musiikki ei sahaa rajan molemmin puolin.
+- **Nousu ja lasku.** Kerros nousee seuraavalla iskulla ja laskee säkeen (neljä tahtia tai rivin `phrase N` mukaan) tai tiedoston lopussa, kun jännitys on ollut rajan alla kaksi täyttä tahtia. Näin musiikki ei sahaa rajan molemmin puolin.
 - Kerroksen yksikkö on MIDI-kanava, joten kerroksia on enintään 16. Saman kanavan raidat kuuluvat samaan kerrokseen, ja eri rajat niille ovat latausvirhe.
 - Hiljainenkin kerros kuluttaa laskentaa ja ääniä. Musiikin 32 ääntä soitinta kohti rajoittaa tiheitä kappaleita.
 - Laulu (`sing`) ei kuulu kerroksiin ensimmäisessä versiossa. Se voi soida `midi`-kappaleessa kuten nyt mutta ei `suite`-osassa.
 
-midisidious saa funktion `set_level(kanava, taso, liuku)`. Taso kertoo kanavan voimakkuuden MIDI-ohjainten (CC 7 ja 11) päälle eikä muuta niitä.
+midisidious saa funktion `set_heard(kanava, kuuluuko)`. Hiljennettäessä soivat nuotit soivat loppuun, ja vasta uudet alkavat hiljaa.
 
 ## 4. Kuuntelu ilman peliä
 
@@ -127,8 +127,9 @@ Komento kertoo jokaisesta vaihdosta, milloin sitä pyydettiin ja missä tahdissa
    - midisidious: tahtilaji, tempo, tahtikartta, `release`, silmukka täysiin tahteihin.
    - RLML: `suite`, `part`, siirtymät, `music(…, at:)`, `check`, `rlml audio --cue` ja kaiuttimen tempo.
    - Kuunneltava näyte: osat vaihtuvat keskeltä tahtia pyydettyinä.
-   - *Tehty:* syntaksi on luvussa [D 12.12](dataformaatit/12-aanten-ilmoitukset.md#1212-kappaleen-osat-ja-tahti) ja kokeilukappale minipelissä (`esimerkit/mini/music`), jossa kysely valitsee osan rottien mukaan. Nousu alkaa seuraavalla iskulla (käyttäjän päätös).
-2. **Jännitys ja kerrokset.** `set_level`, `layer`, `tension` ja näyte, jossa jännitys nousee ja laskee.
+   - *Tehty:* syntaksi on luvussa [D 12.12](dataformaatit/12-aanten-ilmoitukset.md#1212-kappaleen-osat-ja-tahti) ja kokeilukappale minipelissä (`esimerkit/mini/music`), jossa kysely valitsee osan rottien mukaan.
+2. **Jännitys ja kerrokset.** `set_heard`, `layer`, `phrase`, `tension` ja näyte, jossa jännitys nousee ja laskee.
+   - *Tehty:* syntaksi on luvussa [D 12.12](dataformaatit/12-aanten-ilmoitukset.md#jännitys-ja-kerrokset). Täyte (`fill`) vie toiseen osaan seuraavan tahdin alussa (käyttäjän ajatus). Kerros lähtee vasta säkeen lopussa, ei keskellä säettä (käyttäjän palaute). Minipelin musiikissa on kerrokset, ja kysely `TENSION_NOW` laskee jännityksen rotista.
 3. **Stingerit iskulle.** `stinger(…, at:)`.
 4. **Peli.** Luolasto-esimerkki (`esimerkit/luolasto`) saa kokonaisuuden ja kyselyt. Kokeilu selaimessa ja puhelimella.
 
@@ -159,7 +160,7 @@ Griegin *Vuorenpeikkojen luolassa* (1875) sovitettuna fantasy-pankille: hiipivä
 Käyttäjä hyväksyi nämä 26.12.2026.
 
 1. **Vaihtokohdan oletus:** `bar`. Vaihtoehto on `beat`, joka on nopeampi mutta katkaisee useammin sävelen kesken.
-2. **Jännityksen lasku:** kahden rauhallisen tahdin jälkeen. Vaihtoehto on heti seuraavassa tahdissa.
+2. **Jännityksen lasku:** kahden rauhallisen tahdin jälkeen, säkeen lopussa. Vaihtoehto on heti seuraavassa tahdissa.
 3. **Kokeilukappale:** *Vuorenpeikkojen luolassa*. Vaihtoehto on jokin jo sovitetuista kappaleista.
 4. **midisidiouksen C-versio:** muutokset tehdään ensin vain Rust-versioon, jota RLML käyttää.
 
