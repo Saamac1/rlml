@@ -4472,6 +4472,66 @@ fn the_minigames_music_follows_the_rats() {
     );
 }
 
+/// The dungeon's music follows the depth, the map, the rats and death.
+#[test]
+fn the_dungeons_music_follows_the_place_and_the_rats() {
+    use rlml_app::sound::{Cue, Recorder};
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    // what the state chooses at the start, with these edits in the game
+    let first = |edits: &[(&str, &str, &str)]| -> Vec<String> {
+        let mut f = MemFiles::default();
+        read_tree(&repo, &repo.join("lib"), &mut f.engine);
+        let game = repo.join("esimerkit/luolasto");
+        read_tree(&game, &game, &mut f.game);
+        for (file, from, to) in edits {
+            let text = f.game.get_mut(*file).unwrap();
+            assert!(text.contains(from), "{file}: {from}");
+            *text = text.replace(from, to);
+        }
+        let m = model(&f);
+        let mut app = App::new(&m, 7, (40, 12)).unwrap();
+        let cues = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
+        app.set_sound(Some(Box::new(Recorder(cues.clone()))));
+        app.draw();
+        app.tick(ms(5)).unwrap();
+        let sent = cues.borrow();
+        sent.iter()
+            .filter_map(|c| match c {
+                Cue::Music(n, ..) => n.clone(),
+                Cue::Tension(t) => Some(t.to_string()),
+                _ => None,
+            })
+            .collect()
+    };
+    let maps = "maps/luolasto.rlml";
+    let no_rats = (
+        maps,
+        "scatter(RAT, count: depth..depth + 2, ",
+        "scatter(RAT, count: 0..0, ",
+    );
+    let near = "    spawn(RAT, at: (near(label(ARRIVE), 1) and at(FLOOR) - label(ARRIVE)).choose())\n    require STD.REACHABLE";
+    let rat = (maps, "    require STD.REACHABLE", near);
+    let at_depth = |to| ("game.rlml", "- now number default 1", to);
+    assert_eq!(first(&[no_rats]), ["SONG.PICTURES.CALM"]);
+    assert_eq!(
+        first(&[no_rats, at_depth("- now number default 3")]),
+        ["26", "SONG.PICTURES.CALM"],
+        "deeper is tenser"
+    );
+    assert_eq!(first(&[no_rats, rat]), ["65", "SONG.PICTURES.FIGHT"]);
+    assert_eq!(
+        first(&[
+            no_rats,
+            (
+                "game.rlml",
+                "- start DUNGEON\n- at ARRIVE",
+                "- start SURFACE\n- at CAVE_EXIT"
+            ),
+        ]),
+        ["60", "SONG.PICTURES.SURFACE"]
+    );
+}
+
 #[test]
 fn the_tension_is_a_number_the_music_follows() {
     use rlml_app::sound::{Cue, Recorder};

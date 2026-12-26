@@ -1,0 +1,116 @@
+# Musiikki
+
+> Modest Musorgskin *Näyttelykuvia* (1874) reagoivana musiikkina (D 12.12).
+> Osat ovat lyhyitä MIDI-tiedostoja, jotka `tee.py` tekee. Luolassa soi
+> *Katakombit*, taistelussa *Baba Jaga*, voitossa *Kiovan suuri portti*,
+> pinnalla *Promenadi* ja kuollessa *Con mortuis in lingua mortua*.
+> Vaihdot voi kuunnella ilman peliä:
+> `rlml audio esimerkit/luolasto/music/kuvia.rlml SONG.PICTURES --cue "12s FIGHT, 40s WON"`.
+
+bus 2 role music
+bus 5 role music
+
+suite SONG.PICTURES bus 2 bank fantasy gain 190%
+- song reverb 0.8 room 0.85
+- program 48 volume 1.856 wave modal attack 0 sustain 1 material plank decay 0.45 hardness 0.35 release 0.4 strike 0.4 scatter 0.1
+- program 117 volume 3 wave modal attack 0 sustain 1 material plank decay 1.2 hardness 0.2 release 0.5 strike 0.48 scatter 0.1
+- program 53 volume 0.5 morph 0.75 cutoff 4500
+- program 61 attack 0.012 vel_attack 0
+- part CALM "katakombit.mid" loop
+- part LIFT "taytto.mid"
+- part FIGHT "baba-a.mid" "baba-b.mid" "baba-c.mid" "baba-d.mid" "baba-e.mid" "baba-f.mid" loop
+- part WON "portti.mid"
+- part SURFACE "promenadi.mid" loop
+- part DEAD "con-mortuis.mid"
+- CALM to FIGHT fill LIFT
+- CALM to SURFACE at beat
+- SURFACE to CALM at beat
+- SURFACE to FIGHT at beat
+- WON to FIGHT at beat
+- CALM to DEAD at beat
+- FIGHT to DEAD at beat
+- DEAD to CALM at beat
+- DEAD to FIGHT at beat
+- layer "Nakkarat" from 10%
+- layer "Luut" from 25%
+- layer "Vielle" from 45%
+- layer "Skalmeija" from 60%
+- layer "Sotarumpu" from 70%
+- layer "Tiu'ut" from 80%
+- layer "Torvet" from 90%
+- vary all low 900hz..12khz
+- vary all reverb 100%..20%
+- vary "Skalmeija" detune 0c..10c
+
+## Iskut musiikin päälle
+
+> `stinger` soittaa nämä kerran musiikin päälle, seuraavalla iskulla, ja
+> musiikki painuu hetkeksi niiden alle (`duck`). Rivi `fit` hakee iskun
+> sävelet musiikin sen hetkisestä soinnusta.
+
+midi "tappo.mid" as SONG.KILL bus 5 bank fantasy gain 100%
+- fit SONG.PICTURES except "Sotarumpu" "Tiu'ut"
+- song reverb 0.4 room 0.8
+- program 48 volume 1.856 wave modal attack 0 sustain 1 material plank decay 0.45 hardness 0.35 release 0.4 strike 0.4 scatter 0.1
+- program 117 volume 3 wave modal attack 0 sustain 1 material plank decay 1.2 hardness 0.2 release 0.5 strike 0.48 scatter 0.1
+- program 61 attack 0.012 vel_attack 0
+
+midi "portaat.mid" as SONG.STAIRS bus 5 bank fantasy gain 140%
+- fit SONG.PICTURES
+- song reverb 0.6 room 0.8
+
+duck 2 under SONG.KILL to 60% attack 20ms release 500ms
+duck 2 under SONG.STAIRS to 65% attack 60ms release 800ms
+
+## Milloin mikäkin osa ja soitin soi
+
+> Rauhassa jännitys (`TENSION_NOW`) kasvaa syvyyden mukaan: ensimmäisellä
+> tasolla soivat vain gambat, munkit ja kello, toisella tulee sydämen syke,
+> kolmannella luiden kolina ja viidennellä viellen vapina. Kaukaa näkevä
+> rotta tuo ne kaikki heti.
+
+> Taistelu alkaa, kun rotta näkee sankarin enintään `DANGER` askeleen
+> päästä. Soittimia tulee lisää rottien ja haavojen mukaan. Kun viimeinen
+> uhkaava rotta kuolee, `WON` soi kerran. Jos muita jää, tapon merkkinä on
+> `SONG.KILL`.
+
+constants
+- DANGER 3
+
+```roguescript
+query THREATS() -> collection:
+    return entities() where it is RAT and distance(it, player) <= DANGER and sees(it, player)
+
+query MUSIC_NOW() -> name:
+    if player has no HP:
+        return SONG.PICTURES.DEAD
+    if THREATS().count > 0:
+        return SONG.PICTURES.FIGHT
+    if map == SURFACE:
+        return SONG.PICTURES.SURFACE
+    return SONG.PICTURES.CALM
+
+query TENSION_NOW() -> number:
+    if player has no HP:
+        return 60
+    threats = THREATS().count
+    if threats > 0:
+        hurt = 0
+        if player.HP.now * 2 <= player.HP.max:
+            hurt = 20
+        return min(100, 50 + threats * 15 + hurt)
+    if map == SURFACE:
+        return 60
+    if (entities() where it is RAT and sees(it, player)).count > 0:
+        return 50
+    return min(50, (game.DEPTH.now - 1) * 13)
+
+after STD.DIED(victim, killer) as VICTORY when killer == player and victim is RAT:
+    if (THREATS() where it != victim).count == 0:
+        music(SONG.PICTURES.WON)
+    else:
+        stinger(SONG.KILL, at: "beat")
+
+after arrive(who, map, p) as STAIRS_SOUND when who == player and game.turn > 0:
+    stinger(SONG.STAIRS, at: "beat")
+```
