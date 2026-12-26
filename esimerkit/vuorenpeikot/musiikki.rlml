@@ -13,4 +13,4 @@ suite SONG.TROLLS bank fantasy gain 150%
 - part RISE "nousu.mid" then FIGHT
 - part FIGHT "raivo-a.mid" "raivo-a.mid" "raivo-b.mid" "raivo-a.mid" loop
 - part WON "loppu.mid"
-- CALM to FIGHT via RISE
+- CALM to FIGHT via RISE at beat
