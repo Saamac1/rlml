@@ -44,6 +44,7 @@ enum Block {
     Game,
     /// A `midi` song and the settings its items add.
     Midi(Box<MidiDef>),
+    Suite(Box<SuiteDef>),
     /// An `instrument` and its settings so far.
     Instrument(Box<InstrumentDef>),
     /// A block this reader does not know, or a sub-block it skips.
@@ -68,6 +69,33 @@ struct MidiDef {
     sing: Vec<Sing>,
     /// `sing from "FILE"`: the words and melodies are another file's.
     sing_from: Option<std::path::PathBuf>,
+}
+
+/// A `suite` as read, until its items end (D 12.12).
+#[derive(Debug)]
+struct SuiteDef {
+    /// The name, bus, gain, bank and settings, as of a `midi`.
+    midi: MidiDef,
+    parts: Vec<PartDef>,
+    moves: Vec<MoveDef>,
+}
+
+#[derive(Debug)]
+struct PartDef {
+    name: String,
+    files: Vec<std::path::PathBuf>,
+    looped: bool,
+    then: Option<String>,
+    line: usize,
+}
+
+#[derive(Debug)]
+struct MoveDef {
+    from: String,
+    to: String,
+    via: Option<String>,
+    at: Option<crate::suite::At>,
+    line: usize,
 }
 
 /// `- sing ["TRACK"] [VOICE] [gain P%] [pan P%] [with melody]` as read.
@@ -443,6 +471,10 @@ impl Reader {
                 self.finish_midi(*m);
                 Block::None
             }
+            Block::Suite(d) => {
+                self.finish_suite(*d);
+                Block::None
+            }
             Block::Instrument(d) => {
                 self.finish_instrument(*d);
                 Block::None
@@ -458,6 +490,7 @@ impl Reader {
             Block::Curve(c, rows) => self.finish_curve(c, rows),
             Block::Wave(n, rows) => self.finish_wave(n, rows),
             Block::Midi(m) => self.finish_midi(*m),
+            Block::Suite(d) => self.finish_suite(*d),
             Block::Instrument(d) => self.finish_instrument(*d),
             _ => {}
         }
@@ -765,17 +798,27 @@ impl Reader {
             return Block::Other;
         };
         let name = self.full(name);
-        let mut m = MidiDef {
+        let mut m = self.midi_def(&name, self.path(file));
+        let what = format!("midi … as {name}");
+        if !self.song_fields(&mut m, &what, &toks[2..], true) {
+            return Block::Other;
+        }
+        Block::Midi(Box::new(m))
+    }
+
+    fn midi_def(&self, name: &str, path: std::path::PathBuf) -> MidiDef {
+        MidiDef {
             song: Song {
-                name: name.clone(),
+                name: name.to_string(),
                 song: Default::default(),
                 bus: 0,
                 gain: 1.0,
                 looped: false,
                 loop_from: 0,
                 singing: None,
+                part: None,
             },
-            path: self.path(file),
+            path,
             file: self.file.clone(),
             line: self.line,
             loop_from: None,
@@ -784,37 +827,41 @@ impl Reader {
             preload: false,
             sing: vec![],
             sing_from: None,
-        };
-        let mut i = 2;
+        }
+    }
+
+    /// The fields of a `midi` or `suite` header after its name.
+    fn song_fields(&mut self, m: &mut MidiDef, what: &str, toks: &[&str], loops: bool) -> bool {
+        let mut i = 0;
         while i < toks.len() {
             let arg = toks.get(i + 1).copied().unwrap_or("");
             match toks[i] {
-                "loop" => m.song.looped = true,
+                "loop" if loops => m.song.looped = true,
                 "from" if m.song.looped => {
                     let Some(v) = self.get(arg, &[Kind::Time]) else {
-                        return Block::Other;
+                        return false;
                     };
                     if v.is_range() {
-                        self.err("`midi`: a loop's time is not a range");
-                        return Block::Other;
+                        self.err(format!("`{what}`: a loop's time is not a range"));
+                        return false;
                     }
                     m.loop_from = Some((v.lo * 1000.0).round() as u32);
                     i += 1;
                 }
                 "bus" => {
                     let Some(b) = self.get_bus(arg) else {
-                        return Block::Other;
+                        return false;
                     };
                     m.song.bus = b;
                     i += 1;
                 }
                 "gain" => {
                     let Some(g) = self.get(arg, &[Kind::Percent]) else {
-                        return Block::Other;
+                        return false;
                     };
                     if g.is_range() {
-                        self.err("`midi`: its gain is not a range");
-                        return Block::Other;
+                        self.err(format!("`{what}`: its gain is not a range"));
+                        return false;
                     }
                     m.song.gain = g.lo;
                     i += 1;
@@ -824,13 +871,13 @@ impl Reader {
                     i += 1;
                 }
                 f => {
-                    self.err(format!("`midi … as {name}`: unknown field `{f}`"));
-                    return Block::Other;
+                    self.err(format!("`{what}`: unknown field `{f}`"));
+                    return false;
                 }
             }
             i += 1;
         }
-        Block::Midi(Box::new(m))
+        true
     }
 
     /// `- SECTION KEY VALUE …`: the section as in `.mid.cfg` (`song`,
@@ -1177,6 +1224,297 @@ impl Reader {
         });
     }
 
+    /// `suite NAME [bus N] [gain P%] [bank B]` (D 12.12): a song of parts.
+    fn suite(&mut self, toks: &[&str]) -> Block {
+        let Some(name) = toks.get(1) else {
+            self.err("`suite` is `suite NAME [bus N] [gain P%] [bank B]`");
+            return Block::Other;
+        };
+        let mut midi = self.midi_def(&self.full(name), Default::default());
+        if !self.song_fields(&mut midi, &format!("suite {name}"), &toks[2..], false) {
+            return Block::Other;
+        }
+        Block::Suite(Box::new(SuiteDef {
+            midi,
+            parts: vec![],
+            moves: vec![],
+        }))
+    }
+
+    /// `- part NAME "FILE"… [loop | then PART]`, `- PART to PART [via PART]
+    /// [at now|beat|bar|end]`, or a setting for all the files as in `midi`.
+    fn suite_item(&mut self, d: &mut SuiteDef, item: &str, toks: &[&str]) {
+        let name = d.midi.song.name.clone();
+        let line = self.line;
+        if toks.first() == Some(&"part") {
+            let Some(words) = words(item.trim_start().trim_start_matches("part")) else {
+                self.err(format!("`{name}`: a part has a quote without its pair"));
+                return;
+            };
+            let Some(Word::Plain(part)) = words.first().copied() else {
+                self.err(format!("`{name}`: a part is `part NAME \"FILE\"…`"));
+                return;
+            };
+            let mut p = PartDef {
+                name: part.to_string(),
+                files: vec![],
+                looped: false,
+                then: None,
+                line,
+            };
+            let mut i = 1;
+            while i < words.len() {
+                match (words[i], words.get(i + 1)) {
+                    (Word::Quoted(f), _) => p.files.push(self.path(f)),
+                    (Word::Plain("loop"), _) => p.looped = true,
+                    (Word::Plain("then"), Some(Word::Plain(t))) => {
+                        p.then = Some(t.to_string());
+                        i += 1;
+                    }
+                    (Word::Plain(f), _) => {
+                        self.err(format!(
+                            "`{name}.{part}`: unknown field `{f}`: \
+                             `part NAME \"FILE\"… [loop | then PART]`"
+                        ));
+                        return;
+                    }
+                }
+                i += 1;
+            }
+            let wrong = if p.files.is_empty() {
+                Some("needs a \"FILE\"")
+            } else if p.looped && p.then.is_some() {
+                Some("either loops or goes on, not both")
+            } else if d.parts.iter().any(|x| x.name == p.name) {
+                Some("is in the suite already")
+            } else {
+                None
+            };
+            match wrong {
+                Some(w) => self.err(format!("`{name}.{part}` {w}")),
+                None => d.parts.push(p),
+            }
+            return;
+        }
+        if toks.get(1) == Some(&"to") {
+            let mut m = MoveDef {
+                from: toks[0].to_string(),
+                to: toks.get(2).copied().unwrap_or("").to_string(),
+                via: None,
+                at: None,
+                line,
+            };
+            let mut i = 3;
+            while i < toks.len() {
+                match (toks[i], toks.get(i + 1)) {
+                    ("via", Some(v)) => m.via = Some(v.to_string()),
+                    ("at", Some(w)) => {
+                        m.at = crate::suite::At::from_word(w);
+                        if m.at.is_none() {
+                            self.err(format!(
+                                "`{name}`: `at {w}`: it is `now`, `beat`, `bar` or `end`"
+                            ));
+                            return;
+                        }
+                    }
+                    (f, _) => {
+                        self.err(format!(
+                            "`{name}`: unknown field `{f}`: \
+                             `PART to PART [via PART] [at now|beat|bar|end]`"
+                        ));
+                        return;
+                    }
+                }
+                i += 2;
+            }
+            if d.moves.iter().any(|x| x.from == m.from && x.to == m.to) {
+                self.err(format!(
+                    "`{name}`: `{} to {}` is there already",
+                    m.from, m.to
+                ));
+                return;
+            }
+            d.moves.push(m);
+            return;
+        }
+        if toks.first() == Some(&"sing") {
+            self.err(format!("`{name}`: a suite does not `sing` yet"));
+            return;
+        }
+        self.midi_item(&mut d.midi, item, toks);
+    }
+
+    fn finish_suite(&mut self, d: SuiteDef) {
+        let SuiteDef { midi, parts, moves } = d;
+        let (file, name) = (midi.file.clone(), midi.song.name.clone());
+        let fail = |r: &mut Reader, line: usize, text: String| {
+            r.errors.push(Note {
+                file: file.clone(),
+                line,
+                text: format!("`{name}`: {text}"),
+            })
+        };
+        if parts.is_empty() {
+            fail(self, midi.line, "a suite needs a `part`".into());
+            return;
+        }
+        let index = |n: &str| parts.iter().position(|p| p.name == n);
+        let no_part = |n: &str| {
+            let all: Vec<String> = parts.iter().map(|p| format!("`{}`", p.name)).collect();
+            format!("no part `{n}`; the suite has {}", all.join(", "))
+        };
+        let before = self.errors.len();
+        let banks = midisidious::Banks::builtin();
+        // a file in many parts is read once
+        let mut read: HashMap<std::path::PathBuf, std::sync::Arc<midisidious::Song>> =
+            HashMap::new();
+        let mut made = vec![];
+        for p in &parts {
+            let mut files = vec![];
+            for path in &p.files {
+                if let Some(s) = read.get(path) {
+                    files.push(s.clone());
+                    continue;
+                }
+                let data = match self.bytes(path) {
+                    Ok(x) => x,
+                    Err(e) => {
+                        fail(self, p.line, format!("{}: {e}", path.display()));
+                        continue;
+                    }
+                };
+                let cfg = self.settings_beside(&name, path, &file, p.line);
+                let shown = path.file_name().unwrap_or_default().to_string_lossy();
+                let options = midisidious::SongOptions {
+                    bank: midi.bank.clone(),
+                    sections: midi.sections.clone(),
+                    sections_file: Some(ITEMS.to_string()),
+                    ..Default::default()
+                };
+                match midisidious::load_song(&shown, &data, cfg.as_deref(), &banks, &options) {
+                    Ok(s) if s.beats.is_empty() => {
+                        fail(self, p.line, format!("{shown} has no bars (SMPTE time)"));
+                    }
+                    Ok(s) => {
+                        let s = std::sync::Arc::new(s);
+                        read.insert(path.clone(), s.clone());
+                        files.push(s);
+                    }
+                    Err(e) => {
+                        self.mds_error(&file, p.line, &name, &e);
+                        // a setting is all the files': its error is told once
+                        let new = self.errors.pop();
+                        self.errors.extend(new.filter(|n| !self.errors.contains(n)));
+                    }
+                }
+            }
+            let then = p.then.as_deref().and_then(|t| {
+                if index(t).is_none() {
+                    fail(self, p.line, no_part(t));
+                }
+                index(t)
+            });
+            made.push((files, then));
+        }
+        let mut rules = vec![];
+        for m in &moves {
+            let mut find = |n: &str| {
+                if index(n).is_none() {
+                    fail(self, m.line, no_part(n));
+                }
+                index(n)
+            };
+            let via = m.via.as_deref().map(&mut find);
+            if let (Some(from), Some(to), None | Some(Some(_))) = (find(&m.from), find(&m.to), via)
+            {
+                rules.push(crate::suite::Move {
+                    from,
+                    to,
+                    via: via.flatten(),
+                    at: m.at,
+                });
+            }
+        }
+        if self.errors.len() > before {
+            return;
+        }
+        let k = self
+            .bank
+            .suites
+            .iter()
+            .position(|s| s.name == name)
+            .unwrap_or(self.bank.suites.len());
+        // the parts of a suite this one replaces are its own no more
+        for s in &mut self.bank.songs {
+            if s.part.is_some_and(|(s, _)| s == k) {
+                s.part = None;
+            }
+        }
+        let mut suite = crate::suite::Suite {
+            name: name.clone(),
+            parts: vec![],
+            moves: rules,
+        };
+        for (i, (p, (files, then))) in parts.iter().zip(made).enumerate() {
+            let song = Song {
+                name: format!("{name}.{}", p.name),
+                song: files[0].clone(),
+                part: Some((k, i)),
+                looped: p.looped,
+                ..midi.song.clone()
+            };
+            if i == 0 {
+                self.bank.add_song(Song {
+                    name: name.clone(),
+                    ..song.clone()
+                });
+            }
+            let song = self.bank.add_song(song);
+            suite.parts.push(crate::suite::Part {
+                song,
+                files,
+                looped: p.looped,
+                then,
+            });
+        }
+        if k < self.bank.suites.len() {
+            self.bank.suites[k] = suite;
+        } else {
+            self.bank.suites.push(suite);
+        }
+    }
+
+    /// The `.mid.cfg` beside a MIDI file, if there is one.
+    fn settings_beside(
+        &mut self,
+        name: &str,
+        path: &std::path::Path,
+        file: &str,
+        line: usize,
+    ) -> Option<String> {
+        let beside = |r: &Reader, suffix: &str| {
+            let mut p = path.to_path_buf().into_os_string();
+            p.push(suffix);
+            r.bytes(std::path::Path::new(&p))
+                .ok()
+                .and_then(|b| String::from_utf8(b).ok())
+        };
+        beside(self, ".cfg").or_else(|| {
+            // the name before 23.12.2026
+            let old = beside(self, ".himmeli.cfg")?;
+            let at = path.file_name().unwrap_or_default().to_string_lossy();
+            self.warnings.push(Note {
+                file: file.to_string(),
+                line,
+                text: format!(
+                    "`{}`: the settings file {at}.himmeli.cfg is now called {at}.cfg",
+                    name
+                ),
+            });
+            Some(old)
+        })
+    }
+
     fn finish_midi(&mut self, m: MidiDef) {
         let MidiDef {
             mut song,
@@ -1204,27 +1542,7 @@ impl Reader {
                 return;
             }
         };
-        let beside = |r: &Reader, suffix: &str| {
-            let mut p = path.clone().into_os_string();
-            p.push(suffix);
-            r.bytes(std::path::Path::new(&p))
-                .ok()
-                .and_then(|b| String::from_utf8(b).ok())
-        };
-        let cfg = beside(self, ".cfg").or_else(|| {
-            // the name before 23.12.2026
-            let old = beside(self, ".himmeli.cfg")?;
-            let name = path.file_name().unwrap_or_default().to_string_lossy();
-            self.warnings.push(Note {
-                file: file.clone(),
-                line,
-                text: format!(
-                    "`{}`: the settings file {name}.himmeli.cfg is now called {name}.cfg",
-                    song.name
-                ),
-            });
-            Some(old)
-        });
+        let cfg = self.settings_beside(&song.name, &path, &file, line);
         let shown = path
             .file_name()
             .map(|f| f.to_string_lossy().into_owned())
@@ -1530,6 +1848,10 @@ impl Reader {
                     self.midi_item(&mut m, item, &toks);
                     self.block = Block::Midi(m);
                 }
+                Block::Suite(mut d) => {
+                    self.suite_item(&mut d, item, &toks);
+                    self.block = Block::Suite(d);
+                }
                 Block::Instrument(mut d) => {
                     if toks.is_empty() || !toks.len().is_multiple_of(2) {
                         self.err(format!("`{}`: the settings are `KEY VALUE` pairs", d.name));
@@ -1600,6 +1922,7 @@ impl Reader {
                 self.block = Block::Other;
             }
             "midi" => self.block = self.midi(t),
+            "suite" => self.block = self.suite(&toks),
             "instrument" => self.block = self.instrument(&toks),
             "voice" => {
                 self.voice(&toks);

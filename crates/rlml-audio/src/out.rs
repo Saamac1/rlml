@@ -9,7 +9,7 @@
 //! may read. It never allocates, locks or prints.
 
 use crate::bank::{Bank, Role};
-use crate::engine::{Engine, Handle, OWN_HANDLES, Swapped};
+use crate::engine::{Change, Engine, Handle, OWN_HANDLES, Swapped};
 use crate::voice::Play;
 use crate::{CONTROL, RATE};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
@@ -34,7 +34,7 @@ pub enum Command {
     Room(Option<usize>, u32),
     Ambience(Option<usize>, u32),
     /// The music: the song, its fade in samples and where it starts (ms).
-    Music(Option<usize>, u32, u32),
+    Music(Change),
     Stinger(usize),
     /// Music that is a sound, and its fade.
     MusicSound(Option<usize>, u32),
@@ -196,8 +196,8 @@ impl Device {
         self.send(Command::Ambience(sfx, fade));
     }
 
-    pub fn set_music(&mut self, song: Option<usize>, fade: u32, from_ms: u32) {
-        self.send(Command::Music(song, fade, from_ms));
+    pub fn change_music(&mut self, change: Change) {
+        self.send(Command::Music(change));
     }
 
     pub fn set_music_sound(&mut self, sfx: Option<usize>, fade: u32) {
@@ -267,8 +267,8 @@ impl crate::circuit::Circuit for Device {
     fn set_ambience(&mut self, sfx: Option<usize>, fade: u32) {
         Device::set_ambience(self, sfx, fade)
     }
-    fn set_music(&mut self, song: Option<usize>, fade: u32, from_ms: u32) {
-        Device::set_music(self, song, fade, from_ms)
+    fn change_music(&mut self, change: Change) {
+        Device::change_music(self, change)
     }
     fn set_music_sound(&mut self, sfx: Option<usize>, fade: u32) {
         Device::set_music_sound(self, sfx, fade)
@@ -313,7 +313,7 @@ fn apply(e: &mut Engine, c: Command) -> Option<Swapped> {
         Command::Stop(h, fade) => e.stop(h, fade),
         Command::Room(r, fade) => e.set_room(r, fade),
         Command::Ambience(a, fade) => e.set_ambience(a, fade),
-        Command::Music(s, fade, from) => e.set_music(s, fade, from),
+        Command::Music(c) => e.change_music(c),
         Command::Stinger(s) => e.stinger(s),
         Command::MusicSound(s, fade) => e.set_music_sound(s, fade),
         Command::Volume(r, v) => e.set_volume(r, v),

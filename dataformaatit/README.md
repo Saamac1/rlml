@@ -92,5 +92,6 @@ Muutoshistoria: [muutokset.md](muutokset.md).
   - [12.9 MIDI: kappaleet ja soittimet](12-aanten-ilmoitukset.md#129-midi-kappaleet-ja-soittimet)
   - [12.10 Puhe: voice ja mood](12-aanten-ilmoitukset.md#1210-puhe-voice-ja-mood)
   - [12.11 Piirin ja pelaajan asetukset](12-aanten-ilmoitukset.md#1211-piirin-ja-pelaajan-asetukset)
+  - [12.12 Kappaleen osat ja tahti](12-aanten-ilmoitukset.md#1212-kappaleen-osat-ja-tahti)
 - [13. Avoimet kysymykset](13-avoimet-kysymykset.md)
 - [14. Osiot ja otsikkorivit](14-osiot-ja-otsikkorivit.md)

@@ -422,6 +422,35 @@ settings
 - `speech` valitsee, mitä puhutaan: `off` ei mitään (repliikit näkyvät silti), `on` kohtausten `say`-repliikit (oletus) ja `all` lisäksi lokin viestit kertojan äänellä. `narrator` on kertojan `voice` (oletus `STD.VOICE.NARRATOR`). Pelaaja vaihtaa tilaa moottorin toiminnolla `speech` (näppäin tai nappi, `- speech p`, `- p button speech text PAD.SPEECH`): `on` → `all` → `off` → `on`. Valinta säilyy profiilin vieressä seuraavaan istuntoon, ja peli voi antaa tiloille omat tekstinsä avaimilla `STD.SPEECH.ON`, `STD.SPEECH.ALL` ja `STD.SPEECH.OFF`.
 - Voimakkuudet ovat 0–100 %. Kun pelaaja muuttaa niitä kesken pelin, muutos liukuu yhden ohjauslohkon (0,7 ms) ajan, joten se ei naksahda. Voimakkuus kertoo väylän myös sen kaiku- ja kaiutinlähetyksissä, mutta ei väylää väistön lähteenä: musiikin hiljentäminen ei muuta sitä, miten musiikki väistää muita.
 
+## 12.12 Kappaleen osat ja tahti
+
+Lohko `suite` kokoaa lyhyet MIDI-tiedostot yhdeksi kappaleeksi, jonka osat vaihtuvat tahdissa pelin mukaan:
+
+```
+suite SONG.CAVE bus BUS_MUSIC bank fantasy
+- part CALM "rauha1.mid" "rauha2.mid" loop
+- part RISE "nousu.mid" then FIGHT
+- part FIGHT "taistelu.mid" loop
+- part WON "voitto.mid"
+- CALM to FIGHT via RISE
+- FIGHT to CALM at end
+```
+
+- **Otsikko** on `suite NIMI [bus N] [gain P%] [bank PANKKI]`. Kentät ja asetuskohdat ovat samat kuin `midi`-kappaleella (luku [12.9](#129-midi-kappaleet-ja-soittimet)), ja ne koskevat kaikkia osia. `sing` ei kuulu osiin.
+- **`part NIMI "TIEDOSTO"… [loop | then OSA]`** on osa. Tiedostot soivat järjestyksessä. `loop` toistaa koko luettelon, ja `then` jatkaa toiseen osaan. Osilla saa olla eri tempo, tahtilaji ja soittimet.
+- **`OSA to OSA [via OSA] [at KOHTA]`** kertoo, miten osasta siirrytään toiseen. `via` soittaa osan välissä kerran.
+- **`at`** on `now`, `beat` (seuraava isku), `bar` (seuraava tahti) tai `end` (soivan tiedoston loppu). Oletus on `bar`.
+- **Osan nimi** on `SONG.CAVE.FIGHT`, ja se kelpaa kaikkialla, missä kappale kelpaa. `SONG.CAVE` on ensimmäinen osa.
+- **Vaihto.** Saman kokonaisuuden osat vaihtuvat ilman häivytystä: vanhan osan nuotit päästetään irti ja soivat loppuun uuden alla. Eri kappaleet ristihäivytetään. Viimeinen pyyntö voittaa, ja paluu soivaan osaan peruu vaihdon.
+- **Kertaosa.** Kun logiikka soittaa osan, jolla ei ole sanaa `loop` eikä `then`, musiikki palaa sen jälkeen pelin tilan valintaan.
+- **Tahti** luetaan tiedoston tahtilajista ja tempoista. Ilman tahtilajia tahti on 4/4. Vajaa viimeinen tahti täydentyy tauolla. Kohotahdin jälkeen ensimmäisen täyden tahdin alku merkitään tapahtumalla `start` (meta-tapahtuma marker).
+
+Vaihtoja voi kuunnella ilman peliä. Komento kertoo, milloin vaihtoa pyydettiin ja missä tahdissa se tapahtui:
+
+```
+rlml audio esimerkit/vuorenpeikot/musiikki.rlml SONG.TROLLS --cue "10.7s FIGHT, 26.3s WON, 27s CALM" -o koe.wav
+```
+
 ---
 
 ← [11. Käyttöliittymän data](11-kayttoliittyman-data.md) · [Sisällys](README.md) · [13. Avoimet kysymykset](13-avoimet-kysymykset.md) →

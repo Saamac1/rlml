@@ -1,12 +1,14 @@
 # RLML-reagoiva musiikki: osat, tahti ja jännitys
 
-**Tila 26.12.2026: suunnitelma, ei toteutettu.** Osien ja tahtivaihdon ajatus on käyttäjän. Muut ratkaisut ovat ehdotuksia, ja ne on lueteltu luvussa [Päätettävää](#päätettävää). Kun vaihe on tehty, sen syntaksi siirtyy lukuun [D 12](dataformaatit/12-aanten-ilmoitukset.md) ja funktiot lukuun [M 9.3](moottori/09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot).
+**Tila 26.12.2026: vaihe 1 on toteutettu, vaiheet 2–4 eivät.** Osien ja tahtivaihdon ajatus on käyttäjän. Käyttäjä hyväksyi luvun [Päätökset](#päätökset) suositukset. Kun vaihe on tehty, sen syntaksi siirtyy lukuun [D 12](dataformaatit/12-aanten-ilmoitukset.md) ja funktiot lukuun [M 9.3](moottori/09-moottorin-funktiot-ja-tapahtumat.md#93-funktiot).
 
 ## Tavoite
 
 Musiikki seuraa peliä katkeamatta tahdista. Kappale koostuu lyhyistä MIDI-tiedostoista kuin trackerin patterneista. Pelin tila tai tapahtuma valitsee osan, ja vaihto tapahtuu seuraavan tahdin alussa. Osan sisällä jännitys tuo mukaan soittimia ja vie niitä pois.
 
-## Nykytila
+## Lähtötila
+
+Tilanne ennen vaihetta 1.
 
 Valmiina on:
 
@@ -64,9 +66,9 @@ game …
 
 ### Tapahtumat
 
-- **`music(SONG.CAVE.WON, at: bar)`** soittaa osan logiikasta. Uusi parametri `at` voittaa siirtymärivin.
+- **`music(SONG.CAVE.WON, at: "bar")`** soittaa osan logiikasta. Uusi parametri `at` voittaa siirtymärivin.
 - **Kertaosa palauttaa vallan itse.** Kun osalla ei ole sanaa `loop` eikä `then`, se soi kerran, ja sen jälkeen musiikki palaa pelin tilan valintaan. `music(none)` tekee sen heti, kuten nyt.
-- **`stinger(SONG.FOUND, at: beat)`** soittaa lyhyen kappaleen musiikin päälle seuraavalla iskulla. Oletus on `now`, kuten nyt.
+- **`stinger(SONG.FOUND, at: "beat")`** soittaa lyhyen kappaleen musiikin päälle seuraavalla iskulla. Oletus on `now`, kuten nyt.
 
 ### Tallennus
 
@@ -81,7 +83,7 @@ midisidious lukee tahtilajin ja säilyttää tempon:
 - **Osan pituus on täysiä tahteja.** Vajaa viimeinen tahti täydentyy tauolla, ja silmukka palaa täsmälleen tahtiviivalle. Nykyinen silmukka on yhden näytteen pidempi, kun viimeinen nuotti päättyy kappaleen loppuun. Osien silmukassa ero poistuu.
 - **Kohotahti** ilmoitetaan merkillä `start` siihen, mistä ensimmäinen täysi tahti alkaa. Vaihdossa kohotahti soi vanhan osan viimeisen tahdin päällä, jos se ehtii.
 
-**Vaihto** käyttää nykyisiä kahta musiikkisoitinta. Moottori laskee seuraavan vaihtokohdan näytteen tarkkuudella, ja uusi osa alkaa toisella soittimella juuri siitä. Vanhasta osasta ei enää lueta nuotteja, mutta soivat äänet sammuvat omalla vaimenemisellaan ja kaiku soi loppuun. midisidious tarvitsee tätä varten pysäytyksen, joka vapauttaa nuotit häivyttämättä niitä (`release`).
+**Vaihto** käyttää kolmea vuorottelevaa musiikkisoitinta, jotta edellisen osan loppusointi ei katkea nopeassa vaihdossa. Moottori laskee seuraavan vaihtokohdan näytteen tarkkuudella, ja uusi osa alkaa toisella soittimella juuri siitä. Vanhasta osasta ei enää lueta nuotteja, mutta soivat äänet sammuvat omalla vaimenemisellaan ja kaiku soi loppuun. midisidious tarvitsee tätä varten pysäytyksen, joka vapauttaa nuotit häivyttämättä niitä (`release`).
 
 Moottori ei varaa eikä vapauta muistia äänisäikeessä. Kaikki osat ladataan valmiiksi, ja vaihto on vain indeksin vaihto.
 
@@ -125,6 +127,7 @@ Komento kertoo jokaisesta vaihdosta, milloin sitä pyydettiin ja missä tahdissa
    - midisidious: tahtilaji, tempo, tahtikartta, `release`, silmukka täysiin tahteihin.
    - RLML: `suite`, `part`, siirtymät, `music(…, at:)`, `check`, `rlml audio --cue` ja kaiuttimen tempo.
    - Kuunneltava näyte: osat vaihtuvat keskeltä tahtia pyydettyinä.
+   - *Tehty:* syntaksi on luvussa [D 12.12](dataformaatit/12-aanten-ilmoitukset.md#1212-kappaleen-osat-ja-tahti) ja kokeilukappale kansiossa `esimerkit/vuorenpeikot`.
 2. **Jännitys ja kerrokset.** `set_level`, `layer`, `tension` ja näyte, jossa jännitys nousee ja laskee.
 3. **Stingerit iskulle.** `stinger(…, at:)`.
 4. **Peli.** Luolasto-esimerkki (`esimerkit/luolasto`) saa kokonaisuuden ja kyselyt. Kokeilu selaimessa ja puhelimella.
@@ -151,9 +154,9 @@ Griegin *Vuorenpeikkojen luolassa* (1875) sovitettuna fantasy-pankille: hiipivä
 - **Ääniraja vaihdossa.** Hetken aikaa soi kaksi soitinta. Laskenta mitataan puhelimella vaiheessa 4.
 - **Materiaali.** Osat pitää sovittaa niin, että ne sopivat peräkkäin. Moottori hoitaa tahdin mutta ei sointuja.
 
-## Päätettävää
+## Päätökset
 
-Suositus on ensin.
+Käyttäjä hyväksyi nämä 26.12.2026.
 
 1. **Vaihtokohdan oletus:** `bar`. Vaihtoehto on `beat`, joka on nopeampi mutta katkaisee useammin sävelen kesken.
 2. **Jännityksen lasku:** kahden rauhallisen tahdin jälkeen. Vaihtoehto on heti seuraavassa tahdissa.

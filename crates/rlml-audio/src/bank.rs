@@ -425,6 +425,8 @@ pub struct Bank {
     pub samples: Vec<Sample>,
     /// `midi` songs (D 12.1): midisidious plays them.
     pub songs: Vec<Song>,
+    /// `suite`s: their parts are among the songs too.
+    pub suites: Vec<crate::suite::Suite>,
     pub instruments: Vec<Instrument>,
     pub notes: Vec<NoteDef>,
     pub buses: [Bus; BUSES],
@@ -453,6 +455,7 @@ impl Default for Bank {
             waves: vec![],
             samples: vec![],
             songs: vec![],
+            suites: vec![],
             instruments: vec![],
             notes: vec![],
             buses: [Bus::default(); BUSES],
@@ -483,6 +486,9 @@ pub struct Song {
     pub loop_from: u32,
     /// `- sing VOICE`: kuiskaaja sings the file's lyrics (RLML-laulu).
     pub singing: Option<std::sync::Arc<crate::singing::Singing>>,
+    /// The suite and its part, when the name is a suite's part or the suite
+    /// itself, which is its first part.
+    pub part: Option<(usize, usize)>,
 }
 
 impl PartialEq for Song {
@@ -493,6 +499,7 @@ impl PartialEq for Song {
             && self.gain == o.gain
             && self.looped == o.looped
             && self.loop_from == o.loop_from
+            && self.part == o.part
             && match (&self.singing, &o.singing) {
                 (Some(a), Some(b)) => std::sync::Arc::ptr_eq(a, b),
                 (a, b) => a.is_none() && b.is_none(),

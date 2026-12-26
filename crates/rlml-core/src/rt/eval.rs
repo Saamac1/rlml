@@ -3023,6 +3023,14 @@ impl World<'_> {
             // for an `always` row (RS 9.8)
             "fly" | "play" | "pan" | "shake" | "fade" | "reveal" | "palette" | "room"
             | "ambience" | "music" | "stinger" | "bus_volume" => {
+                if f == "music"
+                    && let Some(at) = self.arg(&args, 3, "at")
+                    && !matches!(at, Value::None)
+                    && !matches!(at, Value::Text(t) if ["now", "beat", "bar", "end"].contains(&t.as_str()))
+                {
+                    let text = "`at` is \"now\", \"beat\", \"bar\" or \"end\"";
+                    return Err(self.rt_err(env, pos, text));
+                }
                 // a sound's handle lives for the session only (M 9.3): it
                 // is not state, and a skipped row still gives one
                 let handle = (f == "play").then(|| {

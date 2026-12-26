@@ -1,0 +1,16 @@
+# Vuorenpeikkojen luolassa
+
+> Edvard Griegin sävelmä (*Peer Gynt*, 1875) reagoivana musiikkina
+> (D 12.12). Osat ovat lyhyitä MIDI-tiedostoja, jotka tee.py tekee.
+> Kuuntele vaihdot ilman peliä:
+> `rlml audio musiikki.rlml SONG.TROLLS --cue "10.7s FIGHT, 26.3s WON"`.
+
+suite SONG.TROLLS bank fantasy gain 150%
+- song reverb 0.3 room 0.8
+- program 48 volume 1.856 wave modal attack 0 sustain 1 material plank decay 0.45 hardness 0.35 release 0.4 strike 0.4 scatter 0.1
+- program 117 volume 3 wave modal attack 0 sustain 1 material plank decay 1.2 hardness 0.2 release 0.5 strike 0.48 scatter 0.1
+- part CALM "hiipii-a.mid" "hiipii-a.mid" "hiipii-b.mid" "hiipii-a.mid" loop
+- part RISE "nousu.mid" then FIGHT
+- part FIGHT "raivo-a.mid" "raivo-a.mid" "raivo-b.mid" "raivo-a.mid" loop
+- part WON "loppu.mid"
+- CALM to FIGHT via RISE

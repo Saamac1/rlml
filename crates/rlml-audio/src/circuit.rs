@@ -3,7 +3,7 @@
 //! by the caller (`Local`, the browser's worker).
 
 use crate::bank::{Bank, Role};
-use crate::engine::{Engine, Handle, OWN_HANDLES};
+use crate::engine::{Change, Engine, Handle, OWN_HANDLES};
 use crate::sample::Pcm;
 use crate::voice::Play;
 use std::sync::Arc;
@@ -14,7 +14,7 @@ pub trait Circuit {
     fn stop(&mut self, h: Handle, fade: u32);
     fn set_room(&mut self, room: Option<usize>, fade: u32);
     fn set_ambience(&mut self, sfx: Option<usize>, fade: u32);
-    fn set_music(&mut self, song: Option<usize>, fade: u32, from_ms: u32);
+    fn change_music(&mut self, change: Change);
     fn set_music_sound(&mut self, sfx: Option<usize>, fade: u32);
     fn stinger(&mut self, song: usize);
     fn set_volume(&mut self, role: Option<Role>, volume: f32);
@@ -85,8 +85,8 @@ impl Circuit for Local {
         self.engine.set_ambience(sfx, fade);
     }
 
-    fn set_music(&mut self, song: Option<usize>, fade: u32, from_ms: u32) {
-        self.engine.set_music(song, fade, from_ms);
+    fn change_music(&mut self, change: Change) {
+        self.engine.change_music(change);
     }
 
     fn set_music_sound(&mut self, sfx: Option<usize>, fade: u32) {
@@ -147,8 +147,8 @@ impl<C: Circuit> Circuit for std::rc::Rc<std::cell::RefCell<C>> {
     fn set_ambience(&mut self, sfx: Option<usize>, fade: u32) {
         self.borrow_mut().set_ambience(sfx, fade)
     }
-    fn set_music(&mut self, song: Option<usize>, fade: u32, from_ms: u32) {
-        self.borrow_mut().set_music(song, fade, from_ms)
+    fn change_music(&mut self, change: Change) {
+        self.borrow_mut().change_music(change)
     }
     fn set_music_sound(&mut self, sfx: Option<usize>, fade: u32) {
         self.borrow_mut().set_music_sound(sfx, fade)

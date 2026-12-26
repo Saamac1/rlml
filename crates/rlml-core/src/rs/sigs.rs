@@ -226,7 +226,7 @@ changes delete_save(target: ?) -> none
 present play(sound: name, [at: area], [gain: percent], [pitch: number], [by: text]) -> handle
 present room(r: name|none, [fade: time]) -> none
 present ambience(a: name|none, [fade: time]) -> none
-present music(song: name|none, [fade: time], [from: time]) -> none
+present music(song: name|none, [fade: time], [from: time], [at: text]) -> none
 present stinger(song: name) -> none
 present bus_volume(bus: number, to: percent, [fade: time]) -> none
 present pan(c: camera, to: area) -> none

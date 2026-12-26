@@ -8,8 +8,10 @@
 
 use crate::bank::{BUSES, Bank, DuckSource, MAX_DUCKS, MAX_EVENTS, Role};
 use crate::dsp::{Echo, Fdn, Limiter, Rng};
+use crate::suite::{self, At, Next, Seq};
 use crate::voice::{Play, STEAL_FADE, Voice};
 use crate::{CONTROL, RATE};
+use std::sync::Arc;
 
 /// Effect voices (a setting of the circuit, not a limit of a style).
 pub const VOICES: usize = 64;
@@ -34,7 +36,13 @@ pub(crate) const MUSIC_LEVEL: f32 = 0.1;
 /// Voices of one song player.
 const MUSIC_VOICES: usize = 32;
 
-/// A player of `midi` songs (D 12.1): two take turns as the music, so the
+/// The players that take turns as the music. The third lets a short file's
+/// last notes ring out while the two after it play.
+const TURNS: usize = 3;
+/// The player of stingers.
+const STINGER: usize = TURNS;
+
+/// A player of `midi` songs (D 12.1): some take turns as the music, so the
 /// one fading out overlaps the next, and one plays stingers.
 struct Player {
     mds: Box<midisidious::Mds>,
@@ -48,6 +56,10 @@ struct Player {
     level: f32,
     rise: f32,
     singing: crate::singing::Voice,
+    /// A suite's file: it runs on over silence until the next one starts,
+    /// and lets go of its notes this many samples from now.
+    held: bool,
+    let_go: Option<u64>,
 }
 
 impl Player {
@@ -65,12 +77,27 @@ impl Player {
             level: 1.0,
             rise: 0.0,
             singing: Default::default(),
+            held: false,
+            let_go: None,
         }
     }
 
     fn start(&mut self, bank: &Bank, i: usize, fade: u32, from_ms: u32, looped: bool) {
+        self.start_file(bank, i, &bank.songs[i].song, fade, from_ms, looped);
+    }
+
+    /// Starts a file in song `i`'s name: a suite's part has many.
+    fn start_file(
+        &mut self,
+        bank: &Bank,
+        i: usize,
+        file: &Arc<midisidious::Song>,
+        fade: u32,
+        from_ms: u32,
+        looped: bool,
+    ) {
         let s = &bank.songs[i];
-        self.mds.play_from(Some(s.song.clone()), from_ms);
+        self.mds.play_from(Some(file.clone()), from_ms);
         self.mds
             .set_loop(if looped { Some(s.loop_from) } else { None });
         self.singing.start(s.singing.clone(), self.mds.position());
@@ -80,6 +107,16 @@ impl Player {
         self.stopping = false;
         self.level = if fade > 1 { 0.0 } else { 1.0 };
         self.rise = 1.0 / fade.max(1) as f32;
+        self.held = s.part.is_some();
+        self.let_go = None;
+    }
+
+    /// The notes end and ring out.
+    fn release(&mut self) {
+        self.mds.release();
+        self.held = false;
+        self.let_go = None;
+        self.stopping = true;
     }
 
     fn stop(&mut self, fade: u32) {
@@ -104,7 +141,8 @@ impl Player {
             return;
         }
         // the song runs on while its singer still sings
-        self.mds.hold(self.singing.sings(self.mds.position()));
+        self.mds
+            .hold(self.held || self.singing.sings(self.mds.position()));
         let g = self.gain * MUSIC_LEVEL;
         for s in bus {
             let (mut l, mut r) = (0.0, 0.0);
@@ -118,6 +156,21 @@ impl Player {
             self.song = None;
         }
     }
+}
+
+/// A change of the music ([`Engine::change_music`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Change {
+    /// The bank's song, or a suite's part; `None` is silence.
+    pub song: Option<usize>,
+    /// The cross-fade to another song, in samples.
+    pub fade: u32,
+    pub from_ms: u32,
+    /// Where it happens; `None` is at once, or as the suite says.
+    pub at: Option<At>,
+    /// The game's state chose it (the map, an area or the `music` query),
+    /// not the logic's `music(…)`.
+    pub state: bool,
 }
 
 /// The reverb's settings, as they glide from one room to the next.
@@ -162,6 +215,7 @@ pub struct Engine {
     ambience: Option<Handle>,
     echo: Echo,
     tempo: f32,
+    tempo_set: Option<f32>,
     /// How far each `duck` rule ducks now, 0..1.
     ducking: [f32; MAX_DUCKS],
     /// Each bus's ducked gain at the end of the last block.
@@ -177,10 +231,20 @@ pub struct Engine {
     fader: [f32; BUSES],
     fader_to: [f32; BUSES],
     fader_step: [f32; BUSES],
-    /// The music's two players (the one in `music` is the current one)
-    /// and the stinger's.
-    players: [Player; 3],
+    /// The music's players (the one in `music` is the current one) and the
+    /// stinger's.
+    players: [Player; TURNS + 1],
     music: usize,
+    /// The suite's place when the music is one's.
+    seq: Option<Seq>,
+    /// The music to go back to when a part has played once.
+    home: Option<usize>,
+    /// The part that plays now interrupts `home`.
+    once: bool,
+    /// A change to another song that waits this many samples.
+    later: Option<(u64, Change)>,
+    /// The clock at the last change of file.
+    changed: u64,
     /// Music that is an `audio` sound (or a looping `sfx`), as a voice.
     music_sound: Option<Handle>,
     /// The line speaking and the one fading out under it.
@@ -224,6 +288,7 @@ impl Engine {
             ambience: None,
             echo: Echo::default(),
             tempo: DEFAULT_TEMPO,
+            tempo_set: None,
             ducking: [0.0; MAX_DUCKS],
             duck_gain: [1.0; BUSES],
             master: 0.0,
@@ -237,8 +302,14 @@ impl Engine {
                 Player::new(seed ^ 0x6d75),
                 Player::new(seed ^ 0x7369),
                 Player::new(seed ^ 0x7374),
+                Player::new(seed ^ 0x7375),
             ],
             music: 0,
+            seq: None,
+            home: None,
+            once: false,
+            later: None,
+            changed: 0,
             music_sound: None,
             speech: Default::default(),
         };
@@ -256,11 +327,18 @@ impl Engine {
         e
     }
 
-    /// The tempo of the song that plays (beats a minute), for an echo
-    /// written as a note; `None` is [`DEFAULT_TEMPO`]. The repeats glide.
+    /// Sets the tempo (beats a minute) of an echo written as a note;
+    /// `None` follows the song that plays, and without one it is
+    /// [`DEFAULT_TEMPO`]. The repeats glide.
     pub fn set_tempo(&mut self, bpm: Option<f32>) {
-        self.tempo = bpm.filter(|b| *b > 0.0).unwrap_or(DEFAULT_TEMPO);
+        self.tempo_set = bpm.filter(|b| *b > 0.0);
+        self.tempo = self.tempo_set.unwrap_or(DEFAULT_TEMPO);
         self.set_echo();
+    }
+
+    /// The tempo of an echo written as a note.
+    pub fn tempo(&self) -> f32 {
+        self.tempo
     }
 
     fn set_echo(&mut self) {
@@ -363,22 +441,247 @@ impl Engine {
     /// fades out. The song that plays goes on unbroken. `None` fades the
     /// music out. A song loops if it was declared `loop`.
     pub fn set_music(&mut self, song: Option<usize>, fade: u32, from_ms: u32) {
-        let now = self.players[self.music].on();
-        if now.is_some() && now == song {
+        self.change_music(Change {
+            song,
+            fade,
+            from_ms,
+            ..Change::default()
+        });
+    }
+
+    /// As [`Engine::set_music`], but where the change says (D 12.12). A part
+    /// of the suite that plays takes over there without a fade, by the
+    /// suite's own rules. A part that plays once is an interruption: what
+    /// the game's state chooses meanwhile waits for its end.
+    pub fn change_music(&mut self, c: Change) {
+        let song = c.song.filter(|&i| i < self.bank.songs.len());
+        let part = song.and_then(|i| self.bank.songs[i].part);
+        let passing = part.is_some_and(|(s, p)| self.bank.suites[s].parts[p].once());
+        if c.state && self.interrupted() {
+            self.home = song;
             return;
         }
+        self.later = None;
+        let now = self.players[self.music].on();
+        match (self.seq, part) {
+            (Some(q), Some((s, p))) if q.suite == s && now.is_some() => {
+                let at = self.players[self.music].mds.position();
+                if let Some(q) = &mut self.seq {
+                    q.ask(&self.bank.suites[s], p, at, c.at);
+                }
+            }
+            _ if now.is_some() && now == song => {}
+            _ => {
+                if let (Some(at), Some(i)) = (c.at, now) {
+                    let left = self.until(i, at);
+                    if left > 0 {
+                        let c = Change {
+                            song,
+                            at: None,
+                            ..c
+                        };
+                        self.later = Some((left, c));
+                        return;
+                    }
+                }
+                self.switch_song(song, c.fade, c.from_ms);
+            }
+        }
+        if passing && !c.state {
+            self.once = true;
+        } else {
+            self.home = song.filter(|_| !passing);
+            self.once = false;
+        }
+    }
+
+    /// Does a part that the logic asked for once play, or wait to?
+    fn interrupted(&self) -> bool {
+        self.once && self.players[self.music].on().is_some()
+    }
+
+    /// Samples until the place in the music's song.
+    fn until(&self, song: usize, at: At) -> u64 {
+        let p = &self.players[self.music];
+        let s = match self.seq {
+            Some(q) => q.song(&self.bank.suites[q.suite]),
+            None => &self.bank.songs[song].song,
+        };
+        let now = p.mds.position();
+        suite::place(s, now, at) - now
+    }
+
+    /// The next of the music's players: a silent one, or the oldest.
+    fn turn(&mut self) {
+        let from = self.music;
+        self.music = (1..TURNS)
+            .map(|k| (from + k) % TURNS)
+            .find(|&k| self.players[k].song.is_none())
+            .unwrap_or((from + 1) % TURNS);
+    }
+
+    /// Cross-fades to another song or suite.
+    fn switch_song(&mut self, song: Option<usize>, fade: u32, from_ms: u32) {
         if let Some(h) = self.music_sound.take() {
             self.stop(h, fade);
         }
-        if now.is_some() {
-            self.players[self.music].stop(fade);
-        }
-        let Some(i) = song.filter(|&i| i < self.bank.songs.len()) else {
-            return;
-        };
-        self.music ^= 1;
-        let looped = self.bank.songs[i].looped;
+        self.end_music(fade);
+        let Some(i) = song else { return };
+        self.turn();
+        let s = &self.bank.songs[i];
+        let looped = s.looped && s.part.is_none();
+        self.seq = s.part.map(|(s, p)| Seq::new(s, p));
         self.players[self.music].start(&self.bank, i, fade, from_ms, looped);
+        self.changed = self.clock;
+    }
+
+    /// Fades the song out that plays as the music, and a suite's file that
+    /// has not let go yet.
+    fn end_music(&mut self, fade: u32) {
+        self.seq = None;
+        for (k, p) in self.players[..TURNS].iter_mut().enumerate() {
+            if p.let_go.is_some() || (k == self.music && p.on().is_some()) {
+                p.held = false;
+                p.let_go = None;
+                p.stop(fade);
+            }
+        }
+    }
+
+    /// Samples until something changes in the music, at most `n`.
+    fn music_step(&self, n: usize) -> usize {
+        let mut left = n as u64;
+        if let Some((wait, _)) = self.later {
+            left = left.min(wait);
+        }
+        for p in &self.players[..TURNS] {
+            left = left.min(p.let_go.unwrap_or(left));
+        }
+        if let Some(at) = self.next_file() {
+            let now = self.players[self.music].mds.position();
+            left = left.min(at.0.saturating_sub(now));
+        }
+        left as usize
+    }
+
+    /// The suite's next file: the sample of the current one where it
+    /// starts, where its first bar is, and what it is.
+    fn next_file(&self) -> Option<(u64, u64, Next)> {
+        let q = self.seq?;
+        let s = &self.bank.suites[q.suite];
+        let (at, next) = q.next(s);
+        let lead = match &next {
+            Next::File(n) => suite::lead(n.song(s)),
+            Next::Over => 0,
+        };
+        Some((at.saturating_sub(lead), at, next))
+    }
+
+    /// Makes the changes whose time has come.
+    fn music_changes(&mut self) {
+        if let Some((0, c)) = self.later {
+            self.later = None;
+            self.change_music(c);
+        }
+        for p in &mut self.players[..TURNS] {
+            if p.let_go == Some(0) {
+                p.release();
+            }
+        }
+        // a file may be over at once when the change was late
+        for _ in 0..4 {
+            let now = self.players[self.music].mds.position();
+            let Some((_, at, next)) = self.next_file().filter(|f| f.0 <= now) else {
+                return;
+            };
+            let old = self.music;
+            match next {
+                Next::File(n) => {
+                    let s = &self.bank.suites[n.suite];
+                    let file = n.song(s).clone();
+                    let i = s.parts[n.part].song;
+                    // the pickup that would have begun before now
+                    let late = (now + suite::lead(&file)).saturating_sub(at);
+                    self.turn();
+                    let (level, rise) = (self.players[old].level, self.players[old].rise);
+                    let p = &mut self.players[self.music];
+                    let ms = (late * 1000 / RATE as u64) as u32;
+                    p.start_file(&self.bank, i, &file, 0, ms, false);
+                    (p.level, p.rise) = (level, rise);
+                    self.seq = Some(n);
+                    self.players[old].let_go = Some(at.saturating_sub(now));
+                    self.changed = self.clock;
+                }
+                Next::Over => {
+                    self.seq = None;
+                    self.players[old].release();
+                    let home = self.home.filter(|_| self.once);
+                    self.once = false;
+                    if home.is_some() {
+                        self.switch_song(home, 0, 0);
+                    }
+                }
+            }
+            if self.players[old].let_go == Some(0) {
+                self.players[old].release();
+            }
+        }
+    }
+
+    /// Renders the songs to their buses, changing files to the sample.
+    fn render_songs(&mut self, n: usize) {
+        let mut done = 0;
+        while done < n {
+            self.music_changes();
+            let step = self.music_step(n - done).max(1);
+            for p in &mut self.players {
+                let b = p.bus;
+                p.render(&mut self.buses[b][done..done + step]);
+                if let Some(l) = &mut p.let_go {
+                    *l = l.saturating_sub(step as u64);
+                }
+            }
+            if let Some((l, _)) = &mut self.later {
+                *l = l.saturating_sub(step as u64);
+            }
+            done += step;
+            self.clock += step as u64;
+        }
+        self.clock -= n as u64;
+        // an echo written as a note follows the music (D 12.11)
+        let p = &self.players[self.music];
+        let bpm = p.on().and_then(|_| p.mds.song()).map(|s| s.tempo);
+        let bpm = self.tempo_set.or(bpm).filter(|b| *b > 0.0);
+        let bpm = bpm.unwrap_or(DEFAULT_TEMPO);
+        if bpm != self.tempo {
+            self.tempo = bpm;
+            self.set_echo();
+        }
+    }
+
+    /// The part of a suite that plays, its file in the part's list, and the
+    /// clock when the file started, for `rlml audio --cue`.
+    pub fn playing_file(&self) -> Option<(usize, usize, u64)> {
+        let q = self.seq?;
+        let song = self.bank.suites[q.suite].parts[q.part].song;
+        Some((song, q.file, self.changed))
+    }
+
+    /// Does song `i` play? A suite does when any of its parts does.
+    fn sounds(&self, i: usize) -> bool {
+        let part_of = |on: usize| {
+            let (Some(a), Some(b)) = (self.bank.songs.get(i), self.bank.songs.get(on)) else {
+                return false;
+            };
+            match (a.part, b.part) {
+                (Some((s, _)), Some((t, _))) => s == t && a.name == self.bank.suites[s].name,
+                _ => false,
+            }
+        };
+        self.players
+            .iter()
+            .filter_map(|p| p.on())
+            .any(|on| on == i || part_of(on))
     }
 
     /// Music that is a sound (D 12.8: `audio … loop`): it cross-fades as a
@@ -396,9 +699,10 @@ impl Engine {
         if let Some(h) = self.music_sound.take() {
             self.stop(h, fade);
         }
-        if self.players[self.music].on().is_some() {
-            self.players[self.music].stop(fade);
-        }
+        self.later = None;
+        self.once = false;
+        self.home = None;
+        self.end_music(fade);
         if let Some(i) = sfx {
             let args = Play {
                 fade_in: fade,
@@ -411,7 +715,8 @@ impl Engine {
     /// A stinger: song `i` once over the music, cutting the one before.
     pub fn stinger(&mut self, song: usize) {
         if song < self.bank.songs.len() {
-            self.players[2].start(&self.bank, song, 0, 0, false);
+            self.players[STINGER].start(&self.bank, song, 0, 0, false);
+            self.players[STINGER].held = false;
         }
     }
 
@@ -466,6 +771,23 @@ impl Engine {
                     p.song = Some(usize::MAX);
                 }
             }
+        }
+        let new = |i: usize| {
+            let name = &was.songs.get(i)?.name;
+            self.bank.songs.iter().position(|s| &s.name == name)
+        };
+        self.home = self.home.and_then(new);
+        self.later = self.later.map(|(left, c)| {
+            let song = c.song.and_then(new);
+            (left, Change { song, ..c })
+        });
+        if let Some(q) = self.seq {
+            let old = &was.suites[q.suite];
+            let place = |p: usize| self.bank.songs[new(old.parts[p].song)?].part;
+            self.seq = place(q.part).map(|(s, p)| {
+                let find = |k: usize| place(k).filter(|x| x.0 == s).map(|x| x.1);
+                q.moved(s, p, &self.bank.suites[s], find)
+            });
         }
         if self.voices.iter().any(|v| v.old) {
             self.old = Some(was);
@@ -674,10 +996,7 @@ impl Engine {
                     );
                 }
             }
-            for p in &mut self.players {
-                let b = p.bus;
-                p.render(&mut self.buses[b][..n]);
-            }
+            self.render_songs(n);
             for s in &mut self.speech {
                 let b = s.bus;
                 s.render(&mut self.buses[b][..n]);
@@ -755,8 +1074,11 @@ impl Engine {
                     if on { 1.0 } else { 0.0 }
                 }
                 DuckSource::Song(i) => {
-                    let on = self.players.iter().any(|p| p.on() == Some(i));
-                    if on { 1.0 } else { 0.0 }
+                    if self.sounds(i) {
+                        1.0
+                    } else {
+                        0.0
+                    }
                 }
             };
             // a linear glide: `attack` from none to full, `release` back
@@ -852,7 +1174,19 @@ impl Engine {
         }
         self.set_music(Some(song), 0, 0);
         self.players[self.music].mds.set_loop(None);
-        self.render_out(max_sec)
+        let Some(q) = self.seq else {
+            return self.render_out(max_sec);
+        };
+        // a suite's part: its files once
+        let files = &self.bank.suites[q.suite].parts[q.part].files;
+        let bars = |s: &Arc<midisidious::Song>| suite::end(s) - suite::lead(s);
+        let all: u64 = suite::lead(&files[0]) + files.iter().map(bars).sum::<u64>();
+        let sec = (all as f32 / RATE as f32).min(max_sec);
+        let mut out = self.render_for(sec);
+        self.seq = None;
+        self.players[self.music].release();
+        out.extend(self.render_out(max_sec));
+        out
     }
 
     /// Renders until the voices and songs end and the tails ring out.

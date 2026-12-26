@@ -4146,6 +4146,65 @@ fn the_music_query_wins_over_the_place() {
     );
 }
 
+/// A suite's parts are songs (D 12.12). One that plays once is the logic's
+/// interruption: the state's choice goes on being told under it.
+#[test]
+fn a_suites_parts_are_the_music() {
+    use rlml_app::sound::{Cue, Recorder};
+    let mut f = mini_with_music(
+        "query MUSIC_NOW() -> name:\n    if game.turn > 1:\n        return SONG.CAVE.FIGHT\n    return none\n\n\
+         on begin() as FANFARE:\n    music(SONG.CAVE.WON, at: \"bar\")",
+    );
+    let music = f.game.get_mut("music.rlml").unwrap();
+    *music = music.replace(
+        "midi \"cave.mid\" as SONG.CAVE loop\n",
+        "suite SONG.CAVE bus 2\n- song reverb 0.2\n- part CALM \"cave.mid\" loop\n\
+         - part FIGHT \"a.mid\" \"b.mid\" loop\n- part WON \"won.mid\"\n- CALM to FIGHT at beat\n",
+    );
+    let m = model(&f);
+    assert!(m.plays_once("SONG.CAVE.WON"));
+    assert!(!m.plays_once("SONG.CAVE") && !m.plays_once("SONG.CAVE.FIGHT"));
+    assert!(!m.plays_once("SONG.WIN"), "a `midi` keeps the logic's hold");
+    let mut app = App::new(&m, 7, (40, 12)).unwrap();
+    let cues = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
+    app.set_sound(Some(Box::new(Recorder(cues.clone()))));
+    app.draw();
+    app.tick(ms(5)).unwrap();
+    let music = |c: &Cue| matches!(c, Cue::Music(..) | Cue::MusicCall { .. });
+    let sent = || -> Vec<Cue> { cues.borrow_mut().drain(..).filter(music).collect() };
+    let won = Cue::MusicCall {
+        name: Some("SONG.CAVE.WON".into()),
+        fade: 2.0,
+        from: 0.0,
+        at: Some("bar".into()),
+    };
+    assert_eq!(
+        sent(),
+        [won, Cue::Music(Some("SONG.CAVE".into()), 2.0, 0.0)]
+    );
+    for k in 1..4 {
+        app.key(key("l"), ms(10 * k)).unwrap();
+        app.tick(ms(10 * k + 300)).unwrap();
+    }
+    assert_eq!(
+        sent(),
+        [Cue::Music(Some("SONG.CAVE.FIGHT".into()), 2.0, 0.0)]
+    );
+}
+
+#[test]
+fn a_suite_names_only_its_parts() {
+    let mut f = mini_with_music("query MUSIC_NOW() -> name:\n    return SONG.CAVE.NONE");
+    let music = f.game.get_mut("music.rlml").unwrap();
+    *music = music.replace(
+        "midi \"cave.mid\" as SONG.CAVE loop\n",
+        "suite SONG.CAVE\n- part CALM \"cave.mid\" loop\n",
+    );
+    let (_, r) = rlml_core::check_game(&f, "game.rlml");
+    let e: Vec<String> = r.errors().map(|d| d.to_string()).collect();
+    assert!(e.iter().any(|e| e.contains("SONG.CAVE.NONE")), "{e:?}");
+}
+
 #[test]
 fn a_music_query_takes_no_parameters() {
     let f = mini_with_music("query MUSIC_NOW(n: number) -> name:\n    return none");
