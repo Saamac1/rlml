@@ -731,10 +731,6 @@ impl Engine {
 
     /// Makes the changes whose time has come.
     fn music_changes(&mut self) {
-        if let Some((0, song)) = self.sting {
-            self.sting = None;
-            self.sting_now(song);
-        }
         if let Some((0, c)) = self.later {
             self.later = None;
             self.change_music(c);
@@ -794,6 +790,11 @@ impl Engine {
         let mut done = 0;
         while done < n {
             self.music_changes();
+            // after them: it hears the file that begins here
+            if let Some((0, song)) = self.sting {
+                self.sting = None;
+                self.sting_now(song);
+            }
             self.beats();
             let step = self.music_step(n - done).max(1);
             // a part that plays once keeps the mood it was asked for in
@@ -909,8 +910,15 @@ impl Engine {
     }
 
     fn sting_now(&mut self, song: usize) {
-        if song < self.bank.songs.len() {
-            self.players[STINGER].start(&self.bank, song, 0, 0, false);
+        if let Some(s) = self.bank.songs.get(song) {
+            let m = &self.players[self.music];
+            // its version for the harmony there
+            let fit = m.on().and_then(|_| {
+                let file = m.mds.song()?;
+                s.fit.as_ref()?.at(file, &s.song, m.mds.position())
+            });
+            let file = (fit.unwrap_or(&s.song), s.layers);
+            self.players[STINGER].start_file(&self.bank, song, file, 0, 0, false);
             self.players[STINGER].held = false;
         }
     }

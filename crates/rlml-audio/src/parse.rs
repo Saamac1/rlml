@@ -69,6 +69,8 @@ struct MidiDef {
     sing: Vec<Sing>,
     layers: Vec<LayerDef>,
     vary: Vec<VaryDef>,
+    /// `- fit SONG`
+    fit: Option<FitDef>,
     /// `sing from "FILE"`: the words and melodies are another file's.
     sing_from: Option<std::path::PathBuf>,
 }
@@ -100,6 +102,14 @@ enum Varied {
     Reverb,
     Detune,
     Low,
+}
+
+/// `- fit SONG [except "TRACK"…]` (D 12.12)
+#[derive(Debug)]
+struct FitDef {
+    song: String,
+    except: Vec<String>,
+    scope: Scope,
 }
 
 /// A `suite` as read, until its items end (D 12.12).
@@ -195,6 +205,8 @@ struct Reader {
     wave_refs: Vec<(String, Scope)>,
     sample_refs: Vec<(String, Scope)>,
     sing_refs: Vec<SingRef>,
+    /// The songs with `- fit SONG`, and the name.
+    fit_refs: Vec<(usize, FitDef)>,
     /// Where each of [`Bank::notes`] was written.
     note_refs: Vec<Scope>,
     /// The file's folder (the game's root for a path from `/`) and the
@@ -281,6 +293,7 @@ impl Reader {
             sample_refs: vec![],
             note_refs: vec![],
             sing_refs: vec![],
+            fit_refs: vec![],
             bank: Bank::default(),
             errors: vec![],
             warnings: vec![],
@@ -346,6 +359,7 @@ impl Reader {
         let r = &mut self;
         r.resolve_events();
         r.resolve_ducks();
+        r.resolve_fits();
         r.resolve_curves();
         r.resolve_sources();
         r.resolve_notes();
@@ -859,6 +873,7 @@ impl Reader {
                 singing: None,
                 layers: Default::default(),
                 phrase: crate::layers::PHRASE,
+                fit: None,
                 part: None,
             },
             path,
@@ -871,6 +886,7 @@ impl Reader {
             sing: vec![],
             layers: vec![],
             vary: vec![],
+            fit: None,
             sing_from: None,
         }
     }
@@ -943,6 +959,40 @@ impl Reader {
                 self.vary_item(m, item);
                 return;
             }
+            // `- fit SONG` (D 12.12)
+            Some(&"fit") => {
+                let words = words(item.trim_start().trim_start_matches("fit"));
+                let words = words.unwrap_or_default();
+                let names = |w: &[Word]| -> Option<Vec<String>> {
+                    (w.iter())
+                        .map(|w| match w {
+                            Word::Quoted(t) => Some(t.trim().to_string()),
+                            Word::Plain(_) => None,
+                        })
+                        .collect()
+                };
+                let except = match &words[..] {
+                    [Word::Plain(_)] => Some(vec![]),
+                    [Word::Plain(_), Word::Plain("except"), rest @ ..] if !rest.is_empty() => {
+                        names(rest)
+                    }
+                    _ => None,
+                };
+                match (words.first(), except) {
+                    (Some(Word::Plain(song)), Some(except)) if m.fit.is_none() => {
+                        m.fit = Some(FitDef {
+                            song: song.to_string(),
+                            except,
+                            scope: self.scope(),
+                        });
+                    }
+                    _ => self.err(format!(
+                        "`{}`: it is `fit SONG [except \"TRACK\"…]`, once",
+                        m.song.name
+                    )),
+                }
+                return;
+            }
             // `- phrase N` (D 12.12)
             Some(&"phrase") => {
                 let n = toks.get(1).and_then(|n| n.parse::<u8>().ok());
@@ -961,7 +1011,7 @@ impl Reader {
             Some(_) if num(toks.first()) => 1,
             _ => {
                 self.err(format!(
-                    "`{}`: an item starts with `sing`, `layer`, `vary`, `phrase`, `song`, `default`, a channel or `program P`",
+                    "`{}`: an item starts with `sing`, `layer`, `vary`, `phrase`, `fit`, `song`, `default`, a channel or `program P`",
                     m.song.name
                 ));
                 return;
@@ -1650,6 +1700,10 @@ impl Reader {
             self.err(format!("`{name}`: a suite does not `sing` yet"));
             return;
         }
+        if toks.first() == Some(&"fit") {
+            self.err(format!("`{name}`: `fit` is for a stinger, not for a suite"));
+            return;
+        }
         self.midi_item(&mut d.midi, item, toks);
     }
 
@@ -1862,6 +1916,7 @@ impl Reader {
             mut sing,
             layers,
             vary,
+            fit,
             sing_from,
         } = m;
         let fail = |r: &mut Reader, text: String| {
@@ -2012,6 +2067,10 @@ impl Reader {
                 song.song = std::sync::Arc::new(s);
                 let song = self.bank.add_song(song);
                 self.sing_refs.retain(|r| r.song != song);
+                self.fit_refs.retain(|r| r.0 != song);
+                if let Some(fit) = fit {
+                    self.fit_refs.push((song, fit));
+                }
                 if !singers.is_empty() {
                     self.sing_refs.push(SingRef {
                         song,
@@ -2826,6 +2885,57 @@ impl Reader {
             i += 2;
         }
         self.bank.echo = e;
+    }
+
+    /// Makes the stingers that `fit` a song, now that every song is read.
+    fn resolve_fits(&mut self) {
+        for (song, fit) in std::mem::take(&mut self.fit_refs) {
+            let (to, except, sc) = (fit.song, fit.except, fit.scope);
+            let ns = sc.ns.as_ref();
+            let found = ns
+                .and_then(|ns| self.bank.find_song(&format!("{ns}.{to}")))
+                .or_else(|| self.bank.find_song(&to));
+            let Some(music) = found else {
+                self.errors.push(Note {
+                    file: sc.file,
+                    line: sc.line,
+                    text: format!("`{}`: `fit {to}`: no such song", self.bank.songs[song].name),
+                });
+                continue;
+            };
+            let mut files = vec![];
+            match self.bank.songs[music].part {
+                Some((s, _)) => {
+                    // a file of many parts has its first follower
+                    for p in &self.bank.suites[s].parts {
+                        for (k, f) in p.files.iter().enumerate() {
+                            if !files.iter().any(|(g, _)| std::sync::Arc::ptr_eq(g, f)) {
+                                let next = &p.files[(k + 1) % p.files.len()];
+                                files.push((f.clone(), next.clone()));
+                            }
+                        }
+                    }
+                }
+                None => {
+                    let s = &self.bank.songs[music].song;
+                    files.push((s.clone(), s.clone()));
+                }
+            }
+            let sting = self.bank.songs[song].song.clone();
+            if let Some(x) = except
+                .iter()
+                .find(|x| sting.tracks.iter().all(|t| t.name != **x))
+            {
+                self.errors.push(Note {
+                    file: sc.file,
+                    line: sc.line,
+                    text: format!("`{}`: `fit`: no track \"{x}\"", self.bank.songs[song].name),
+                });
+                continue;
+            }
+            let fit = crate::fit::Fit::new(&sting, &except, &files);
+            self.bank.songs[song].fit = Some(std::sync::Arc::new(fit));
+        }
     }
 
     /// Looks up the sounds that `duck` rules listen to.

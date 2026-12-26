@@ -469,6 +469,19 @@ fn errors() {
     let b = "suite SONG.A\n- 1 wave none\n- part A \"calm.mid\" \"won.mid\"\n";
     one(b, 2, "wave = none");
     one(&format!("{a}- sing VOICE.X\n"), 3, "does not `sing` yet");
+    one(&format!("{a}- fit SONG.X\n"), 3, "for a stinger");
+    let m = "midi \"calm.mid\" as SONG.M\n";
+    one(
+        &format!("{m}- fit SONG.X\n"),
+        2,
+        "`fit SONG.X`: no such song",
+    );
+    one(&format!("{m}- fit\n"), 2, "it is `fit SONG");
+    one(
+        &format!("{m}- fit SONG.M except \"X\"\n"),
+        2,
+        "no track \"X\"",
+    );
 }
 
 /// The game's state may choose a part that plays once, such as the music of
@@ -533,4 +546,36 @@ fn a_stinger_lands_on_the_beat() {
     near(first(true, &two), 2.0);
     // its pickup (0.5 s) comes before the bar
     near(first(true, &[(0.7, "SONG.UP", Some(At::Bar))]), 1.5);
+}
+
+/// `- fit SONG`: the stinger's note is the nearest in the music's harmony
+/// where it lands.
+#[test]
+fn a_stinger_takes_its_note_from_the_harmony() {
+    // the music is silent on its bus; it plays C and then E
+    let src = "bus 2 volume 0%\n\nsuite SONG.S bus 2\n- song reverb 0\n\
+        - part A \"calm.mid\" loop\n- part B \"fight.mid\" loop\n\n\
+        midi \"won.mid\" as SONG.HIT\n- song reverb 0\n- fit SONG.S\n\
+        - 1 wave triangle sustain 1 attack 0 release 0.01\n";
+    // the pitch (Hz) of a stinger, whose own note is G4
+    let pitch = |part: Option<&str>, at: Option<At>| {
+        let mut t = Test::new("fit", src);
+        if let Some(p) = part {
+            t.state(p);
+        }
+        t.to(0.2);
+        let i = t.e.bank().find_song("SONG.HIT").unwrap();
+        t.e.stinger(i, at);
+        let x = t.to(1.0);
+        let l: Vec<f32> = x.iter().step_by(2).copied().collect();
+        let on = l.iter().position(|x| x.abs() > 0.02).unwrap() + 400;
+        let part = &l[on..on + RATE as usize / 20];
+        let ups = part.windows(2).filter(|w| w[0] <= 0.0 && w[1] > 0.0);
+        ups.count() as f32 * 20.0
+    };
+    let near = |a: f32, b: f32| assert!((a - b).abs() < 25.0, "{a} {b}");
+    near(pitch(None, None), 392.0);
+    near(pitch(Some("SONG.S.A"), Some(At::Beat)), 523.3);
+    near(pitch(Some("SONG.S.A"), None), 523.3);
+    near(pitch(Some("SONG.S.B"), Some(At::Beat)), 329.6);
 }

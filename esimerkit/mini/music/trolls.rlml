@@ -48,15 +48,19 @@ suite SONG.TROLLS bus 2 bank fantasy gain 150%
 ## Iskut musiikin päälle
 
 > `stinger` soittaa nämä kerran musiikin päälle, seuraavalla iskulla.
-> Musiikki painuu hetkeksi niiden alle (`duck`). Tempo ja sävellaji ovat samat kuin osassa, jonka päällä isku soi.
+> Musiikki painuu hetkeksi niiden alle (`duck`). Tempo on sama kuin osassa,
+> jonka päällä isku soi.
+> Rivi `fit` hakee iskun sävelet musiikin sen hetkisestä soinnusta.
 
 midi "tappo.mid" as SONG.KILL bus 5 bank fantasy gain 100%
+- fit SONG.TROLLS except "Sotarumpu" "Symbaali"
 - song reverb 0.4 room 0.8
 - program 48 volume 1.856 wave modal attack 0 sustain 1 material plank decay 0.45 hardness 0.35 release 0.4 strike 0.4 scatter 0.1
 - program 117 volume 3 wave modal attack 0 sustain 1 material plank decay 1.2 hardness 0.2 release 0.5 strike 0.48 scatter 0.1
 - program 61 attack 0.012 vel_attack 0
 
 midi "portaat.mid" as SONG.STAIRS bus 5 bank fantasy gain 140%
+- fit SONG.TROLLS
 - song reverb 0.6 room 0.8
 
 duck 2 under SONG.KILL to 60% attack 20ms release 500ms

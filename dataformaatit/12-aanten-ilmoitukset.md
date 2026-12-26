@@ -495,6 +495,7 @@ Alue on `A..B`: A on voimassa jännityksessä 0 ja B jännityksessä 100. Rivi k
 - **Suotimen luonne** tulee kappaleen äänipankista. Pankeissa `scifi` ja `chiptune` se on jyrkkä ja resonoiva (24 dB oktaavilla, `q` 3), muuten loiva (12 dB, `q` 0.7).
 - **Kertaosa** (esimerkiksi voitto) soi sen jännityksen mukaan, joka oli sitä pyydettäessä, vaikka jännitys laskisi sen aikana.
 - **Stingeri** (`stinger(SONG.HIT, at: "beat")`) voi odottaa musiikin iskua, tahtia tai tiedoston loppua. Se soi kuin jännitys olisi 100.
+- **`fit KAPPALE [except "RAITA"…]`** `midi`-kappaleen kohtana sovittaa stingerin sävelet musiikkiin. Jokainen sävel siirtyy lähimpään säveleen, joka kuuluu kappaleen (`suite` tai `midi`) sointuun sillä iskulla, jolla stingeri alkaa. Ylä-äänet painavat enemmän kuin basso. Nopea juoksutus jää ennalleen, ja vain sen viimeinen sävel siirtyy. Kanavan 10 rummut eivät muutu eivätkä raidat, jotka luetellaan sanan `except` jälkeen (esimerkiksi rumpu, joka on tavallisen kanavan soitin). Samannimisiä raitoja ei lueta musiikin sointuunkaan. Versiot lasketaan latauksessa jokaiselle iskulle. Tempoa `fit` ei muuta.
 - MIDI-tiedoston omat ohjaimet (CC 11, CC 91 ja taivutus) toimivat yhä, ja `vary` vaikuttaa niiden päälle.
 
 ### Kuuntelu ilman peliä

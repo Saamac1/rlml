@@ -13,6 +13,7 @@
 //! - [`sample`]: WAV, OGG and MP3 sounds, decoded whole or as a stream
 //! - [`speech`]: kuiskaaja's lines and the slot that speaks them
 //! - [`singing`]: kuiskaaja singing a `midi` song's lyrics
+//! - [`fit`]: a stinger that follows the music's harmony
 //! - [`layers`]: a song's tracks that come and go with the tension
 //! - [`suite`]: reactive music, a song's parts and their changes
 //! - [`wav`]: WAV files in and out
@@ -22,6 +23,7 @@ pub mod bank;
 pub mod circuit;
 pub mod dsp;
 pub mod engine;
+pub mod fit;
 pub mod layers;
 #[cfg(feature = "device")]
 pub mod out;
