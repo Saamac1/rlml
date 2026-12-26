@@ -258,25 +258,27 @@ def kuolema():
     # loppu hidastuu
     o = Osa(8, [(0, 54), (27, 51), (28, 46), (29, 42)])
     o.soitin("Kuolema: Fiideli", 0, 42, 112, 50)
-    o.soitin("Kuolema: Munkit", 1, 53, 70, 64)
+    o.soitin("Kuolema: Munkit", 1, 53, 124, 64)
     o.soitin("Kuolema: Gambat", 2, 50, 104, 78)
     o.soitin("Kuolema: Tenorigamba", 3, 43, 100, 86)
     o.soitin("Kuolema: Bassogamba", 4, 44, 112, 60)
     o.soitin("Kuolema: Nakkarat", 6, 48, 84, 58)
 
-    def aani(nimi, teksti, oktaavi=0, osuus=1.0, alku=0):
+    def aani(nimi, teksti, oktaavi=0, eka=1.0, kertaus=1.0):
+        """Osuudet voimasta tahdeissa 1–4 ja 5–8, 0 = vaiti"""
         for t, s, d in rivi(teksti.replace("/", " ").replace("E#", "F")):
-            if t >= alku:
+            osuus = eka if t < 16 else kertaus
+            if osuus:
                 o.n(nimi, t, s + 12 * oktaavi, d, voima(t) * osuus, 0.98)
 
-    aani("Kuolema: Fiideli", melodia, 1)
-    # munkit yhtyvät kertaukseen
-    aani("Kuolema: Munkit", melodia, 0, 0.8, 16)
-    aani("Kuolema: Gambat", melodia, 0, 0.9)
-    aani("Kuolema: Gambat", keski, 0, 0.8)
-    aani("Kuolema: Gambat", alempi, 0, 0.8)
-    aani("Kuolema: Tenorigamba", tenori, 0, 0.85)
-    aani("Kuolema: Bassogamba", basso)
+    # kertauksessa munkit laulavat melodian, ja soittimet säestävät
+    aani("Kuolema: Munkit", melodia, 0, 0, 1.35)
+    aani("Kuolema: Fiideli", melodia, 1, 1, 0.55)
+    aani("Kuolema: Gambat", melodia, 0, 0.9, 0)
+    aani("Kuolema: Gambat", keski, 0, 0.8, 0.6)
+    aani("Kuolema: Gambat", alempi, 0, 0.8, 0.6)
+    aani("Kuolema: Tenorigamba", tenori, 0, 0.85, 0.7)
+    aani("Kuolema: Bassogamba", basso, 0, 1, 0.85)
     for t in (0, 4, 16, 20, 29):
         o.n("Kuolema: Nakkarat", t, k("B2"), 2, 56 if t else 80)
     o.kirjoita("kuolema.mid")
