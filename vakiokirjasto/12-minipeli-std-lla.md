@@ -2,7 +2,7 @@
 
 # 12. Minipeli STD:llä
 
-Valmiustestin minipeli kirjoitettuna tätä sopimusta vasten. Pelissä ei ole yhtään RogueScript-riviä. Alla on pelin data yhtenä lohkona. Koko peli karttoineen on kansiossa [`esimerkit/mini/`](../esimerkit/mini/), jossa sama data on jaettu tiedostoihin [`game.rlml`](../esimerkit/mini/game.rlml), [`maps/caves.rlml`](../esimerkit/mini/maps/caves.rlml), [`ui/main.rlml`](../esimerkit/mini/ui/main.rlml), [`style/ascii.rlml`](../esimerkit/mini/style/ascii.rlml) ja [`text/fi.rlml`](../esimerkit/mini/text/fi.rlml).
+Valmiustestin minipeli kirjoitettuna tätä sopimusta vasten. Liike, taistelu ja kartanvaihto eivät tarvitse yhtään RogueScript-riviä. Esimerkkikansiossa on lisäksi musiikki, jonka osan pelin oma kysely valitsee ([`music/trolls.rlml`](../esimerkit/mini/music/trolls.rlml)). Alla on pelin data yhtenä lohkona. Koko peli karttoineen on kansiossa [`esimerkit/mini/`](../esimerkit/mini/), jossa sama data on jaettu tiedostoihin [`game.rlml`](../esimerkit/mini/game.rlml), [`maps/caves.rlml`](../esimerkit/mini/maps/caves.rlml), [`ui/main.rlml`](../esimerkit/mini/ui/main.rlml), [`style/ascii.rlml`](../esimerkit/mini/style/ascii.rlml) ja [`text/fi.rlml`](../esimerkit/mini/text/fi.rlml).
 
 ```
 game MINI

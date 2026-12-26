@@ -1,8 +1,9 @@
 # Minipeli
 
-> Vakiokirjaston valmiustestin minipeli (STD, luku 12). Pelissä ei ole
-> yhtään RogueScript-riviä: liike, lyönti, kuolema ja kartanvaihto tulevat
-> vakiokirjastosta.
+> Vakiokirjaston valmiustestin minipeli (STD, luku 12). Liike,
+> lyönti, kuolema ja kartanvaihto tulevat vakiokirjastosta, eikä niihin
+> tarvita yhtään RogueScript-riviä. Vain musiikin valinta
+> (`music/trolls.rlml`) on pelin omaa logiikkaa.
 
 game MINI
 - start CAVE_A
@@ -14,12 +15,14 @@ game MINI
 - walk STD.MOVE
 - walk_avoid STD.EXIT_CELL
 - PLAYER HERO
+- music MUSIC_NOW
 
 include lib/std.rlml
 include maps/*
 include ui/*
 include style/*
 include text/*
+include music/*
 
 settings
 - style ascii

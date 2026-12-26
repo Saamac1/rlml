@@ -13,6 +13,10 @@ use termplate_core::keys::{Binding, KeyCode, Mods, parse_binding};
 fn read_tree(root: &Path, dir: &Path, out: &mut std::collections::BTreeMap<String, String>) {
     for e in std::fs::read_dir(dir).unwrap().flatten() {
         let p = e.path();
+        // sound files are not text
+        if p.extension().is_some_and(|x| x == "mid") {
+            continue;
+        }
         // hidden files, such as Finder's `.DS_Store`, are not game data
         if e.file_name().to_string_lossy().starts_with('.') {
             continue;
@@ -41,12 +45,16 @@ fn mini_as_is() -> MemFiles {
     f
 }
 
-/// The minigame without its phone layout, buttons, `walk` and pause
+/// The minigame without its music, phone layout, buttons, `walk` and pause
 /// menu's Save, which the tests of those engine parts set up as they
 /// need, and `edit` on its game.rlml.
 fn mini_with(edit: impl FnOnce(&mut String)) -> MemFiles {
     let mut f = mini_as_is();
+    f.game.remove("music/trolls.rlml");
     let g = f.game.get_mut("game.rlml").unwrap();
+    *g = g
+        .replace("- music MUSIC_NOW\n", "")
+        .replace("include music/*\n", "");
     *g = g.replace(
         "- layout WIDE when width >= 80\n- layout MAIN\n- layout PHONE when portrait and width < 70\n- walk STD.MOVE\n",
         "",
@@ -4406,5 +4414,52 @@ fn play_by_tile_looks_up_the_floor() {
             .any(|c| matches!(c, Cue::Play { sound, .. } if sound == "SFX.BELL.FLOOR")),
         "{:?}",
         cues.borrow()
+    );
+}
+
+/// The minigame's own music: the fight starts when a rat sees the player
+/// near, and the last one's death plays the end once.
+#[test]
+fn the_minigames_music_follows_the_rats() {
+    use rlml_app::sound::{Cue, Recorder};
+    let mut f = mini_as_is();
+    let caves = f.game.get_mut("maps/caves.rlml").unwrap();
+    // one rat, and the player at the end of a corridor it comes into
+    *caves = caves
+        .replace("#....#........r....#", "######.............#")
+        .replace("#.@..#", "##@###")
+        .replace("#....#..#....#..r..#", "##.###..#....#.....#");
+    let g = f.game.get_mut("game.rlml").unwrap();
+    // it does not kill the player first
+    *g = g.replace("- MELEE 1d2\n", "- MELEE 0\n");
+    let m = model(&f);
+    let mut app = App::new(&m, 7, (40, 12)).unwrap();
+    let cues = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
+    app.set_sound(Some(Box::new(Recorder(cues.clone()))));
+    app.draw();
+    app.tick(ms(5)).unwrap();
+    for k in 1..40 {
+        // it comes to the player, who then strikes down
+        app.key(key(if k < 10 { "s" } else { "j" }), ms(1000 * k))
+            .unwrap();
+        app.tick(ms(1000 * k + 500)).unwrap();
+    }
+    let sent: Vec<String> = cues
+        .borrow()
+        .iter()
+        .filter_map(|c| match c {
+            Cue::Music(n, ..) => n.clone(),
+            Cue::MusicCall { name, .. } => name.clone().map(|n| format!("{n}!")),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        sent,
+        [
+            "SONG.TROLLS.CALM",
+            "SONG.TROLLS.FIGHT",
+            "SONG.TROLLS.WON!",
+            "SONG.TROLLS.CALM"
+        ]
     );
 }

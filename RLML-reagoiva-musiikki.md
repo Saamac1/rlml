@@ -127,7 +127,7 @@ Komento kertoo jokaisesta vaihdosta, milloin sitä pyydettiin ja missä tahdissa
    - midisidious: tahtilaji, tempo, tahtikartta, `release`, silmukka täysiin tahteihin.
    - RLML: `suite`, `part`, siirtymät, `music(…, at:)`, `check`, `rlml audio --cue` ja kaiuttimen tempo.
    - Kuunneltava näyte: osat vaihtuvat keskeltä tahtia pyydettyinä.
-   - *Tehty:* syntaksi on luvussa [D 12.12](dataformaatit/12-aanten-ilmoitukset.md#1212-kappaleen-osat-ja-tahti) ja kokeilukappale kansiossa `esimerkit/vuorenpeikot`.
+   - *Tehty:* syntaksi on luvussa [D 12.12](dataformaatit/12-aanten-ilmoitukset.md#1212-kappaleen-osat-ja-tahti) ja kokeilukappale minipelissä (`esimerkit/mini/music`), jossa kysely valitsee osan rottien mukaan. Nousu alkaa seuraavalla iskulla (käyttäjän päätös).
 2. **Jännitys ja kerrokset.** `set_level`, `layer`, `tension` ja näyte, jossa jännitys nousee ja laskee.
 3. **Stingerit iskulle.** `stinger(…, at:)`.
 4. **Peli.** Luolasto-esimerkki (`esimerkit/luolasto`) saa kokonaisuuden ja kyselyt. Kokeilu selaimessa ja puhelimella.

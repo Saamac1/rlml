@@ -130,6 +130,10 @@ fn the_256_color_palette() {
 fn read_tree(root: &Path, dir: &Path, out: &mut Vec<(String, String)>) {
     for e in std::fs::read_dir(dir).unwrap().flatten() {
         let p = e.path();
+        // sound files are not text
+        if p.extension().is_some_and(|x| x == "mid") {
+            continue;
+        }
         if e.file_name().to_string_lossy().starts_with('.') {
             continue;
         }
@@ -654,6 +658,12 @@ fn on_a_phone_a_tap_beside_the_defeat_menu_keeps_it() {
 /// them: the files in `blobs`.
 fn mini_with_sound() -> (rlml_core::load::MemFiles, rlml_web::bundle::Blobs) {
     let mut f = mini();
+    // its own music is out of the way
+    f.game.remove("music/trolls.rlml");
+    let g = f.game.get_mut("game.rlml").unwrap();
+    *g = g
+        .replace("- music MUSIC_NOW\n", "")
+        .replace("include music/*\n", "");
     let main = f.game.get_mut("game.rlml").unwrap();
     main.push_str("\ninclude sound/*\n");
     f.game.insert(

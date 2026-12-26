@@ -448,7 +448,7 @@ suite SONG.CAVE bus BUS_MUSIC bank fantasy
 Vaihtoja voi kuunnella ilman peliä. Komento kertoo, milloin vaihtoa pyydettiin ja missä tahdissa se tapahtui:
 
 ```
-rlml audio esimerkit/vuorenpeikot/musiikki.rlml SONG.TROLLS --cue "10.7s FIGHT, 26.3s WON, 27s CALM" -o koe.wav
+rlml audio esimerkit/mini/music/trolls.rlml SONG.TROLLS --cue "10.7s FIGHT, 25s WON, 26s CALM" -o koe.wav
 ```
 
 ---
