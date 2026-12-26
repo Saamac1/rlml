@@ -489,6 +489,8 @@ pub struct Song {
     /// `- layer "TRACK" from P%`: the tension from which each channel is
     /// heard. A suite's part has them file by file ([`crate::suite::Part`]).
     pub layers: crate::layers::Layers,
+    /// `- phrase N`: bars in a phrase, after which a layer may go.
+    pub phrase: u8,
     /// The suite and its part, when the name is a suite's part or the suite
     /// itself, which is its first part.
     pub part: Option<(usize, usize)>,
@@ -503,6 +505,7 @@ impl PartialEq for Song {
             && self.looped == o.looped
             && self.loop_from == o.loop_from
             && self.layers == o.layers
+            && self.phrase == o.phrase
             && self.part == o.part
             && match (&self.singing, &o.singing) {
                 (Some(a), Some(b)) => std::sync::Arc::ptr_eq(a, b),

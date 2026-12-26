@@ -103,7 +103,7 @@ game …
 
 - Raita soi koko ajan mutta on hiljaa rajan alla, joten se tulee mukaan tahdissa ja oikeasta kohdasta. Myös tavallinen `midi` ottaa rivin `layer`.
 - Rivi koskee kaikkia osia, joissa on sen niminen raita. Jos nimi ei löydy mistään osasta, lataus antaa virheen, joka luettelee raidat.
-- **Nousu ja lasku.** Kerros nousee seuraavalla iskulla ja laskee säkeen (neljän tahdin) tai tiedoston lopussa, kun jännitys on ollut rajan alla kaksi täyttä tahtia. Näin musiikki ei sahaa rajan molemmin puolin.
+- **Nousu ja lasku.** Kerros nousee seuraavalla iskulla ja laskee säkeen (neljä tahtia tai rivin `phrase N` mukaan) tai tiedoston lopussa, kun jännitys on ollut rajan alla kaksi täyttä tahtia. Näin musiikki ei sahaa rajan molemmin puolin.
 - Kerroksen yksikkö on MIDI-kanava, joten kerroksia on enintään 16. Saman kanavan raidat kuuluvat samaan kerrokseen, ja eri rajat niille ovat latausvirhe.
 - Hiljainenkin kerros kuluttaa laskentaa ja ääniä. Musiikin 32 ääntä soitinta kohti rajoittaa tiheitä kappaleita.
 - Laulu (`sing`) ei kuulu kerroksiin ensimmäisessä versiossa. Se voi soida `midi`-kappaleessa kuten nyt mutta ei `suite`-osassa.
@@ -128,7 +128,7 @@ Komento kertoo jokaisesta vaihdosta, milloin sitä pyydettiin ja missä tahdissa
    - RLML: `suite`, `part`, siirtymät, `music(…, at:)`, `check`, `rlml audio --cue` ja kaiuttimen tempo.
    - Kuunneltava näyte: osat vaihtuvat keskeltä tahtia pyydettyinä.
    - *Tehty:* syntaksi on luvussa [D 12.12](dataformaatit/12-aanten-ilmoitukset.md#1212-kappaleen-osat-ja-tahti) ja kokeilukappale minipelissä (`esimerkit/mini/music`), jossa kysely valitsee osan rottien mukaan. Nousu alkaa seuraavalla iskulla (käyttäjän päätös).
-2. **Jännitys ja kerrokset.** `set_level`, `layer`, `tension` ja näyte, jossa jännitys nousee ja laskee.
+2. **Jännitys ja kerrokset.** `set_heard`, `layer`, `phrase`, `tension` ja näyte, jossa jännitys nousee ja laskee.
    - *Tehty:* syntaksi on luvussa [D 12.12](dataformaatit/12-aanten-ilmoitukset.md#jännitys-ja-kerrokset). Kerros lähtee vasta säkeen lopussa, ei keskellä säettä (käyttäjän palaute). Minipelin musiikissa on kerrokset, ja kysely `TENSION_NOW` laskee jännityksen rotista.
 3. **Stingerit iskulle.** `stinger(…, at:)`.
 4. **Peli.** Luolasto-esimerkki (`esimerkit/luolasto`) saa kokonaisuuden ja kyselyt. Kokeilu selaimessa ja puhelimella.

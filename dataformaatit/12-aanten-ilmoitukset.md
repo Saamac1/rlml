@@ -290,7 +290,7 @@ midi "teema.mid" as SONG.THEME loop from 4s bus BUS_MUSIC bank scifi
 - 10 kit orchestra
 ```
 
-- `layer "RAITA" from P%` tuo raidan mukaan jännityksen noustessa (luku [12.12](#jännitys-ja-kerrokset)). Muu kohta alkaa osiolla, kuten tiedostossa: `song` (koko kappale), `default` (kaikki kanavat), kanava `1`–`16`, `program P` (soitin 1–128 millä tahansa kanavalla) tai `KANAVA program P`. Sen jälkeen tulevat arvoparit `avain arvo`. Avaimet, arvot ja rajat ovat samat kuin asetustiedostossa, ja virhe kertoo rivin.
+- `layer "RAITA" from P%` tuo raidan mukaan jännityksen noustessa, ja `phrase N` on säkeen pituus tahteina (luku [12.12](#jännitys-ja-kerrokset)). Muu kohta alkaa osiolla, kuten tiedostossa: `song` (koko kappale), `default` (kaikki kanavat), kanava `1`–`16`, `program P` (soitin 1–128 millä tahansa kanavalla) tai `KANAVA program P`. Sen jälkeen tulevat arvoparit `avain arvo`. Avaimet, arvot ja rajat ovat samat kuin asetustiedostossa, ja virhe kertoo rivin.
 - **Etusija** kasvaa tässä järjestyksessä: GM-oletus, äänipankin `[DEFAULT]`, äänipankin `[program P]`, `default`, `program P`, kanava ja lopuksi `KANAVA program P`.
 - **`bank NIMI`** otsikossa valitsee äänipankin, kuten `[song] bank`. Midisidiouksen pankit ovat `scifi` (dronet ja avaruus), `fantasy` (keskiajan ja renessanssin soittimia), `chiptune` (C64, NES ja Game Boy, kaikki 128 soitinta), `popjazz` (67 jazz- ja popsoitinta) ja `gm` (tavalliset GM-soittimet, kun kappaleen asetuksissa on muu pankki). `popjazz` vaihtaa myös rumpusetiksi `pop`, ellei kappale valitse settiä itse.
 - **`loop`** soittaa kappaleen silmukkana. Silmukka palaa kohtaan `loop from AIKA`, kappaleen merkkitapahtumaan (meta-tapahtuma marker) `loop` tai kappaleen alkuun, tässä järjestyksessä.
@@ -462,7 +462,8 @@ game …
 - **`layer "RAITA" from P%`** kelpaa lohkoissa `suite` ja `midi`. P on 1–100. Raidan nimi on MIDI-tiedoston raidan nimi (meta-tapahtuma track name). Raita, jolla ei ole riviä, soi aina.
 - **Kysely** on `query Q() -> number` ilman parametreja. Ilman kenttää jännitys on 0.
 - **Kaikki osat.** Rivi koskee jokaista osaa, jossa on sen niminen raita. Jos nimeä ei ole missään tiedostossa, lataus antaa virheen, joka luettelee raidat. Anna raidalle eri nimi osassa, jossa sen pitää soida aina, esimerkiksi loppusoinnuissa.
-- **Nousu ja lasku.** Raita soi koko ajan mutta hiljaa, joten se tulee mukaan oikeasta kohdasta. Se nousee seuraavalla iskulla. Se lähtee säkeen lopussa, kun jännitys on ollut rajan alla vähintään kaksi täyttä tahtia. Säe on neljä tahtia tiedoston alusta laskien, ja tiedoston loppu päättää säkeen aina. Lähtevän soittimen viimeinen nuotti soi loppuun. Kappaleen alussa kerrokset ovat heti jännityksen mukaiset.
+- **Nousu ja lasku.** Raita soi koko ajan mutta hiljaa, joten se tulee mukaan oikeasta kohdasta. Se nousee seuraavalla iskulla. Se lähtee säkeen lopussa, kun jännitys on ollut rajan alla vähintään kaksi täyttä tahtia. Tiedoston loppu päättää säkeen aina. Lähtevän soittimen viimeinen nuotti soi loppuun. Kappaleen alussa kerrokset ovat heti jännityksen mukaiset.
+- **`phrase N`** on säkeen pituus tahteina (1–64) tiedoston alusta laskien. Oletus on 4. Rivi kelpaa samoissa lohkoissa kuin `layer` ja koskee kaikkia osia. Arvolla 1 soitin lähtee heti kahden rauhallisen tahdin jälkeen.
 - **Kanava.** Kerroksen yksikkö on MIDI-kanava. Saman kanavan raidat kuuluvat samaan kerrokseen, ja kaksi eri rajaa samalle kanavalle on latausvirhe.
 - Hiljainenkin kerros kuluttaa laskentaa ja ääniä.
 

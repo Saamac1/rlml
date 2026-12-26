@@ -8,7 +8,7 @@
 
 use crate::bank::{BUSES, Bank, DuckSource, MAX_DUCKS, MAX_EVENTS, Role};
 use crate::dsp::{Echo, Fdn, Limiter, Rng};
-use crate::layers::{Layers, Tension};
+use crate::layers::{Layers, PHRASE, Tension};
 use crate::suite::{self, At, Next, Seq};
 use crate::voice::{Play, STEAL_FADE, Voice};
 use crate::{CONTROL, RATE};
@@ -615,7 +615,10 @@ impl Engine {
             return;
         }
         let p = &mut self.players[self.music];
-        if let Some(what) = p.mds.song().and_then(|s| suite::beat_at(s, self.beat.0)) {
+        let phrase = p.song.and_then(|i| self.bank.songs.get(i));
+        let phrase = phrase.map_or(PHRASE, |s| s.phrase);
+        let what = (p.mds.song()).and_then(|s| suite::beat_at(s, self.beat.0, phrase));
+        if let Some(what) = what {
             let was = self.tension.felt();
             self.tension.beat(what);
             if was != self.tension.felt() {

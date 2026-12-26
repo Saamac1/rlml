@@ -119,7 +119,7 @@ ORKESTERI = [
     ("Skalmeija", 0, 69, 88, 44),
     ("Vielle", 1, 41, 96, 84),
     ("Vielle 2", 2, 41, 84, 100),
-    ("Torvet", 3, 61, 118, 30),
+    ("Torvet", 3, 61, 62, 52),
     ("Basso", 4, 46, 104, 60),
     ("Kampiliira", 5, 22, 60, 70),
     ("Nakkarat", 6, 48, 104, 58),
@@ -146,8 +146,10 @@ def raivo(teema, basso, soinnut, tiedosto):
         o.n("Nakkarat", i, b if i % 2 == 0 else b - 5, 0.5, 92)
         o.n("Symbaali", i + 0.5, 76, 0.4, 84)
         for s in soinnut[i // 2]:
-            o.n("Torvet", i + 0.5, k(s) - 12, 0.4, 120)
-            o.n("Torvet", i + 0.5, k(s), 0.4, 120)
+            o.n("Torvet", i + 0.5, k(s) - 12, 0.4, 88)
+            o.n("Torvet", i + 0.5, k(s), 0.4, 80)
+        # pääiskulla basson sävel sitoo takapotkut muuhun soittoon
+        o.n("Torvet", i, b + 12, 0.45, 100)
         if i % 4 == 0:
             o.n("Sotarumpu", i, 41, 1, 112)
         if i % 4 == 2:
@@ -179,6 +181,7 @@ def loppu():
     """Sävellyksen lopun iskut: h-mollisoinnut, joiden väliin jää hiljaisuus."""
     o = Osa(5, [(0, 176), (12, 160)])
     orkesteri(o, "Loppu: {}")
+    o.soitin("Loppu: Torvet", 3, 61, 92, 52)
 
     def isku(t, kesto, voima):
         for nimi, savelet in (("Torvet", "B2 F#3 B3 D4"), ("Vielle", "D5 F#5 B5"), ("Vielle 2", "B4 D5"),

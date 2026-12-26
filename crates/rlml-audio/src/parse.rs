@@ -827,6 +827,7 @@ impl Reader {
                 loop_from: 0,
                 singing: None,
                 layers: [0; 16],
+                phrase: crate::layers::PHRASE,
                 part: None,
             },
             path,
@@ -906,13 +907,25 @@ impl Reader {
                 self.layer_item(m, item);
                 return;
             }
+            // `- phrase N` (D 12.12)
+            Some(&"phrase") => {
+                let n = toks.get(1).and_then(|n| n.parse::<u8>().ok());
+                match n.filter(|n| toks.len() == 2 && (1..=64).contains(n)) {
+                    Some(n) => m.song.phrase = n,
+                    None => self.err(format!(
+                        "`{}`: a phrase is `phrase N`, 1 to 64 bars",
+                        m.song.name
+                    )),
+                }
+                return;
+            }
             Some(&"song") | Some(&"default") => 1,
             Some(&"program") if num(toks.get(1)) => 2,
             Some(_) if num(toks.first()) && toks.get(1) == Some(&"program") => 3,
             Some(_) if num(toks.first()) => 1,
             _ => {
                 self.err(format!(
-                    "`{}`: an item starts with `sing`, `layer`, `song`, `default`, a channel or `program P`",
+                    "`{}`: an item starts with `sing`, `layer`, `phrase`, `song`, `default`, a channel or `program P`",
                     m.song.name
                 ));
                 return;

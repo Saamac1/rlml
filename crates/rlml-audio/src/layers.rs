@@ -4,16 +4,16 @@
 //! The tension the music feels rises at the next beat. It falls between two
 //! phrases, once two whole bars have been calmer: a layer plays its phrase
 //! to the end, and does not flutter when the tension goes back and forth
-//! over a limit. A phrase is four bars from the start of a file, or what is
-//! left of it.
+//! over a limit. A phrase is four bars (`- phrase N`) from the start of a file,
+//! or what is left of it.
 
 /// The tension (percent) from which each MIDI channel is heard, 0 always.
 pub type Layers = [u8; 16];
 
 /// Whole calm bars before a layer goes.
 pub const CALM_BARS: usize = 2;
-/// Bars in a phrase.
-pub const PHRASE: usize = 4;
+/// Bars in a phrase, unless the song says `- phrase N`.
+pub const PHRASE: u8 = 4;
 
 /// What begins with a beat.
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
@@ -103,7 +103,7 @@ mod tests {
     /// Beat `k` of a song in 4/4.
     fn at(k: usize) -> Begins {
         match k {
-            k if k % (4 * PHRASE) == 0 => Begins::Phrase,
+            k if k % (4 * PHRASE as usize) == 0 => Begins::Phrase,
             k if k % 4 == 0 => Begins::Bar,
             _ => Begins::Beat,
         }

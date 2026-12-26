@@ -36,6 +36,7 @@ fn read(name: &str, src: &str) -> parse::Read {
         .collect();
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("a.mid"), tune(2, 1)).unwrap();
+    std::fs::write(dir.join("long.mid"), tune(12, 1)).unwrap();
     // the same track on another channel
     std::fs::write(dir.join("b.mid"), tune(1, 4)).unwrap();
     std::fs::write(dir.join("one.mid"), tune(1, 0)).unwrap();
@@ -80,6 +81,24 @@ fn a_layer_comes_on_the_beat_and_goes_between_phrases() {
             "midi",
             "midi \"a.mid\" as SONG.S loop\nSOUND- layer \"Drums\" from 50%\n",
             "########........",
+        ),
+        // the song's own phrase: at the first bar after two calm ones
+        ("one", &format!("{SUITE}- phrase 1\n"), "########........"),
+        // four bars by default, up to bar 5 here
+        (
+            "four",
+            "midi \"long.mid\" as SONG.S\nSOUND- layer \"Drums\" from 50%\n",
+            "########........",
+        ),
+        (
+            "three",
+            "midi \"long.mid\" as SONG.S\nSOUND- layer \"Drums\" from 50%\n- phrase 3\n",
+            "################",
+        ),
+        (
+            "five",
+            "midi \"long.mid\" as SONG.S\nSOUND- phrase 5\n- layer \"Drums\" from 50%\n",
+            "############....",
         ),
     ] {
         let mut e = engine(name, src);
@@ -163,6 +182,10 @@ fn errors() {
             "- layer \"Drums\" from 50%\n- layer \"Drums\" from 60%\n",
             "`layer \"Drums\"` is there already",
         ),
+        ("- phrase 0\n", "a phrase is `phrase N`, 1 to 64 bars"),
+        ("- phrase 65\n", "a phrase is `phrase N`, 1 to 64 bars"),
+        ("- phrase four\n", "a phrase is `phrase N`, 1 to 64 bars"),
+        ("- phrase\n", "a phrase is `phrase N`, 1 to 64 bars"),
     ] {
         for head in [
             "midi \"a.mid\" as SONG.S\n",
