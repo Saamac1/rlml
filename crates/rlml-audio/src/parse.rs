@@ -104,6 +104,7 @@ struct MoveDef {
     from: String,
     to: String,
     via: Option<String>,
+    fill: Option<String>,
     at: Option<crate::suite::At>,
     line: usize,
 }
@@ -1413,6 +1414,7 @@ impl Reader {
                 from: toks[0].to_string(),
                 to: toks.get(2).copied().unwrap_or("").to_string(),
                 via: None,
+                fill: None,
                 at: None,
                 line,
             };
@@ -1420,6 +1422,7 @@ impl Reader {
             while i < toks.len() {
                 match (toks[i], toks.get(i + 1)) {
                     ("via", Some(v)) => m.via = Some(v.to_string()),
+                    ("fill", Some(v)) => m.fill = Some(v.to_string()),
                     ("at", Some(w)) => {
                         m.at = crate::suite::At::from_word(w);
                         if m.at.is_none() {
@@ -1432,12 +1435,26 @@ impl Reader {
                     (f, _) => {
                         self.err(format!(
                             "`{name}`: unknown field `{f}`: \
-                             `PART to PART [via PART] [at now|beat|bar|end]`"
+                             `PART to PART [via PART | fill PART] [at now|beat|bar|end]`"
                         ));
                         return;
                     }
                 }
                 i += 2;
+            }
+            use crate::suite::At;
+            let wrong = if m.fill.is_none() {
+                None
+            } else if m.via.is_some() {
+                Some("a change goes `via` a part or has a `fill`, not both")
+            } else if matches!(m.at, Some(At::Now | At::Beat)) {
+                Some("a `fill` plays up to a bar line: `at bar` or `at end`")
+            } else {
+                None
+            };
+            if let Some(w) = wrong {
+                self.err(format!("`{name}`: {w}"));
+                return;
             }
             if d.moves.iter().any(|x| x.from == m.from && x.to == m.to) {
                 self.err(format!(
@@ -1537,15 +1554,32 @@ impl Reader {
                 index(n)
             };
             let via = m.via.as_deref().map(&mut find);
-            if let (Some(from), Some(to), None | Some(Some(_))) = (find(&m.from), find(&m.to), via)
-            {
-                rules.push(crate::suite::Move {
-                    from,
-                    to,
-                    via: via.flatten(),
-                    at: m.at,
-                });
+            let fill = m.fill.as_deref().map(&mut find);
+            let (Some(from), Some(to)) = (find(&m.from), find(&m.to)) else {
+                continue;
+            };
+            if via == Some(None) || fill == Some(None) {
+                continue;
             }
+            let (via, fill) = (via.flatten(), fill.flatten());
+            // a fill keeps the beat of what it plays over
+            if let Some(f) = fill.and_then(|f| made[f].0.first())
+                && let Some(s) =
+                    (made[from].0.iter()).find(|s| (s.tempo / f.tempo - 1.0).abs() > 0.005)
+            {
+                let text = format!(
+                    "the fill {} is at {:.0} bpm and {} at {:.0}: they play together",
+                    f.name, f.tempo, s.name, s.tempo
+                );
+                fail(self, m.line, text);
+            }
+            rules.push(crate::suite::Move {
+                from,
+                to,
+                via,
+                fill,
+                at: m.at,
+            });
         }
         let mut layers = vec![];
         if self.errors.len() == before {

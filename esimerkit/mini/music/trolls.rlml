@@ -11,10 +11,11 @@ suite SONG.TROLLS bank fantasy gain 150%
 - program 117 volume 3 wave modal attack 0 sustain 1 material plank decay 1.2 hardness 0.2 release 0.5 strike 0.48 scatter 0.1
 - program 61 attack 0.012 vel_attack 0
 - part CALM "hiipii-a.mid" "hiipii-a.mid" "hiipii-b.mid" "hiipii-a.mid" loop
+- part LIFT "taytto.mid"
 - part RISE "nousu.mid" then FIGHT
 - part FIGHT "raivo-a.mid" "raivo-a.mid" "raivo-b.mid" "raivo-a.mid" loop
 - part WON "loppu.mid"
-- CALM to FIGHT via RISE at beat
+- CALM to FIGHT fill LIFT
 - layer "Nakkarat" from 20%
 - layer "Vielle" from 40%
 - layer "Vielle 2" from 40%
@@ -22,6 +23,9 @@ suite SONG.TROLLS bank fantasy gain 150%
 - layer "Symbaali" from 70%
 - layer "Sotarumpu" from 70%
 - layer "Torvet" from 90%
+
+> Täyte `LIFT` vie taisteluun seuraavan tahdin alussa. Pidempi vaihto on
+> kiihtyvä nousu: `CALM to FIGHT via RISE at beat`.
 
 ## Milloin mikäkin osa ja soitin soi
 

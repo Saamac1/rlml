@@ -288,6 +288,7 @@ fn play_cues(
     let mut list = list.into_iter().peekable();
     let mut block = [0.0f32; 2 * 32];
     let mut felt = e.felt_tension();
+    let mut fill = None;
     while e.clock() < end {
         while let Some((t, c)) = list.next_if(|c| c.0 <= e.clock()) {
             let time = t as f32 / rate;
@@ -309,6 +310,12 @@ fn play_cues(
         if felt != e.felt_tension() {
             felt = e.felt_tension();
             println!("{:7.2} s  the layers up to {felt}", e.clock() as f32 / rate);
+        }
+        if fill != e.playing_fill() {
+            fill = e.playing_fill();
+            if let Some(i) = fill {
+                println!("{:7.2} s  {} fills", e.clock() as f32 / rate, short(i));
+            }
         }
         let now = e.playing_file();
         if now != was {

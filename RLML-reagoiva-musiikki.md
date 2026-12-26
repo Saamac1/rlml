@@ -83,7 +83,7 @@ midisidious lukee tahtilajin ja säilyttää tempon:
 - **Osan pituus on täysiä tahteja.** Vajaa viimeinen tahti täydentyy tauolla, ja silmukka palaa täsmälleen tahtiviivalle. Nykyinen silmukka on yhden näytteen pidempi, kun viimeinen nuotti päättyy kappaleen loppuun. Osien silmukassa ero poistuu.
 - **Kohotahti** ilmoitetaan merkillä `start` siihen, mistä ensimmäinen täysi tahti alkaa. Vaihdossa kohotahti soi vanhan osan viimeisen tahdin päällä, jos se ehtii.
 
-**Vaihto** käyttää kolmea vuorottelevaa musiikkisoitinta, jotta edellisen osan loppusointi ei katkea nopeassa vaihdossa. Moottori laskee seuraavan vaihtokohdan näytteen tarkkuudella, ja uusi osa alkaa toisella soittimella juuri siitä. Vanhasta osasta ei enää lueta nuotteja, mutta soivat äänet sammuvat omalla vaimenemisellaan ja kaiku soi loppuun. midisidious tarvitsee tätä varten pysäytyksen, joka vapauttaa nuotit häivyttämättä niitä (`release`).
+**Vaihto** käyttää neljää vuorottelevaa musiikkisoitinta, jotta edellisen osan loppusointi ei katkea nopeassa vaihdossa. Moottori laskee seuraavan vaihtokohdan näytteen tarkkuudella, ja uusi osa alkaa toisella soittimella juuri siitä. Vanhasta osasta ei enää lueta nuotteja, mutta soivat äänet sammuvat omalla vaimenemisellaan ja kaiku soi loppuun. midisidious tarvitsee tätä varten pysäytyksen, joka vapauttaa nuotit häivyttämättä niitä (`release`).
 
 Moottori ei varaa eikä vapauta muistia äänisäikeessä. Kaikki osat ladataan valmiiksi, ja vaihto on vain indeksin vaihto.
 
@@ -127,9 +127,9 @@ Komento kertoo jokaisesta vaihdosta, milloin sitä pyydettiin ja missä tahdissa
    - midisidious: tahtilaji, tempo, tahtikartta, `release`, silmukka täysiin tahteihin.
    - RLML: `suite`, `part`, siirtymät, `music(…, at:)`, `check`, `rlml audio --cue` ja kaiuttimen tempo.
    - Kuunneltava näyte: osat vaihtuvat keskeltä tahtia pyydettyinä.
-   - *Tehty:* syntaksi on luvussa [D 12.12](dataformaatit/12-aanten-ilmoitukset.md#1212-kappaleen-osat-ja-tahti) ja kokeilukappale minipelissä (`esimerkit/mini/music`), jossa kysely valitsee osan rottien mukaan. Nousu alkaa seuraavalla iskulla (käyttäjän päätös).
+   - *Tehty:* syntaksi on luvussa [D 12.12](dataformaatit/12-aanten-ilmoitukset.md#1212-kappaleen-osat-ja-tahti) ja kokeilukappale minipelissä (`esimerkit/mini/music`), jossa kysely valitsee osan rottien mukaan.
 2. **Jännitys ja kerrokset.** `set_heard`, `layer`, `phrase`, `tension` ja näyte, jossa jännitys nousee ja laskee.
-   - *Tehty:* syntaksi on luvussa [D 12.12](dataformaatit/12-aanten-ilmoitukset.md#jännitys-ja-kerrokset). Kerros lähtee vasta säkeen lopussa, ei keskellä säettä (käyttäjän palaute). Minipelin musiikissa on kerrokset, ja kysely `TENSION_NOW` laskee jännityksen rotista.
+   - *Tehty:* syntaksi on luvussa [D 12.12](dataformaatit/12-aanten-ilmoitukset.md#jännitys-ja-kerrokset). Täyte (`fill`) vie toiseen osaan seuraavan tahdin alussa (käyttäjän ajatus). Kerros lähtee vasta säkeen lopussa, ei keskellä säettä (käyttäjän palaute). Minipelin musiikissa on kerrokset, ja kysely `TENSION_NOW` laskee jännityksen rotista.
 3. **Stingerit iskulle.** `stinger(…, at:)`.
 4. **Peli.** Luolasto-esimerkki (`esimerkit/luolasto`) saa kokonaisuuden ja kyselyt. Kokeilu selaimessa ja puhelimella.
 

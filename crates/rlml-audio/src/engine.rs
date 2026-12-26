@@ -39,7 +39,7 @@ const MUSIC_VOICES: usize = 32;
 
 /// The players that take turns as the music. The third lets a short file's
 /// last notes ring out while the two after it play.
-const TURNS: usize = 3;
+const TURNS: usize = 4;
 /// The player of stingers.
 const STINGER: usize = TURNS;
 
@@ -263,6 +263,8 @@ pub struct Engine {
     changed: u64,
     /// The game's tension, for the layers.
     tension: Tension,
+    /// The player of the fill that plays up to the change that waits.
+    fill: Option<usize>,
     /// The next beat in the music's file, and the sample it was looked for
     /// at: a loop goes back before it.
     beat: (u64, u64),
@@ -323,6 +325,7 @@ impl Engine {
                 Player::new(seed ^ 0x6d75),
                 Player::new(seed ^ 0x7369),
                 Player::new(seed ^ 0x7374),
+                Player::new(seed ^ 0x6669),
                 Player::new(seed ^ 0x7375),
             ],
             music: 0,
@@ -332,6 +335,7 @@ impl Engine {
             later: None,
             changed: 0,
             tension: Tension::default(),
+            fill: None,
             beat: (0, 0),
             music_sound: None,
             speech: Default::default(),
@@ -491,6 +495,13 @@ impl Engine {
                 let at = self.players[self.music].mds.position();
                 if let Some(q) = &mut self.seq {
                     q.ask(&self.bank.suites[s], p, at, c.at);
+                    if self.fill.is_some() && q.waits() {
+                        // the one that plays leads there too
+                        q.no_fill();
+                    } else if let Some(k) = self.fill.take() {
+                        // the change was called off
+                        self.players[k].release();
+                    }
                 }
             }
             _ if now.is_some() && now == song => {}
@@ -548,13 +559,52 @@ impl Engine {
         suite::place(s, now, at) - now
     }
 
-    /// The next of the music's players: a silent one, or the oldest.
-    fn turn(&mut self) {
-        let from = self.music;
-        self.music = (1..TURNS)
-            .map(|k| (from + k) % TURNS)
+    /// The next of the music's players: a silent one, or the oldest that
+    /// only rings out.
+    fn free(&self) -> usize {
+        let others = || (1..TURNS).map(|k| (self.music + k) % TURNS);
+        others()
             .find(|&k| self.players[k].song.is_none())
-            .unwrap_or((from + 1) % TURNS);
+            .or_else(|| others().find(|&k| Some(k) != self.fill))
+            .unwrap_or((self.music + 1) % TURNS)
+    }
+
+    fn turn(&mut self) {
+        self.music = self.free();
+    }
+
+    /// Begins the fill whose beat has come (D 12.12): it plays over the part
+    /// up to the change.
+    fn begin_fill(&mut self) {
+        let now = self.players[self.music].mds.position();
+        let Some(q) = self.seq else { return };
+        let Some(f) = q.fill().filter(|f| f.at <= now) else {
+            return;
+        };
+        let k = self.free();
+        let s = &self.bank.suites[q.suite];
+        let part = &s.parts[f.part];
+        let (level, rise) = (
+            self.players[self.music].level,
+            self.players[self.music].rise,
+        );
+        let p = &mut self.players[k];
+        // down to the millisecond, so that its beat is not left out
+        let ms = ((f.from + now - f.at) * 1000 / RATE as u64) as u32;
+        let file = (&part.files[0], part.layers[0]);
+        p.start_file(&self.bank, part.song, file, 0, ms, false);
+        (p.level, p.rise) = (level, rise);
+        p.layer(&self.tension);
+        p.let_go = Some(f.until.saturating_sub(now));
+        self.fill = Some(k);
+        if let Some(q) = &mut self.seq {
+            q.no_fill();
+        }
+    }
+
+    /// The song of the fill that plays, for `rlml audio --cue`.
+    pub fn playing_fill(&self) -> Option<usize> {
+        self.players[self.fill?].song
     }
 
     /// Cross-fades to another song or suite.
@@ -583,6 +633,7 @@ impl Engine {
     /// has not let go yet.
     fn end_music(&mut self, fade: u32) {
         self.seq = None;
+        self.fill = None;
         for (k, p) in self.players[..TURNS].iter_mut().enumerate() {
             if p.let_go.is_some() || (k == self.music && p.on().is_some()) {
                 p.held = false;
@@ -637,11 +688,13 @@ impl Engine {
         for p in &self.players[..TURNS] {
             left = left.min(p.let_go.unwrap_or(left));
         }
+        let now = self.players[self.music].mds.position();
         if let Some(at) = self.next_file() {
-            let now = self.players[self.music].mds.position();
             left = left.min(at.0.saturating_sub(now));
         }
-        let now = self.players[self.music].mds.position();
+        if let Some(f) = self.seq.and_then(|q| q.fill()) {
+            left = left.min(f.at.saturating_sub(now));
+        }
         if self.beat.0 > now {
             left = left.min(self.beat.0 - now);
         }
@@ -672,6 +725,7 @@ impl Engine {
                 p.release();
             }
         }
+        self.begin_fill();
         // a file may be over at once when the change was late
         for _ in 0..4 {
             let now = self.players[self.music].mds.position();
@@ -695,6 +749,7 @@ impl Engine {
                     (p.level, p.rise) = (level, rise);
                     p.layer(&self.tension);
                     self.seq = Some(n);
+                    self.fill = None;
                     self.players[old].let_go = Some(at.saturating_sub(now));
                     self.find_beat(0);
                     self.changed = self.clock;

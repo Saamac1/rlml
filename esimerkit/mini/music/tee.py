@@ -177,6 +177,24 @@ def nousu():
     o.kirjoita("nousu.mid")
 
 
+def taytto():
+    """Täyte hiipivän teeman päälle: patarummun ja viellen fis kasvaa tahtiviivaan.
+
+    Fis on yhteinen h-mollille ja fis-duurille, joten se sopii teeman joka tahtiin.
+    """
+    o = Osa(1, [(0, 116)])
+    o.soitin("Täyte: Nakkarat", 6, 48, 90, 58)
+    o.soitin("Täyte: Vielle", 1, 41, 82, 84)
+    o.soitin("Täyte: Sotarumpu", 7, 117, 82, 64)
+    for i in range(16):
+        o.n("Täyte: Nakkarat", i / 4, k("F#2"), 0.25, 58 + 4.5 * i)
+        o.n("Täyte: Vielle", i / 4, k("F#4"), 0.25, 40 + 5 * i, 0.8)
+        o.n("Täyte: Vielle", i / 4, k("F#5"), 0.25, 30 + 5 * i, 0.8)
+    for t, v in ((2, 70), (3, 90), (3.5, 105)):
+        o.n("Täyte: Sotarumpu", t, 41, 0.5, v)
+    o.kirjoita("taytto.mid")
+
+
 def loppu():
     """Sävellyksen lopun iskut: h-mollisoinnut, joiden väliin jää hiljaisuus."""
     o = Osa(5, [(0, 176), (12, 160)])
@@ -213,4 +231,5 @@ hiipii(B, B_BASSO, B_SOINNUT, "hiipii-b.mid")
 raivo(A, A_BASSO, A_SOINNUT, "raivo-a.mid")
 raivo(B, B_BASSO, B_SOINNUT, "raivo-b.mid")
 nousu()
+taytto()
 loppu()

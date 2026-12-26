@@ -54,8 +54,20 @@ fn read(name: &str, src: &str) -> parse::Read {
         ("won.mid", tune(120.0, 4, 1, 67, 0)),
         ("town.mid", tune(120.0, 4, 4, 48, 0)),
         ("odd.mid", tune(287.0, 1, 1, 60, 0)),
+        // two bars of 4/4 at 120, a note on each beat
+        ("fill.mid", tune(120.0, 4, 2, 84, 0)),
         ("pickup.mid", tune(120.0, 4, 1, 72, 1)),
     ] {
+        std::fs::write(dir.join(f), m).unwrap();
+    }
+    // notes too quiet to count
+    for (f, bars) in [("rest.mid", 2), ("rest4.mid", 4)] {
+        let mut m = tune(120.0, 4, bars, 60, 0);
+        for k in 0..m.len() - 3 {
+            if m[k] == 0x90 && m[k + 1] == 60 {
+                m[k + 2] = 1;
+            }
+        }
         std::fs::write(dir.join(f), m).unwrap();
     }
     let path = dir.join("game.rlml");
@@ -357,6 +369,56 @@ fn a_duck_hears_the_suite_and_the_part() {
 }
 
 #[test]
+fn a_fill_leads_to_the_bar() {
+    // CALM is silent, so that what is heard first is the fill
+    let src = "suite SONG.S\n- song reverb 0\n- 1 wave square sustain 1 attack 0 release 0.01\n\
+        - part CALM \"rest.mid\" loop\n- part FIGHT \"rest.mid\" loop\n\
+        - part LIFT \"fill.mid\"\n- CALM to FIGHT fill LIFT\n";
+    // which beats (0.5 s) sound, over 8 s
+    let heard = |asked: f64, back: Option<f64>, src: &str| {
+        let mut t = Test::new("fill", src);
+        t.state("SONG.S");
+        let mut x = t.to(asked);
+        t.state("SONG.S.FIGHT");
+        if let Some(b) = back {
+            x.extend(t.to(b));
+            t.state("SONG.S.CALM");
+        }
+        x.extend(t.to(8.0));
+        let beat = RATE as usize; // half a second of both channels
+        let s: String = x
+            .chunks(beat)
+            .map(|b| match b.iter().any(|x| x.abs() > 0.01) {
+                true => '#',
+                false => '.',
+            })
+            .collect();
+        (s, t.log().iter().find(|l| l.0 == "FIGHT").map(|l| l.2))
+    };
+    // in beat 2 of bar 2: beats 3 and 4, and the change at the bar line
+    let (s, at) = heard(2.6, None, src);
+    assert_eq!((&s[..], at), ("......##........", Some(4.0)));
+    // on the bar line itself there is no wait
+    let (s, at) = heard(2.0, None, src);
+    assert_eq!((&s[..], at), ("................", Some(2.0)));
+    // just after it: beats 2, 3 and 4
+    let (s, at) = heard(2.1, None, src);
+    assert_eq!((&s[..], at), (".....###........", Some(4.0)));
+    // in the last beat there is no beat left for it
+    let (s, at) = heard(3.6, None, src);
+    assert_eq!((&s[..], at), ("................", Some(4.0)));
+    // called off, it stops
+    let (s, at) = heard(2.1, Some(2.9), src);
+    assert_eq!((&s[..], at), (".....#..........", None));
+    // `at end`: the whole fill before the end of the file (bars 3 and 4)
+    let src = src
+        .replace("CALM \"rest.mid\"", "CALM \"rest4.mid\"")
+        .replace("fill LIFT", "fill LIFT at end");
+    let (s, at) = heard(0.7, None, &src);
+    assert_eq!((&s[..], at), ("........########", None), "at 8 s");
+}
+
+#[test]
 fn errors() {
     let e = |src: &str| -> Vec<(usize, String)> {
         let r = read("errors", src);
@@ -391,6 +453,14 @@ fn errors() {
     one(&format!("{a}- part B \"none.mid\"\n"), 3, "none.mid");
     one(&format!("{a}- A to C\n"), 3, "no part `C`");
     one(&format!("{a}- A to A via X\n"), 3, "no part `X`");
+    one(&format!("{a}- A to A fill X\n"), 3, "no part `X`");
+    one(&format!("{a}- A to A fill A via A\n"), 3, "not both");
+    one(&format!("{a}- A to A fill A at beat\n"), 3, "`at bar`");
+    one(
+        &format!("{a}- part B \"rise.mid\"\n- A to B fill B\n"),
+        4,
+        "the fill rise is at 180 bpm and calm at 120",
+    );
     one(
         &format!("{a}- A to A at once\n"),
         3,

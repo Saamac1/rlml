@@ -430,15 +430,18 @@ Lohko `suite` kokoaa lyhyet MIDI-tiedostot yhdeksi kappaleeksi, jonka osat vaiht
 suite SONG.CAVE bus BUS_MUSIC bank fantasy
 - part CALM "rauha1.mid" "rauha2.mid" loop
 - part RISE "nousu.mid" then FIGHT
+- part LIFT "taytto.mid"
 - part FIGHT "taistelu.mid" loop
 - part WON "voitto.mid"
 - CALM to FIGHT via RISE
+- WON to FIGHT fill LIFT
 - FIGHT to CALM at end
 ```
 
 - **Otsikko** on `suite NIMI [bus N] [gain P%] [bank PANKKI]`. Kentät ja asetuskohdat ovat samat kuin `midi`-kappaleella (luku [12.9](#129-midi-kappaleet-ja-soittimet)), ja ne koskevat kaikkia osia. `sing` ei kuulu osiin.
 - **`part NIMI "TIEDOSTO"… [loop | then OSA]`** on osa. Tiedostot soivat järjestyksessä. `loop` toistaa koko luettelon, ja `then` jatkaa toiseen osaan. Osilla saa olla eri tempo, tahtilaji ja soittimet.
-- **`OSA to OSA [via OSA] [at KOHTA]`** kertoo, miten osasta siirrytään toiseen. `via` soittaa osan välissä kerran.
+- **`OSA to OSA [via OSA | fill OSA] [at KOHTA]`** kertoo, miten osasta siirrytään toiseen. `via` soittaa osan välissä kerran, joten uusi osa alkaa vasta sen jälkeen.
+- **`fill`** on täyte: se soi vanhan osan päällä vaihtokohtaan asti eikä siirrä vaihtoa. Täyte alkaa seuraavalta iskulta, ja siitä soi vain loppu, joka ehtii ennen vaihtoa. Jos vaihtoa pyydetään tahdin toisella iskulla, 4/4-tahdin täytteestä soi kaksi viimeistä iskua. Viimeisellä iskulla pyydetty vaihto tapahtuu ilman täytettä. Täytteenä on osan ensimmäinen tiedosto, ja sen tempon pitää olla sama kuin osan, jonka päällä se soi. Kohta on `bar` tai `end`.
 - **`at`** on `now`, `beat` (seuraava isku), `bar` (seuraava tahti) tai `end` (soivan tiedoston loppu). Oletus on `bar`.
 - **Osan nimi** on `SONG.CAVE.FIGHT`, ja se kelpaa kaikkialla, missä kappale kelpaa. `SONG.CAVE` on ensimmäinen osa.
 - **Vaihto.** Saman kokonaisuuden osat vaihtuvat ilman häivytystä: vanhan osan nuotit päästetään irti ja soivat loppuun uuden alla. Eri kappaleet ristihäivytetään. Viimeinen pyyntö voittaa, ja paluu soivaan osaan peruu vaihdon.
