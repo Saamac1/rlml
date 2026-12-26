@@ -8,7 +8,7 @@
 
 use crate::bank::{BUSES, Bank, DuckSource, MAX_DUCKS, MAX_EVENTS, Role};
 use crate::dsp::{Echo, Fdn, Limiter, Rng};
-use crate::layers::{Layers, PHRASE, Tension};
+use crate::layers::{Layers, PHRASE, Tension, Varying};
 use crate::suite::{self, At, Next, Seq};
 use crate::voice::{Play, STEAL_FADE, Voice};
 use crate::{CONTROL, RATE};
@@ -62,6 +62,7 @@ struct Player {
     held: bool,
     let_go: Option<u64>,
     layers: Layers,
+    varying: Varying,
 }
 
 impl Player {
@@ -81,7 +82,8 @@ impl Player {
             singing: Default::default(),
             held: false,
             let_go: None,
-            layers: [0; 16],
+            layers: Layers::default(),
+            varying: Varying::default(),
         }
     }
 
@@ -115,12 +117,15 @@ impl Player {
         self.held = s.part.is_some();
         self.let_go = None;
         self.layers = layers;
+        // a song by itself is at its full tension
+        self.varying = Varying::default();
+        self.varying.follow(&self.layers, &mut self.mds, 100.0);
     }
 
     /// The layers are heard as the tension has them: up at once, down as
     /// their last notes end.
     fn layer(&mut self, t: &Tension) {
-        for (ch, &from) in self.layers.iter().enumerate() {
+        for (ch, &from) in self.layers.from.iter().enumerate() {
             if from > 0 {
                 self.mds.set_heard(ch as u8, t.hears(from));
             }
@@ -164,10 +169,14 @@ impl Player {
             let (mut l, mut r) = (0.0, 0.0);
             let x = self.singing.sample(self.mds.position());
             self.mds.sample_with(&mut l, &mut r, x);
+            if let Some(low) = &self.layers.low {
+                [l, r] = self.varying.filter(low, [l, r]);
+            }
             self.level = (self.level + self.rise).min(1.0);
             s[0] += l * g * self.level;
             s[1] += r * g * self.level;
         }
+        self.varying.flush();
         if !self.mds.playing() {
             self.song = None;
         }
@@ -777,6 +786,15 @@ impl Engine {
             self.music_changes();
             self.beats();
             let step = self.music_step(n - done).max(1);
+            // a part that plays once keeps the mood it was asked for in
+            if !self.interrupted() {
+                self.tension.glide(step, self.tempo);
+            }
+            for p in &mut self.players[..TURNS] {
+                if p.song.is_some() {
+                    p.varying.follow(&p.layers, &mut p.mds, self.tension.mood());
+                }
+            }
             for p in &mut self.players {
                 let b = p.bus;
                 p.render(&mut self.buses[b][done..done + step]);
