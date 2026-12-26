@@ -15,7 +15,12 @@ suite SONG.TROLLS bank fantasy gain 150%
 - part RISE "nousu.mid" then FIGHT
 - part FIGHT "raivo-a.mid" "raivo-a.mid" "raivo-b.mid" "raivo-a.mid" loop
 - part WON "loppu.mid"
+- part DEAD "kuolema.mid"
 - CALM to FIGHT fill LIFT
+- CALM to DEAD at beat
+- FIGHT to DEAD at beat
+- DEAD to CALM at beat
+- DEAD to FIGHT at beat
 - layer "Nakkarat" from 20%
 - layer "Vielle" from 40%
 - layer "Vielle 2" from 40%
@@ -49,6 +54,10 @@ suite SONG.TROLLS bank fantasy gain 150%
 > jälkeen musiikki palaa kyselyn valintaan. Paetessa hiipivä teema palaa
 > ilman loppuiskuja.
 
+> Kun sankari kuolee, `DEAD` soi kerran, ja sen jälkeen on hiljaista. Se on
+> Griegin *Åsen kuolema* samasta sarjasta. Jännitys on silloin 60, jotta se
+> soi pehmeänä mutta ei tukahtuneena.
+
 constants
 - DANGER 3
 
@@ -57,13 +66,15 @@ query THREATS() -> collection:
     return entities() where it is RAT and distance(it, player) <= DANGER and sees(it, player)
 
 query MUSIC_NOW() -> name:
-    if player != none and THREATS().count > 0:
+    if player has no HP:
+        return SONG.TROLLS.DEAD
+    if THREATS().count > 0:
         return SONG.TROLLS.FIGHT
     return SONG.TROLLS.CALM
 
 query TENSION_NOW() -> number:
-    if player == none:
-        return 0
+    if player has no HP:
+        return 60
     threats = THREATS().count
     if threats > 1:
         return 100

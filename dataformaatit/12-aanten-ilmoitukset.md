@@ -445,7 +445,7 @@ suite SONG.CAVE bus BUS_MUSIC bank fantasy
 - **`at`** on `now`, `beat` (seuraava isku), `bar` (seuraava tahti) tai `end` (soivan tiedoston loppu). Oletus on `bar`.
 - **Osan nimi** on `SONG.CAVE.FIGHT`, ja se kelpaa kaikkialla, missä kappale kelpaa. `SONG.CAVE` on ensimmäinen osa.
 - **Vaihto.** Saman kokonaisuuden osat vaihtuvat ilman häivytystä: vanhan osan nuotit päästetään irti ja soivat loppuun uuden alla. Eri kappaleet ristihäivytetään. Viimeinen pyyntö voittaa, ja paluu soivaan osaan peruu vaihdon.
-- **Kertaosa.** Kun logiikka soittaa osan, jolla ei ole sanaa `loop` eikä `then`, musiikki palaa sen jälkeen pelin tilan valintaan.
+- **Kertaosa.** Kun logiikka soittaa osan, jolla ei ole sanaa `loop` eikä `then`, musiikki palaa sen jälkeen pelin tilan valintaan. Jos kertaosan valitsee pelin tila (kysely `music`, esimerkiksi pelaajan kuollessa), osa soi kerran ja sen jälkeen on hiljaista, kunnes tila valitsee muun musiikin.
 - **Tahti** luetaan tiedoston tahtilajista ja tempoista. Ilman tahtilajia tahti on 4/4. Vajaa viimeinen tahti täydentyy tauolla. Kohotahdin jälkeen ensimmäisen täyden tahdin alku merkitään tapahtumalla `start` (meta-tapahtuma marker).
 
 ### Jännitys ja kerrokset

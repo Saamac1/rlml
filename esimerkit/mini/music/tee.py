@@ -226,6 +226,62 @@ def loppu():
     o.kirjoita("loppu.mid")
 
 
+def kuolema():
+    """Åsen kuolema (Peer Gynt, 1875), tahdit 1–8 Griegin omasta pianosatsista.
+
+    Nuotit on luettu Kunkelin laitoksesta (1891), ja gambat soittavat äänet kuten
+    jouset alkuperäisessä. Jokainen ääni on (sävelet, kesto) tahti kerrallaan.
+    """
+    # melodia, sen alla olevat äänet, tenori ja basso; `/` erottaa tahdit
+    melodia = """F#3:2 B3:2 C#4:4 / F#3:2 B3:2 C#4:4 / D4:2 C#4:2 B3:2 C#4 D4 / E4:2 D4:2 C#4:3 -
+                 F#3:2 B3:2 C#4:4 / F#3:2 B3:2 C#4:4 / E4:2 D4:2 C#4:2 D4 E4 / A#3:2 B3:4 -:2"""
+    keski = """D3:2 F#3:2 A#3:4 / D3:2 F#3:2 A#3:4 / D3:2 E3 F#3 G3:2 F#3:2 / E3:2 F#3 G#3 A#3:3 -
+               D3:2 F#3:2 B3:4 / D3:2 F#3:2 B3:4 / B3:2 B3:2 A#3:2 B3 C#4 / F#3 E3 F#3:4 -:2"""
+    alempi = """-:4 F#3:4 / -:4 F#3:4 / -:8 / -:4 C#3:3 -
+                -:4 E#3:4 / -:4 E#3:4 / E3:2 F#3 G#3 C#3:2 G#3 G3 / -:2 D3:4 -:2"""
+    tenori = """B2:4 C#3:4 / B2:4 C#3:4 / B2:4 B2:4 / B2:4 -:4
+                B2:4 C#3:4 / B2:4 C#3:4 / C#3:2 D3 E3 F#3:2 E3:2 / D3 C#3 B2:4 -:2"""
+    basso = """B1:2 D2:2 F#2:4 / B1:2 D2:2 F#2:4 / B1:2 C#2 D2 E2:2 D2:2 / C#2:2 D2 E2 F#2:3 -
+               B1:2 D2:2 G2:4 / B1:2 D2:2 G2:4 / C#2:2 D2 E2 F#2:2 E2:2 / D2 C#2 B1:4 -:2"""
+
+    def voima(t):
+        """p, joka paisuu säkeen puoliväliin; kertaus pp ja sen soinnut painolla"""
+        tahti, isku = divmod(t, 4)
+        if tahti < 2:
+            return 78 + 4 * isku
+        if tahti < 4:
+            return 92 + 3 * (t - 8) if t < 12 else 104 - 5 * isku
+        if tahti < 6:
+            return 92 if isku == 2 else 68 + 3 * isku
+        return 90 - 3 * (t - 24) if t < 28 else 76 - 5 * isku
+
+    # loppu hidastuu
+    o = Osa(8, [(0, 54), (27, 51), (28, 46), (29, 42)])
+    o.soitin("Kuolema: Fiideli", 0, 42, 112, 50)
+    o.soitin("Kuolema: Munkit", 1, 53, 70, 64)
+    o.soitin("Kuolema: Gambat", 2, 50, 104, 78)
+    o.soitin("Kuolema: Tenorigamba", 3, 43, 100, 86)
+    o.soitin("Kuolema: Bassogamba", 4, 44, 112, 60)
+    o.soitin("Kuolema: Nakkarat", 6, 48, 84, 58)
+
+    def aani(nimi, teksti, oktaavi=0, osuus=1.0, alku=0):
+        for t, s, d in rivi(teksti.replace("/", " ").replace("E#", "F")):
+            if t >= alku:
+                o.n(nimi, t, s + 12 * oktaavi, d, voima(t) * osuus, 0.98)
+
+    aani("Kuolema: Fiideli", melodia, 1)
+    # munkit yhtyvät kertaukseen
+    aani("Kuolema: Munkit", melodia, 0, 0.8, 16)
+    aani("Kuolema: Gambat", melodia, 0, 0.9)
+    aani("Kuolema: Gambat", keski, 0, 0.8)
+    aani("Kuolema: Gambat", alempi, 0, 0.8)
+    aani("Kuolema: Tenorigamba", tenori, 0, 0.85)
+    aani("Kuolema: Bassogamba", basso)
+    for t in (0, 4, 16, 20, 29):
+        o.n("Kuolema: Nakkarat", t, k("B2"), 2, 56 if t else 80)
+    o.kirjoita("kuolema.mid")
+
+
 hiipii(A, A_BASSO, A_SOINNUT, "hiipii-a.mid")
 hiipii(B, B_BASSO, B_SOINNUT, "hiipii-b.mid")
 raivo(A, A_BASSO, A_SOINNUT, "raivo-a.mid")
@@ -233,3 +289,4 @@ raivo(B, B_BASSO, B_SOINNUT, "raivo-b.mid")
 nousu()
 taytto()
 loppu()
+kuolema()

@@ -470,3 +470,24 @@ fn errors() {
     one(b, 2, "wave = none");
     one(&format!("{a}- sing VOICE.X\n"), 3, "does not `sing` yet");
 }
+
+/// The game's state may choose a part that plays once, such as the music of
+/// a death: silence follows, until the state chooses another.
+#[test]
+fn the_state_chooses_a_part_that_plays_once() {
+    let mut t = Test::new("state-once", CAVE);
+    t.state("SONG.CAVE");
+    t.to(1.0);
+    t.state("SONG.CAVE.WON");
+    t.to(3.0);
+    t.state("SONG.CAVE.WON");
+    t.to(5.0);
+    let quiet = t.to(8.0);
+    assert!(quiet.iter().all(|x| x.abs() < 1e-3));
+    t.state("SONG.CAVE");
+    t.to(9.0);
+    assert_eq!(
+        t.log(),
+        [("CALM", 0, 0.0), ("WON", 0, 2.0), ("CALM", 0, 8.0)]
+    );
+}
