@@ -4,7 +4,8 @@
 # https://saamac1.github.io/rlml/, https://saamac1.github.io/rlml/kohtaus/
 # https://saamac1.github.io/rlml/luolasto/, https://saamac1.github.io/rlml/biomit/,
 # https://saamac1.github.io/rlml/adventure/ and, from the private repo
-# Saamac1/kapteeni-aaltola, https://saamac1.github.io/rlml/aaltola/.
+# Saamac1/kapteeni-aaltola, https://saamac1.github.io/rlml/aaltola/ and its
+# first-person crawler, https://saamac1.github.io/rlml/aaltola/crawler/.
 # Aaltola needs the secret AALTOLA_TOKEN: a fine-grained token that reads
 # that repo's contents. Without it the site is published without Aaltola.
 # The branch holds only the last build.
@@ -14,6 +15,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      crawler_ref:
+        description: The kapteeni-aaltola branch the crawler is built from
+        default: main
 
 # one publish at a time; a newer push waits for the one under way
 concurrency:
@@ -70,6 +75,28 @@ jobs:
           path: aaltola
           sparse-checkout: roguelike
 
+      # its crawler (crawler/) is a wasm module of its own, built against the
+      # RLML commit its Cargo.lock names
+      - name: Kapteeni Aaltola's crawler
+        if: env.AALTOLA_TOKEN != ''
+        uses: actions/checkout@v4
+        with:
+          repository: Saamac1/kapteeni-aaltola
+          ref: ${{ inputs.crawler_ref || 'main' }}
+          token: ${{ secrets.AALTOLA_TOKEN }}
+          path: aaltola-crawler
+          sparse-checkout: |
+            assets
+            crawler
+            roguelike
+
+      # a branch without the browser build is published without the crawler
+      - name: Build the crawler
+        if: env.AALTOLA_TOKEN != ''
+        run: |
+          build=aaltola-crawler/crawler/web/rakenna.sh
+          if [ -f $build ]; then sh $build; fi
+
       # the wasm module generates what the native engine does: the same
       # JSON as `rlml gen --json` (RLML-kartografi.md step 3b)
       - name: Wasm and native generate the same
@@ -102,6 +129,9 @@ jobs:
             mkdir "$site/aaltola"
             cp -r $www/index.html $www/main.js $www/worker.js $www/singer.js $www/audio.js $www/pkg "$site/aaltola"/
             crates/rlml-web/bundle.sh aaltola/roguelike "$site/aaltola/game.json"
+            if [ -d aaltola-crawler/crawler/web/ulos ]; then
+              cp -r aaltola-crawler/crawler/web/ulos "$site/aaltola/crawler"
+            fi
           fi
           cd "$site"
           touch .nojekyll
