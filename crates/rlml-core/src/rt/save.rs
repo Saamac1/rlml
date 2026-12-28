@@ -988,6 +988,23 @@ impl Save {
         w.text
     }
 
+    /// The save's stamp and session from its first lines, without reading
+    /// the game in it.
+    pub fn head(text: &str) -> RtResult<(u64, u64)> {
+        // `rlml-save 1`, `game` and `stamp … session … slots`; texts have
+        // no line breaks of their own
+        let end = text.match_indices('\n').nth(2).map_or(text.len(), |n| n.0);
+        let mut r = In::new(&text[..end])?;
+        r.keyword("rlml-save")?;
+        r.keyword("1")?;
+        r.keyword("game")?;
+        r.text()?;
+        r.keyword("stamp")?;
+        let stamp = Get::get(&mut r)?;
+        r.keyword("session")?;
+        Ok((stamp, Get::get(&mut r)?))
+    }
+
     pub fn read(text: &str) -> RtResult<Save> {
         let mut r = In::new(text)?;
         for w in ["rlml-save", "1"] {
@@ -1147,7 +1164,13 @@ impl In {
     fn new(text: &str) -> RtResult<In> {
         let mut toks = Vec::new();
         let mut chars = text.char_indices().peekable();
-        let line_of = |i: usize| text[..i].matches('\n').count() + 1;
+        // counted on from the token before, as `i` never goes back
+        let (mut line, mut upto) = (1, 0);
+        let mut line_of = |i: usize| {
+            line += text[upto..i].matches('\n').count();
+            upto = i;
+            line
+        };
         while let Some((i, c)) = chars.next() {
             match c {
                 c if c.is_whitespace() => {}
