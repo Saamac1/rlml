@@ -311,3 +311,30 @@ fn a_nosave_map_stops_the_players_save() {
         "leaving does not save there (M 5.2)"
     );
 }
+
+/// Finding the next slot reads only a save's first lines: they agree with
+/// the whole save, and a save cut after them still has its place.
+#[test]
+fn a_saves_first_lines_tell_its_place() {
+    let f = mini("autosave\n- slots 3\n");
+    let m = model(&f);
+    let game = session(&m, "s");
+    let mut s = Saves::new(MemStore::default(), AutosaveRules::read(&m));
+    for _ in 0..4 {
+        s.autosave(game.r.save()).unwrap();
+    }
+    for l in s.list() {
+        let text = &s.store.0[&l.slot.name()];
+        let head = rlml_core::rt::save::Save::head(text).unwrap();
+        assert_eq!(head, (l.save.stamp, l.save.session));
+        let first: Vec<&str> = text.lines().take(3).collect();
+        assert_eq!(
+            rlml_core::rt::save::Save::head(&first.join("\n")).unwrap(),
+            head
+        );
+    }
+    // the fourth replaced the oldest
+    let stamps: Vec<u64> = s.list().iter().map(|l| l.save.stamp).collect();
+    assert_eq!((s.list()[0].slot, stamps), (Slot::Auto(1), vec![4, 3, 2]));
+    assert!(rlml_core::rt::save::Save::head("something else").is_err());
+}

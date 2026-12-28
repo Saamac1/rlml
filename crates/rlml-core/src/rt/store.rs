@@ -223,12 +223,19 @@ impl<S: Store> Saves<S> {
         out
     }
 
+    /// The slots in use with their saves' stamps and sessions. The saves
+    /// are not read further: an automatic save is made while the game runs.
+    fn heads(&self) -> Vec<(Slot, u64, u64)> {
+        let head = |name: String| {
+            let slot = Slot::parse(&name)?;
+            let (stamp, session) = Save::head(&self.store.read(&name)?).ok()?;
+            Some((slot, stamp, session))
+        };
+        self.store.list().into_iter().filter_map(head).collect()
+    }
+
     fn next_stamp(&self) -> u64 {
-        self.list()
-            .iter()
-            .map(|l| l.save.stamp)
-            .max()
-            .map_or(1, |s| s + 1)
+        self.heads().iter().map(|h| h.1).max().map_or(1, |s| s + 1)
     }
 
     /// A new game starts a session of its own, with the data's `slots`
@@ -248,15 +255,15 @@ impl<S: Store> Saves<S> {
 
     /// The slot of `kind` to write: the first free one, or the oldest.
     fn slot_in(&self, count: u32, kind: fn(u32) -> Slot) -> Slot {
-        let list = self.list();
-        let taken = |s: Slot| list.iter().find(|l| l.slot == s);
+        let heads = self.heads();
+        let taken = |s: Slot| heads.iter().find(|h| h.0 == s);
         (1..=count)
             .map(kind)
             .find(|&s| taken(s).is_none())
             .unwrap_or_else(|| {
                 (1..=count)
                     .map(kind)
-                    .min_by_key(|&s| taken(s).map_or(0, |l| l.save.stamp))
+                    .min_by_key(|&s| taken(s).map_or(0, |h| h.1))
                     .unwrap_or(kind(1))
             })
     }
@@ -311,9 +318,9 @@ impl<S: Store> Saves<S> {
     /// `delete_save(auto)`: this session's automatic saves go, and no more
     /// are made (M 5.5).
     pub fn delete_auto(&mut self) {
-        for l in self.list() {
-            if matches!(l.slot, Slot::Auto(_) | Slot::Only) && l.save.session == self.session {
-                self.store.remove(&l.slot.name());
+        for (slot, _, session) in self.heads() {
+            if matches!(slot, Slot::Auto(_) | Slot::Only) && session == self.session {
+                self.store.remove(&slot.name());
             }
         }
         self.auto_off = true;
