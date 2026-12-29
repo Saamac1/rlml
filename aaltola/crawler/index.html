@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Aaltola">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="sovellus.webmanifest">
+<link rel="icon" type="image/png" href="kuvake-288.png">
+<link rel="apple-touch-icon" href="kuvake-288.png">
+<title>Kapteeni Aaltolan seikkailu</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body, button { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  body { box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  #peli { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; }
+  #ruudut { position: relative; flex: none; touch-action: none; }
+  /* 3D-näkymä on merkkiruudun alla: 56 × 40 merkkiä 80 × 50:stä */
+  canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
+  #nakyma { width: 70%; height: 80%; }
+  #ruutu { width: 100%; height: 100%; }
+  /* ylhäältä näkymä täyttää koko ikkunan ja teksti on sen päällä: mitat laskee main.js */
+  #ruudut.ylhaalta { position: fixed; inset: 0; width: auto !important; height: auto !important; }
+  #ohje {
+    position: fixed; top: calc(6px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right));
+    width: 36px; height: 36px; padding: 0; border: 1px solid #6c5eb5; border-radius: 18px; touch-action: none;
+    color: #fff; background: rgba(53, 40, 121, 0.55); font: 18px/1 Menlo, Monaco, "DejaVu Sans Mono", monospace;
+  }
+  #viesti {
+    position: fixed; inset: 0; margin: 0; padding: 16px; overflow: auto; white-space: pre-wrap;
+    color: #adadad; font: 14px/1.4 Menlo, Monaco, "DejaVu Sans Mono", Consolas, monospace; pointer-events: none;
+  }
+  #viesti.virhe { color: #cb7e75; }
+  [hidden] { display: none !important; }
+  .napit { position: fixed; bottom: calc(12px + env(safe-area-inset-bottom)); display: grid; gap: 6px; }
+  .napit.vasen { left: calc(8px + env(safe-area-inset-left)); grid-template-columns: repeat(3, var(--nappi)); }
+  .napit.oikea { right: calc(8px + env(safe-area-inset-right)); grid-template-columns: repeat(2, var(--nappi)); }
+  .napit button {
+    height: var(--nappi); padding: 0; border: 1px solid #6c5eb5; border-radius: 8px; touch-action: none;
+    color: #fff; background: rgba(53, 40, 121, 0.55); font: calc(var(--nappi) * 0.24)/1 Menlo, Monaco, "DejaVu Sans Mono", monospace;
+  }
+  .napit button.iso { font-size: calc(var(--nappi) * 0.37); }
+  .napit button:active, .napit button.alhaalla { background: #6c5eb5; }
+  /* ylhäältä katsottaessa nuoli kävelee suoraan, joten kääntönappeja ei tarvita */
+  #napit.ylhaalta .kaanna { visibility: hidden; }
+  :root { --nappi: min(54px, 14vmin); }
+  #sovellus {
+    position: fixed; top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right));
+    padding: 10px 14px; border: 1px solid #6c5eb5; border-radius: 8px; color: #fff; background: #352879;
+    font: 14px/1 Menlo, Monaco, "DejaVu Sans Mono", monospace;
+  }
+  /* pystyssä ruutu on ylhäällä ja napit sen alla */
+  @media (orientation: portrait) {
+    #peli.napeilla { align-items: flex-start; }
+    :root { --nappi: 15vw; }
+  }
+</style>
+</head>
+<body>
+<div id="peli">
+  <div id="ruudut"><canvas id="nakyma" width="896" height="640"></canvas><canvas id="ruutu" width="640" height="400"></canvas></div>
+</div>
+<div id="napit" hidden>
+  <div class="napit vasen">
+    <button class="iso kaanna" data-key="q" aria-label="käänny vasemmalle">↶</button><button class="iso" data-key="up" aria-label="ylös tai eteen">▲</button><button class="iso kaanna" data-key="e" aria-label="käänny oikealle">↷</button>
+    <button class="iso" data-key="a" aria-label="vasemmalle">◀</button><button class="iso" data-key="down" aria-label="alas tai taakse">▼</button><button class="iso" data-key="d" aria-label="oikealle">▶</button>
+  </div>
+  <div class="napit oikea">
+    <button data-key="v">näkymä</button><button data-key="r">reppu</button>
+    <button data-key="esc">tauko</button><button data-key="t">odota</button>
+    <button data-key="x">laske</button><button data-key="enter">käytä</button>
+  </div>
+</div>
+<button id="ohje" data-key="?" aria-label="näppäinohje" hidden>?</button>
+<button id="sovellus" hidden></button>
+<pre id="viesti">Ladataan…</pre>
+<script type="module" src="main.js"></script>
+</body>
+</html>

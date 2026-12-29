@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "Kapteeni Aaltolan seikkailu",
+  "short_name": "Aaltola",
+  "description": "Merirosvokapteeni Aaltola, luurankomiehistö ja kadonnut aarre.",
+  "lang": "fi",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "categories": ["games"],
+  "icons": [
+    { "src": "kuvake-288.png", "sizes": "288x288", "type": "image/png", "purpose": "any" },
+    { "src": "kuvake-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "kuvake-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
